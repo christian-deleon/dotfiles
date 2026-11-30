@@ -52,7 +52,7 @@ Usage: wto <command> [args]
                                default branch, --park pushes the branch to origin
                                first, --discard drops commits found nowhere else
                                (always asks, even with -y)
-  close --here [--merged|--park|--discard]
+  close --here [-y] [--merged|--park|--discard]
                                close the session this shell is in; the checks run now,
                                the removal runs from a detached job (result in the
                                project's state dir, close-<folder>.log)
@@ -2239,8 +2239,8 @@ close_pick() {
 # in a detached tmux job, which kills this window last. With no other window, a
 # shell window in the project folder opens first so the session stays alive.
 close_here() {
-    local roster=$1 mode=$2 path entry blockers own_window dest wid last root log self count
-    local later=""
+    local roster=$1 mode=$2 yes=$3 path entry blockers own_window dest wid last root log self count
+    local later="" ans
     [[ -n ${TMUX:-} && -n ${TMUX_PANE:-} ]] || die "close --here: run it inside tmux"
     path=$(self_wt)
     entry=$(resolve_entry "$roster" "$path" close)
@@ -2249,6 +2249,11 @@ close_here() {
         printf 'wto: cannot close %s:\n' "${path##*/}" >&2
         printf '  %s\n' "${blockers//$'\n'/$'\n'  }" >&2
         exit 1
+    fi
+    if ((!yes)) && [[ $mode != discard ]]; then
+        [[ -t 0 ]] || die "close --here: needs a terminal to confirm; pass -y"
+        read -r -p "Close ${path##*/} ($(jq -r '.branch // "detached"' <<<"$entry"))? [y/N] " ans
+        [[ $ans == [yY]* ]] || { printf 'nothing closed\n'; return 0; }
     fi
     case $mode in
         park) park_push "$entry" || exit 1 ;;
@@ -2351,7 +2356,7 @@ cmd_close() {
     roster=$(roster_json)
     if ((here)); then
         ((${#names[@]} == 0)) || die "close: --here takes no name"
-        close_here "$roster" "$mode"
+        close_here "$roster" "$mode" "$yes"
         return
     fi
     if ((${#names[@]} == 0)); then
