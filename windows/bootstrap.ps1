@@ -4,7 +4,8 @@
 
 .DESCRIPTION
     Run from PowerShell on a fresh Windows machine. Installs Alacritty and
-    JetBrainsMono Nerd Font via winget, then installs Ubuntu-26.04 via WSL.
+    JetBrainsMono Nerd Font (winget, or Scoop per user on accounts without
+    admin rights), then installs Ubuntu-26.04 via WSL.
 
     WSL setup is two-phase with a readiness probe (wsl --status):
       - If WSL is already ready, jumps straight to the distro install.
@@ -54,6 +55,74 @@ function Invoke-Winget {
     # winget returns 0 on success, -1978335189 (0x8A15002B) if already installed.
     if ($code -ne 0 -and $code -ne -1978335189) {
         Write-Warning "winget install of $Id returned exit code $code (continuing)"
+    }
+}
+
+function Test-CanElevate {
+    # A standard user's token has no local Administrators SID at all; an
+    # admin's unelevated token still lists it as deny-only, so this is true for
+    # anyone a UAC prompt would let through.
+    return [bool](& whoami.exe /groups | Select-String -SimpleMatch 'S-1-5-32-544')
+}
+
+function Get-ScoopRoot {
+    if ($env:SCOOP) { return $env:SCOOP }
+    return Join-Path $env:USERPROFILE 'scoop'
+}
+
+function Test-ScoopApp {
+    param([Parameter(Mandatory)] [string]$App)
+    return Test-Path (Join-Path (Get-ScoopRoot) "apps\$App\current")
+}
+
+$script:scoopSynced = $false
+
+function Invoke-Scoop {
+    param(
+        [Parameter(Mandatory)] [string]$Bucket,
+        [Parameter(Mandatory)] [string]$App,
+        [string]$Label = $App
+    )
+    # Scoop shells out to git; under 'Stop', Windows PowerShell 5.1 turns its
+    # stderr chatter into terminating errors.
+    $ErrorActionPreference = 'Continue'
+    if (-not $script:scoopSynced) {
+        & scoop update
+        $script:scoopSynced = $true
+    }
+    if (-not (Test-Path (Join-Path (Get-ScoopRoot) "buckets\$Bucket"))) {
+        & scoop bucket add $Bucket
+    }
+    $global:LASTEXITCODE = 0
+    if (Test-ScoopApp -App $App) {
+        Write-Host "  Updating $Label (scoop $App)..."
+        & scoop update $App
+    } else {
+        Write-Host "  Installing $Label (scoop $Bucket/$App)..."
+        & scoop install "$Bucket/$App"
+    }
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning "scoop returned exit code $LASTEXITCODE for $App (continuing)"
+    }
+}
+
+function Install-App {
+    # winget installs machine-wide and needs admin; Scoop installs per user.
+    # Keep an app with whichever manager already owns it, and fall back to
+    # Scoop only on accounts that can't elevate.
+    param(
+        [Parameter(Mandatory)] [string]$WingetId,
+        [Parameter(Mandatory)] [string]$Bucket,
+        [Parameter(Mandatory)] [string]$ScoopApp,
+        [Parameter(Mandatory)] [string]$Label
+    )
+    $hasScoop = [bool](Get-Command scoop -ErrorAction SilentlyContinue)
+    if ($hasScoop -and ((Test-ScoopApp -App $ScoopApp) -or -not $script:canElevate)) {
+        Invoke-Scoop -Bucket $Bucket -App $ScoopApp -Label $Label
+    } elseif ($script:canElevate) {
+        Invoke-Winget -Id $WingetId -Label $Label
+    } else {
+        Write-Warning "Skipping ${Label}: winget needs admin rights this account doesn't have. Install Scoop (https://scoop.sh) and re-run to install it per user."
     }
 }
 
@@ -111,11 +180,13 @@ if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
     return
 }
 
+$script:canElevate = Test-CanElevate
+
 Write-Step "Installing Alacritty"
-Invoke-Winget -Id 'Alacritty.Alacritty' -Label 'Alacritty'
+Install-App -WingetId 'Alacritty.Alacritty' -Bucket 'extras' -ScoopApp 'alacritty' -Label 'Alacritty'
 
 Write-Step "Installing JetBrainsMono Nerd Font"
-Invoke-Winget -Id 'DEVCOM.JetBrainsMonoNerdFont' -Label 'JetBrainsMono Nerd Font'
+Install-App -WingetId 'DEVCOM.JetBrainsMonoNerdFont' -Bucket 'nerd-fonts' -ScoopApp 'JetBrainsMono-NF' -Label 'JetBrainsMono Nerd Font'
 
 Write-Step "Writing Alacritty config"
 $alacrittyDir = Join-Path $env:APPDATA 'alacritty'
