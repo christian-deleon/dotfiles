@@ -77,6 +77,32 @@ function Test-ScoopApp {
 
 $script:scoopSynced = $false
 
+function Invoke-Retry {
+    # Some networks drop connections intermittently; a later attempt usually
+    # gets through. $Action and $Succeeded run in this function's scope and see
+    # the caller's variables through it, so this function's own names must not
+    # shadow theirs (hence -Step, not -Label). $Action's output goes to the
+    # console so it can't leak into the return value.
+    param(
+        [Parameter(Mandatory)] [string]$Step,
+        [Parameter(Mandatory)] [scriptblock]$Action,
+        [Parameter(Mandatory)] [scriptblock]$Succeeded,
+        [int]$Attempts = 3,
+        [int]$DelaySeconds = 5
+    )
+    for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
+        $global:LASTEXITCODE = 0
+        & $Action | Out-Host
+        if (& $Succeeded) { return $true }
+        if ($attempt -lt $Attempts) {
+            Write-Warning "$Step failed (attempt $attempt of $Attempts); retrying in $DelaySeconds seconds..."
+            Start-Sleep -Seconds $DelaySeconds
+        }
+    }
+    Write-Warning "$Step failed after $Attempts attempts (continuing)"
+    return $false
+}
+
 function Invoke-Scoop {
     param(
         [Parameter(Mandatory)] [string]$Bucket,
@@ -86,24 +112,32 @@ function Invoke-Scoop {
     # Scoop shells out to git; under 'Stop', Windows PowerShell 5.1 turns its
     # stderr chatter into terminating errors.
     $ErrorActionPreference = 'Continue'
+    $root = Get-ScoopRoot
     if (-not $script:scoopSynced) {
-        & scoop update
+        $null = Invoke-Retry -Step 'scoop update' `
+            -Action { & scoop update } `
+            -Succeeded { $LASTEXITCODE -eq 0 }
         $script:scoopSynced = $true
     }
-    if (-not (Test-Path (Join-Path (Get-ScoopRoot) "buckets\$Bucket"))) {
-        & scoop bucket add $Bucket
+    $bucketDir = Join-Path $root "buckets\$Bucket"
+    if (-not (Test-Path $bucketDir)) {
+        $added = Invoke-Retry -Step "scoop bucket add $Bucket" `
+            -Action { & scoop bucket add $Bucket } `
+            -Succeeded { Test-Path $bucketDir }
+        if (-not $added) { return }
     }
-    $global:LASTEXITCODE = 0
-    if (Test-ScoopApp -App $App) {
-        Write-Host "  Updating $Label (scoop $App)..."
-        & scoop update $App
-    } else {
-        Write-Host "  Installing $Label (scoop $Bucket/$App)..."
-        & scoop install "$Bucket/$App"
-    }
-    if ($LASTEXITCODE -ne 0) {
-        Write-Warning "scoop returned exit code $LASTEXITCODE for $App (continuing)"
-    }
+    $null = Invoke-Retry -Step "scoop install/update $App" -Action {
+        if (Test-ScoopApp -App $App) {
+            Write-Host "  Updating $Label (scoop $App)..."
+            & scoop update $App
+        } else {
+            # A download that dies mid-install leaves a version folder with no
+            # 'current' link, which makes the next 'scoop install' refuse.
+            if (Test-Path (Join-Path $root "apps\$App")) { & scoop uninstall $App }
+            Write-Host "  Installing $Label (scoop $Bucket/$App)..."
+            & scoop install "$Bucket/$App"
+        }
+    } -Succeeded { $LASTEXITCODE -eq 0 -and (Test-ScoopApp -App $App) }
 }
 
 function Install-App {
@@ -196,15 +230,27 @@ if (-not (Test-Path $alacrittyDir)) {
     New-Item -ItemType Directory -Path $alacrittyDir | Out-Null
 }
 $alacrittyNew = "$alacrittyDst.download"
-Invoke-WebRequest -Uri $alacrittyUrl -OutFile $alacrittyNew -UseBasicParsing
-if ((Test-Path $alacrittyDst) -and
-    (Get-FileHash $alacrittyDst).Hash -ne (Get-FileHash $alacrittyNew).Hash) {
-    $alacrittyBak = "$alacrittyDst.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
-    Copy-Item -Path $alacrittyDst -Destination $alacrittyBak
-    Write-Host "  Backed up existing config to $alacrittyBak"
+Remove-Item -Path $alacrittyNew -Force -ErrorAction SilentlyContinue
+$downloaded = Invoke-Retry -Step 'Alacritty config download' -Action {
+    try {
+        Invoke-WebRequest -Uri $alacrittyUrl -OutFile $alacrittyNew -UseBasicParsing
+    } catch {
+        Remove-Item -Path $alacrittyNew -Force -ErrorAction SilentlyContinue
+        Write-Warning $_.Exception.Message
+    }
+} -Succeeded { Test-Path $alacrittyNew }
+if ($downloaded) {
+    if ((Test-Path $alacrittyDst) -and
+        (Get-FileHash $alacrittyDst).Hash -ne (Get-FileHash $alacrittyNew).Hash) {
+        $alacrittyBak = "$alacrittyDst.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+        Copy-Item -Path $alacrittyDst -Destination $alacrittyBak
+        Write-Host "  Backed up existing config to $alacrittyBak"
+    }
+    Move-Item -Path $alacrittyNew -Destination $alacrittyDst -Force
+    Write-Host "  Wrote $alacrittyDst"
+} else {
+    Write-Host "  Kept the existing config; re-run to try again."
 }
-Move-Item -Path $alacrittyNew -Destination $alacrittyDst -Force
-Write-Host "  Wrote $alacrittyDst"
 
 $rebootRequired = $false
 $distroInstalled = $false
