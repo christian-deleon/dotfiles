@@ -148,10 +148,17 @@ function Install-App {
         [Parameter(Mandatory)] [string]$WingetId,
         [Parameter(Mandatory)] [string]$Bucket,
         [Parameter(Mandatory)] [string]$ScoopApp,
-        [Parameter(Mandatory)] [string]$Label
+        [Parameter(Mandatory)] [string]$Label,
+        [scriptblock]$OnDisk
     )
     $hasScoop = [bool](Get-Command scoop -ErrorAction SilentlyContinue)
     if ($hasScoop -and ((Test-ScoopApp -App $ScoopApp) -or -not $script:canElevate)) {
+        # Windows keeps loaded font files locked until sign-out, so a Scoop
+        # install or update over existing files fails on every file.
+        if ($OnDisk -and (& $OnDisk)) {
+            Write-Host "  $Label is already on disk - skipping (Windows locks loaded fonts)."
+            return
+        }
         Invoke-Scoop -Bucket $Bucket -App $ScoopApp -Label $Label
     } elseif ($script:canElevate) {
         Invoke-Winget -Id $WingetId -Label $Label
@@ -220,7 +227,10 @@ Write-Step "Installing Alacritty"
 Install-App -WingetId 'Alacritty.Alacritty' -Bucket 'extras' -ScoopApp 'alacritty' -Label 'Alacritty'
 
 Write-Step "Installing JetBrainsMono Nerd Font"
-Install-App -WingetId 'DEVCOM.JetBrainsMonoNerdFont' -Bucket 'nerd-fonts' -ScoopApp 'JetBrainsMono-NF' -Label 'JetBrainsMono Nerd Font'
+Install-App -WingetId 'DEVCOM.JetBrainsMonoNerdFont' -Bucket 'nerd-fonts' -ScoopApp 'JetBrainsMono-NF' -Label 'JetBrainsMono Nerd Font' -OnDisk {
+    (Test-Path "$env:LOCALAPPDATA\Microsoft\Windows\Fonts\JetBrainsMonoNerdFont-Regular.ttf") -or
+    (Test-Path "$env:windir\Fonts\JetBrainsMonoNerdFont-Regular.ttf")
+}
 
 Write-Step "Writing Alacritty config"
 $alacrittyDir = Join-Path $env:APPDATA 'alacritty'
