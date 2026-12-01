@@ -161,7 +161,7 @@ Manifest accessors in `data.sh`:
 - `manifest_requires_met <item>` — check `requires:` predicates against the host
 - `manifest_label <item>` — picker label with `(+ config)` suffix for bundles
 
-Custom config handlers live in `scripts/handlers/*.sh` (`ai.sh`, `alacritty.sh`, `cargo.sh`, `desktop.sh`, `gitea.sh`, `neovim.sh`, `superwhisper.sh`, `windows.sh`) and are referenced by name from `manifest.yaml`. Install scripts in `scripts/tools/install-*.sh` are referenced via `install.script`, for tools a release download cannot cover.
+Custom config handlers live in `scripts/handlers/*.sh` (`ai.sh`, `alacritty.sh`, `cargo.sh`, `desktop.sh`, `gitea.sh`, `neovim.sh`, `pods.sh`, `superwhisper.sh`, `windows.sh`) and are referenced by name from `manifest.yaml`. Install scripts in `scripts/tools/install-*.sh` are referenced via `install.script`, for tools a release download cannot cover.
 
 ## `dot update`
 

@@ -331,6 +331,15 @@ poetry:
     brew: poetry
     script: install-poetry.sh
 
+pods:
+  description: AirPods daemon, mic and Omarchy bar widget (Superwhisper Pods)
+  install:
+    arch: pods
+  config:
+    type: handler
+    handler: install_pods_config
+  requires: [omarchy]
+
 ripgrep:
   description: Fast grep alternative
   install:

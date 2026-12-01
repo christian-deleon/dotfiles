@@ -127,6 +127,7 @@ Handlers live in `scripts/handlers/*.sh`, organized by domain:
 | `scripts/handlers/neovim.sh` | `install_neovim_extras` |
 | `scripts/handlers/desktop.sh` | `install_hypr_config`, `install_omarchy_config` |
 | `scripts/handlers/gitea.sh` | `install_tea_login` (adds the `tea` login from 1Password when it is missing) |
+| `scripts/handlers/pods.sh` | `install_pods_config` (sets BlueZ `Experimental = true`, which Pods' auto connect needs) |
 | `scripts/handlers/superwhisper.sh` | `install_superwhisper_config` (applies `superwhisper/config.json` through the `superwhisper` CLI) |
 
 ## CLI aliases
