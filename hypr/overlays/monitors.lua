@@ -11,14 +11,10 @@ local omarchy_monitor_scale = 1
 hl.env("GDK_SCALE", tostring(omarchy_gdk_scale))
 
 -- ThinkPad T1g Gen 8 — Samsung OLED 3200x2000 120Hz
-hl.monitor({
-  output = "eDP-1",
-  mode = "3200x2000@120",
-  position = "auto",
-  scale = 1.33,
-  bitdepth = 10,
-  cm = "hdr",
-})
+-- Keep on one line: on every wake omarchy-hyprland-monitor-clamshell greps
+-- this file for a one-line eDP-1 rule; without one it falls back to the
+-- catch-all's scale and forces the panel to it.
+hl.monitor({ output = "eDP-1", mode = "3200x2000@120", position = "auto", scale = 1.25, bitdepth = 10, cm = "hdr" })
 
 -- Triple MSI MAG 321UP OLED
 hl.monitor({
