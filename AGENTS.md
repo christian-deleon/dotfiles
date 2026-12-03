@@ -25,6 +25,7 @@ Guidelines for AI coding agents working in this personal dotfiles repo. Manages 
 7. **bash 3.2.** `install.sh`, `dot.sh`, `scripts/lib*`, `scripts/handlers/*` and `scripts/dot/*` run under macOS `/bin/bash`: no `mapfile`, `declare -A`, `local -n`, `${x,,}`, `[[ -v`, `wait -n`; jq 1.6 features only.
 8. **No TDD.** Do not add tests, a test runner, or a red/green cycle. Prove changes by running the real command (`bash -n`, `dot`, `claude mcp list` / `grok mcp doctor`, a new shell). Leave existing `ai/scripts/test_*.py` files alone unless asked.
 9. **Public repo: private submodule bumps get vague messages.** This repo is public; `agent-files` is private (work-specific). When you commit a bump of that pointer, use exactly `chore(agent-files): bump overlay`. No body, and never what the overlay change was about: no tools, services, employer or project names, or workflows. Applies to any commit message touching a private submodule, and to PR titles and descriptions.
+10. **No feature branches or worktrees.** Work directly on `main` in `~/.dotfiles`. Do not create `wtc`/`wto` worktrees, side branches, or offer branch names for changes here.
 
 ## Files symlinked to $HOME
 
