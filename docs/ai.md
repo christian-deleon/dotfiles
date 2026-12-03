@@ -122,7 +122,7 @@ One agent session per worktree, each in its own tmux window (`wtc` starts one, `
 
 | Piece | Role |
 |---|---|
-| `bin/wto` | Roster (`ls`), messages with an origin header (`send`, `header`), shared-resource claims (`claim`), closing merged sessions (`close`), the orchestrator marker (`here`). See [functions.md](functions.md#wto-command). |
+| `bin/wto` | Roster (`ls`), messages with an origin header (`send`, `header`), shared-resource claims (`claim`), a command in every worktree (`each`), rebasing worktrees onto the default branch (`rebase`), closing merged sessions (`close`), the orchestrator marker (`here`). See [functions.md](functions.md#wto-command). |
 | `ai/hooks/session_state.sh` | Records working / idle / blocked / exited on the AI pane, so `wto send` never types into a question or a dead pane. A turn that ends on an API error (`StopFailure`) or, in Grok, a user interrupt (`StopCancelled`) counts as idle. |
 | `ai/hooks/issue_close_gate.sh` | Stop gate (Claude Code and Grok): once an issue branch (`fix/142-…`) has its commits in the default branch, the session cannot end a turn while issue #142 is still open on the tracker. Lets the stop through when the tracker can't be reached, or while the closing comment waits on the owner. Once the issue reads closed it writes `<git-common-dir>/orchestrate/issue-close/<branch>.closed` and stops asking; the tracker CLI that worked is cached per host under `$XDG_CACHE_HOME/dotfiles/issue-tracker/`. OpenCode has no hooks, so there it is the `/closeout` step alone. |
 | `ai/rules/common/session-messages.md` | How every session tells a peer message from the user. |

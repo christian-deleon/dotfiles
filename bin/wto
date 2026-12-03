@@ -26,6 +26,14 @@ Usage: wto <command> [args]
                                and the model and effort wtc saved for it
   default [--refresh]          print the default branch; --refresh fetches origin and
                                fast-forwards the local default branch to it
+  each [--] <cmd> [args...]    run a command in every worktree folder, one after
+                               another, going on after a failure; exit 1 if any failed
+  rebase [--all | <name>...]   fetch origin, bring the local default branch up to date,
+                               then rebase this worktree (or the named ones, or all)
+                               onto it; detached folders without commits move to it.
+                               Skips uncommitted changes, an operation in progress,
+                               and another worktree whose agent is working or waiting
+                               on a question; a conflicted rebase is aborted
   here                         print the live orchestrator marker (exit 1 if none)
   here --orchestrator          mark the calling pane as this project's orchestrator
   here --clear [--force]       remove the orchestrator marker
@@ -1977,6 +1985,148 @@ cmd_layout() {
     layout "$TMUX_PANE" "$dir" "$tool" "$pf" "$k9s"
 }
 
+# ── each / rebase ─────────────────────────────────────────────────────────────
+
+cmd_each() {
+    local path branch i rc ok=0 skipped=0
+    local -a paths=() labels=() failures=()
+    case ${1-} in
+        -h | --help) usage; return ;;
+        --) shift ;;
+    esac
+    (($#)) || die "each: name a command (wto each -- <cmd> [args...])"
+    # Read first: the command keeps the terminal's stdin.
+    while IFS=$'\037' read -r path _ branch _ _; do
+        paths+=("$path")
+        labels+=("${branch:-${path##*/}}")
+    done < <(worktree_rows)
+    ((${#paths[@]})) || die "each: this project has no worktrees"
+    for i in "${!paths[@]}"; do
+        path=${paths[i]}
+        printf '\n── %s (%s)\n' "${labels[i]}" "$path"
+        if [[ ! -d $path ]]; then
+            printf 'skipped: folder is gone (git worktree prune drops it)\n'
+            skipped=$((skipped + 1))
+            continue
+        fi
+        rc=0
+        (cd -- "$path" && "$@") || rc=$?
+        if ((rc == 0)); then
+            ok=$((ok + 1))
+        else
+            failures+=("${labels[i]} ($rc)")
+        fi
+    done
+    printf '\n%s worktree(s): %s ok, %s failed, %s skipped\n' "${#paths[@]}" "$ok" "${#failures[@]}" "$skipped"
+    if ((${#failures[@]})); then
+        printf -v path '%s, ' "${failures[@]}"
+        printf 'failed: %s\n' "${path%, }"
+        exit 1
+    fi
+}
+
+rebase_skip() {
+    printf '%s: skipped, %s\n' "$1" "$2"
+    return 2
+}
+
+# Bring the worktree in roster entry $1 on top of $3, the ref the default
+# branch $2 resolves to after sync_default; $4 is the calling worktree, whose
+# own agent may run this. Prints one line. Returns 0 when it is on top, 1 when
+# the rebase failed, 2 when it was skipped.
+rebase_one() {
+    local entry=$1 d=$2 base=$3 self=$4 path branch label op dirty state head count files gitdir
+    local onto=${base#refs/*/}
+    path=$(jq -r .path <<<"$entry")
+    branch=$(jq -r '.branch // ""' <<<"$entry")
+    label=${branch:-${path##*/}}
+    [[ -d $path ]] || { rebase_skip "$label" "folder is gone"; return; }
+    op=$(jq -r '.operation // ""' <<<"$entry")
+    [[ -z $op ]] || { rebase_skip "$label" "in the middle of a $op"; return; }
+    dirty=$(jq -r .dirty <<<"$entry")
+    [[ $dirty == true ]] && { rebase_skip "$label" "uncommitted changes"; return; }
+    [[ $dirty == false ]] || { rebase_skip "$label" "cannot read its git status"; return; }
+    if [[ $path != "$self" ]]; then
+        state=$(jq -r 'if .session.running then .session.state else "" end' <<<"$entry")
+        case $state in
+            working | starting) rebase_skip "$label" "its agent is $state"; return ;;
+            blocked) rebase_skip "$label" "its agent is waiting on a question"; return ;;
+            unknown) rebase_skip "$label" "its agent is running and its state is unknown"; return ;;
+        esac
+    fi
+    head=$(git -C "$path" rev-parse HEAD)
+    if git merge-base --is-ancestor "$base" "$head"; then
+        printf '%s: already on top of %s\n' "$label" "$onto"
+        return 0
+    fi
+    count=$(git rev-list --count "$base..$head")
+    if [[ -z $branch ]]; then
+        ((count == 0)) || { rebase_skip "$label" "detached with $count commit(s) of its own; name a branch first"; return; }
+        git -C "$path" switch --quiet --detach "$base" || return 1
+        printf '%s: moved to the latest %s\n' "$label" "$onto"
+    elif [[ $branch == "$d" ]]; then
+        ((count == 0)) || { rebase_skip "$label" "$count commit(s) not on $onto; left for you to sort out"; return; }
+        git -C "$path" merge --quiet --ff-only "$base" || return 1
+        printf '%s: fast-forwarded to %s\n' "$label" "$onto"
+    elif git -C "$path" rebase --quiet "$base" >/dev/null 2>&1; then
+        printf '%s: rebased %s commit(s) onto %s\n' "$label" "$count" "$onto"
+    else
+        files=$(git -C "$path" diff --name-only --diff-filter=U | paste -sd, - | sed 's/,/, /g')
+        op=""
+        git_dir_of gitdir "$path" && git_operation op "$gitdir"
+        [[ $op == rebase ]] && git -C "$path" rebase --abort
+        printf '%s: rebase failed%s; left as it was\n' "$label" "${files:+, conflicts in $files}"
+        return 1
+    fi
+}
+
+cmd_rebase() {
+    local all=0 d base roster self="" entry rc ok=0 skipped=0 failed=0
+    local -a names=() entries=()
+    while (($#)); do
+        case $1 in
+            --all) all=1 ;;
+            -h | --help) usage; return ;;
+            --) shift; names+=("$@"); break ;;
+            -*) die "rebase: unknown option '$1'" ;;
+            *) names+=("$1") ;;
+        esac
+        shift
+    done
+    ((all && ${#names[@]})) && die "rebase: give --all or names, not both"
+    fetch_origin
+    d=$(default_branch) || die "rebase: cannot tell the default branch (git remote set-head origin --auto)"
+    base=$(sync_default "$d")
+    roster=$(roster_json) || die "rebase: cannot read the worktrees"
+    if self=$(git rev-parse --show-toplevel 2>/dev/null); then
+        resolve_dir self "$self"
+    fi
+    if ((all)); then
+        mapfile -t entries < <(jq -c 'sort_by([(.branch // "~"), .name]) | .[]' <<<"$roster")
+    elif ((${#names[@]})); then
+        for entry in "${names[@]}"; do
+            entries+=("$(resolve_entry "$roster" "$entry" rebase)")
+        done
+    else
+        [[ -n $self ]] || die "rebase: name worktrees or pass --all when outside a session folder"
+        entries+=("$(resolve_entry "$roster" "$self" rebase)")
+    fi
+    ((${#entries[@]})) || die "rebase: this project has no worktrees"
+    for entry in "${entries[@]}"; do
+        rc=0
+        rebase_one "$entry" "$d" "$base" "$self" || rc=$?
+        case $rc in
+            0) ok=$((ok + 1)) ;;
+            2) skipped=$((skipped + 1)) ;;
+            *) failed=$((failed + 1)) ;;
+        esac
+    done
+    if ((${#entries[@]} > 1)); then
+        printf '%s on top of %s, %s skipped, %s failed\n' "$ok" "${base#refs/*/}" "$skipped" "$failed"
+    fi
+    ((failed == 0)) || exit 1
+}
+
 # ── close ─────────────────────────────────────────────────────────────────────
 
 # Where commit $1 already lives outside branch $2 (empty when detached), with
@@ -2414,6 +2564,8 @@ main() {
     case $cmd in
         ls) require jq git; require_git; cmd_ls "$@" ;;
         default) require git; cmd_default "$@" ;;
+        each) require git; cmd_each "$@" ;;
+        rebase) require jq git; require_git; cmd_rebase "$@" ;;
         here) require jq git tmux; cmd_here "$@" ;;
         dir) require git; state_dir ;;
         profile) require git; cmd_profile "$@" ;;
