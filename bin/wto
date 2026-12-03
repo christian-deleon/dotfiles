@@ -28,12 +28,14 @@ Usage: wto <command> [args]
                                fast-forwards the local default branch to it
   each [--] <cmd> [args...]    run a command in every worktree folder, one after
                                another, going on after a failure; exit 1 if any failed
-  rebase [--all | <name>...]   fetch origin, bring the local default branch up to date,
+  rebase [--all | <name>...] [--notify]
+                               fetch origin, bring the local default branch up to date,
                                then rebase this worktree (or the named ones, or all)
                                onto it; detached folders without commits move to it.
                                Skips uncommitted changes, an operation in progress,
                                and another worktree whose agent is working or waiting
-                               on a question; a conflicted rebase is aborted
+                               on a question; a conflicted rebase is aborted.
+                               --notify tells each other moved worktree's agent session
   here                         print the live orchestrator marker (exit 1 if none)
   here --orchestrator          mark the calling pane as this project's orchestrator
   here --clear [--force]       remove the orchestrator marker
@@ -2032,11 +2034,13 @@ rebase_skip() {
 
 # Bring the worktree in roster entry $1 on top of $3, the ref the default
 # branch $2 resolves to after sync_default; $4 is the calling worktree, whose
-# own agent may run this. Prints one line. Returns 0 when it is on top, 1 when
-# the rebase failed, 2 when it was skipped.
+# own agent may run this. Prints one line, and sets REBASE_MOVED to what
+# happened when the worktree moved. Returns 0 when it is on top, 1 when the
+# rebase failed, 2 when it was skipped.
 rebase_one() {
     local entry=$1 d=$2 base=$3 self=$4 path branch label op dirty state head count files gitdir
     local onto=${base#refs/*/}
+    REBASE_MOVED=""
     path=$(jq -r .path <<<"$entry")
     branch=$(jq -r '.branch // ""' <<<"$entry")
     label=${branch:-${path##*/}}
@@ -2063,13 +2067,13 @@ rebase_one() {
     if [[ -z $branch ]]; then
         ((count == 0)) || { rebase_skip "$label" "detached with $count commit(s) of its own; name a branch first"; return; }
         git -C "$path" switch --quiet --detach "$base" || return 1
-        printf '%s: moved to the latest %s\n' "$label" "$onto"
+        REBASE_MOVED="moved to the latest $onto"
     elif [[ $branch == "$d" ]]; then
         ((count == 0)) || { rebase_skip "$label" "$count commit(s) not on $onto; left for you to sort out"; return; }
         git -C "$path" merge --quiet --ff-only "$base" || return 1
-        printf '%s: fast-forwarded to %s\n' "$label" "$onto"
+        REBASE_MOVED="fast-forwarded to $onto"
     elif git -C "$path" rebase --quiet "$base" >/dev/null 2>&1; then
-        printf '%s: rebased %s commit(s) onto %s\n' "$label" "$count" "$onto"
+        REBASE_MOVED="rebased $count commit(s) onto $onto"
     else
         files=$(git -C "$path" diff --name-only --diff-filter=U | paste -sd, - | sed 's/,/, /g')
         op=""
@@ -2078,14 +2082,33 @@ rebase_one() {
         printf '%s: rebase failed%s; left as it was\n' "$label" "${files:+, conflicts in $files}"
         return 1
     fi
+    printf '%s: %s\n' "$label" "$REBASE_MOVED"
+}
+
+# Tell the agent session of roster entry $1 that its worktree moved ($2 says
+# how), through deliver. Prints its result line, indented.
+notify_moved() {
+    local entry=$1 what=$2 path body_file line code=0
+    path=$(jq -r .path <<<"$entry")
+    body_file=$(mktemp)
+    {
+        caller_header 0
+        printf 'wto rebase %s in this worktree; HEAD is now %s. Files you read before this may have changed: read them again before you edit them.' \
+            "$what" "$(git -C "$path" rev-parse --short HEAD)"
+    } >"$body_file"
+    line=$(deliver "$entry" "$body_file" 0) || code=$?
+    rm -f -- "$body_file"
+    printf '  notify %s\n' "$line"
+    return "$code"
 }
 
 cmd_rebase() {
-    local all=0 d base roster self="" entry rc ok=0 skipped=0 failed=0
+    local all=0 notify=0 d base roster self="" entry rc ok=0 skipped=0 failed=0
     local -a names=() entries=()
     while (($#)); do
         case $1 in
             --all) all=1 ;;
+            --notify) notify=1 ;;
             -h | --help) usage; return ;;
             --) shift; names+=("$@"); break ;;
             -*) die "rebase: unknown option '$1'" ;;
@@ -2094,6 +2117,7 @@ cmd_rebase() {
         shift
     done
     ((all && ${#names[@]})) && die "rebase: give --all or names, not both"
+    ((notify)) && require tmux
     fetch_origin
     d=$(default_branch) || die "rebase: cannot tell the default branch (git remote set-head origin --auto)"
     base=$(sync_default "$d")
@@ -2115,6 +2139,10 @@ cmd_rebase() {
     for entry in "${entries[@]}"; do
         rc=0
         rebase_one "$entry" "$d" "$base" "$self" || rc=$?
+        if ((notify && rc == 0)) && [[ -n $REBASE_MOVED ]] \
+            && jq -e --arg self "$self" '.path != $self and .session.running == true' <<<"$entry" >/dev/null; then
+            notify_moved "$entry" "$REBASE_MOVED" || true
+        fi
         case $rc in
             0) ok=$((ok + 1)) ;;
             2) skipped=$((skipped + 1)) ;;
