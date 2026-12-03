@@ -7,14 +7,19 @@ description: Find, read, and send input to tmux panes — run a command in anoth
 
 The user works in tmux: one window per git worktree, laid out by `tav` with an
 agent on the left, a shell below it, and nvim on the right. You run in one of
-those panes. This skill covers acting on the others: reading what they show,
-typing into a shell, and getting a message to the agent in another window.
+those panes. That window's agent, shell, and editor are pinned to the same
+checkout (`@ai_wt` / `git rev-parse --show-toplevel`); the always-on
+`session-worktree` rule forbids writing in a sibling worktree or the project's
+primary clone. This skill covers acting on the *other* panes: reading what they
+show, typing into a shell, and getting a message to the agent in another window.
 
 The most common failure is typing into the wrong place: a pane that is running
 something other than you assumed (an agent waiting on a question takes your text
 as its answer; an agent that exited left a shell that runs your text as
 commands). The second is targeting by name: window names follow the branch, repeat, and
 can contain dots, and session names match by prefix. The third is touching your own pane.
+The fourth is editing files under another worktree's path so this window's
+LazyVim / LazyGit never show the change.
 
 Type into another pane only when the user asks for that pane, or a skill you are
 following says to. It acts in someone's live session.
