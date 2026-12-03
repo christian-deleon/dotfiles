@@ -6,6 +6,7 @@ function _comp_wta() {
 }
 complete -F _comp_wta wta
 complete -F _comp_wta wtx
+complete -F _comp_wta wtr
 
 # internal: complete wto subcommands
 function _comp_wto() {

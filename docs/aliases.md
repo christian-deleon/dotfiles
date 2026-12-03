@@ -189,6 +189,17 @@ Kubernetes development workflow tool shortcuts.
 
 ---
 
+## Worktree sessions
+
+Shortcuts for [`wto`](functions.md#wto-command) across a project's worktrees; `wtc`, `wta`, `wtaa` and `wtx` are functions, see [functions.md](functions.md).
+
+- `wte <cmd> [args...]` - Run a command in every worktree (`wto each --`), e.g. `wte git status -s`
+- `wtr [<name>...]` - Rebase this worktree, or the named ones, onto the default branch (`wto rebase`)
+- `wtra` - Rebase every worktree onto the default branch (`wto rebase --all`)
+- `wtran` - Same, and message each moved worktree's agent session (`wto rebase --all --notify`)
+
+---
+
 ## OpenCode
 
 - `oc` - OpenCode CLI (`opencode`)

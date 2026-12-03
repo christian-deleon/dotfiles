@@ -97,6 +97,12 @@ alias tn='tmux new -s'                   # Create a new named tmux session
 alias tk='tmux kill-session -t'          # Kill a named tmux session
 alias tka='tmux kill-server'             # Kill the tmux server and all sessions
 
+# Worktree sessions (wto)
+alias wte='wto each --'                  # Run a command in every worktree of the project
+alias wtr='wto rebase'                   # Rebase this or named worktrees onto default
+alias wtra='wto rebase --all'            # Rebase every worktree onto the default branch
+alias wtran='wto rebase --all --notify'  # Rebase all worktrees and tell their agents
+
 # OpenCode
 alias oc='opencode'                      # OpenCode CLI
 alias oca='opencode --auto'              # OpenCode TUI, auto-approve permissions
