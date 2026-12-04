@@ -132,6 +132,7 @@ Before committing:
 | `omarchy/.config/omarchy/extensions/` | `~/.config/omarchy/extensions/` |
 | `omarchy/hooks/post-update.d/reapply-desktop-overlays` | same path under `~/.config/omarchy/` |
 | `omarchy/shell.overlay.json` | merged into `~/.config/omarchy/shell.json` (keys only; never replaces the file) |
+| `omarchy/systemd/<unit>.d/*.conf` | `~/.config/systemd/user/<unit>.d/` (drop-ins, e.g. Dropbox waits for the bar's tray) |
 
 Do **not** `omadot put hypr` or `omadot put omarchy`. Do **not** commit files just because they appeared under `~/.config/hypr` or `~/.config/omarchy` after an Omarchy update. Stock templates stay in `/usr/share/omarchy/config/`. `omarchy refresh hyprland` is safe; `dot update` / the post-update hook re-applies overlays.
 

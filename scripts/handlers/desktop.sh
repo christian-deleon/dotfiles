@@ -223,6 +223,13 @@ apply_omarchy_overlays() {
 
     desktop_apply_shell_overlay "$dest" "$repo/omarchy/shell.overlay.json"
     desktop_ensure_dropbox_widget "$dest"
+
+    for src in "$repo"/omarchy/systemd/*.service.d/*.conf; do
+        [[ -f $src ]] || continue
+        desktop_install_file "$src" \
+            "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$(basename "$(dirname "$src")")/$(basename "$src")"
+    done
+
     _desktop_log _success "Applied Omarchy overlays"
 }
 
