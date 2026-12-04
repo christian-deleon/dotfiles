@@ -78,7 +78,7 @@ Do **not** stack multiple general-purpose search servers. The intentional pair:
 | Server | Role |
 |---|---|
 | `context7` | Library/SDK/framework package docs (RAG over curated indexes) |
-| `firecrawl` | Open-web fallback behind built-in web tools: JS/bot-blocked pages, crawls, PDFs, structured data |
+| `firecrawl` | Open-web search, scrape known URLs, multi-page research |
 
 Domain servers own their own docs when relevant (`aws` docs tools, `flux` docs search). Routing for agents lives in `ai/rules/common/prefer-mcp.md` — keep that rule and this table aligned when you add or remove a docs/web server.
 

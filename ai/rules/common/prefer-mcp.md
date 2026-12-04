@@ -23,18 +23,13 @@ web scraping by hand, or training-data recall whenever one matches the task.
 | Need | Server |
 |---|---|
 | Library/SDK/framework API docs and examples (npm, PyPI, Go modules, etc.) | `context7` |
-| Plain web search, reading one static page (changelogs, CVEs, blogs, READMEs) | the harness's built-in web search / fetch |
-| JS-rendered or bot-blocked pages, exact page text, site maps / crawls, PDFs, structured data | `firecrawl` |
-
-Firecrawl is paid per credit, so it is the fallback for the open web, not the
-default. Use it when a built-in fetch comes back empty, blocked, or summarized
-where you need the exact text, or when the harness has no built-in web tool.
+| Open-web search, scrape a known URL, multi-page research, changelogs, CVEs, blogs | `firecrawl` |
 
 ## Rules of thumb
 
 1. **Never invent package APIs from memory** when Context7 (or a domain docs server) can answer. Hallucinated method names are the common failure mode.
-2. **Context7 is for packages; built-in web tools and Firecrawl are for the open web.** Do not use either web tool as a first-line substitute for library docs, and do not use Context7 for general news or arbitrary URLs.
-3. **If Context7 misses a library** (empty/wrong index), fetch the *official* docs URL — not random blog posts — with the built-in fetch first, Firecrawl if that fails.
+2. **Context7 is for packages; Firecrawl is for the open web.** Do not use Firecrawl as a first-line substitute for library docs, and do not use Context7 for general news or arbitrary URLs.
+3. **If Context7 misses a library** (empty/wrong index), fall back to Firecrawl against the *official* docs URL — not random blog posts.
 4. **AWS docs** go through the `aws` server's documentation tools when available, not Context7 or Firecrawl.
 
 ## Live systems: read free, mutate only when authorized
@@ -45,4 +40,4 @@ in the current conversation. Availability is not permission.
 
 ## Disabled servers
 
-Each machine's dotfiles profile decides which of these servers are on, so any of them can be missing on this host. If a needed server is unavailable, **ask the user to enable it** before falling back to Bash/CLI or guessing. If Firecrawl is out of credits, say so and stay on the built-in web tools; do not retry it.
+Each machine's dotfiles profile decides which of these servers are on, so any of them can be missing on this host. If a needed server is unavailable, **ask the user to enable it** before falling back to Bash/CLI or guessing.
