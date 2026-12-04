@@ -39,6 +39,7 @@ o.bind("SUPER + M", "Proton Mail", 'omarchy-launch-webapp "https://mail.proton.m
 o.bind("SUPER + SHIFT + T", "Todoist", 'omarchy-launch-webapp "https://app.todoist.com/app/today" --profile-directory="Default"')
 -- Stock SUPER+SHIFT+A is ChatGPT.
 hl.unbind("SUPER + SHIFT + A")
+o.bind("SUPER + SHIFT + A", "Claude", 'omarchy-launch-webapp "https://claude.ai" --profile-directory="Default"')
 hl.unbind("SUPER + SHIFT + X")
 o.bind("SUPER + SHIFT + X", "X", 'omarchy-launch-webapp "https://x.com/" --profile-directory="Default"')
 hl.unbind("SUPER + SHIFT + Y")
