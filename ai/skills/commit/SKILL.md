@@ -34,7 +34,11 @@ Also treat these as the same opt-out when the user says them in natural language
 [optional footer(s)]
 ```
 
+The prefix is `type`, optional `(scope)`, optional `!`, then a colon and one space. The description follows the space directly. The body starts one blank line after the description. Footers start one blank line after the body (or after the description when there is no body).
+
 ### Types
+
+Use `feat` for any commit that adds a feature and `fix` for any commit that fixes a bug. Do not file those under `chore`, `refactor` or another type. The other types are Angular-convention extras the spec allows but does not require.
 
 | Type | Purpose | SemVer |
 |------|---------|--------|
@@ -48,7 +52,9 @@ Also treat these as the same opt-out when the user says them in natural language
 | `build` | Build system or external dependencies (npm, pip, cargo) | - |
 | `ci` | CI/CD configuration (GitHub Actions, Jenkins, etc.) | - |
 | `chore` | Maintenance tasks (deps, tooling, configs) | - |
-| `revert` | Reverts a previous commit | - |
+| `revert` | Reverts a previous commit; add a `Refs:` footer with the reverted SHAs | - |
+
+Any type can carry a breaking change (`!` or a `BREAKING CHANGE` footer), which maps to MAJOR regardless of type.
 
 ### Scope
 
@@ -60,6 +66,10 @@ Optional noun in parentheses describing the section of the codebase:
 
 ### Description
 
+Required by the spec: a short summary of the change, immediately after `: `.
+
+House style (not required by the spec):
+
 - Imperative mood: "add feature" not "added feature" or "adds feature"
 - Lowercase first letter, no period at the end
 - Under 72 characters total (type + scope + description)
@@ -67,16 +77,18 @@ Optional noun in parentheses describing the section of the codebase:
 
 ### Body
 
-- Separated from description by a blank line
-- Wrap at 72 characters
-- Explain **what** and **why**, not **how**
+- Optional; starts one blank line after the description
+- Free-form: any number of paragraphs
+- House style: wrap at 72 characters; explain **what** and **why**, not **how**
 - Use when the description alone is insufficient
 
 ### Footers
 
-- `BREAKING CHANGE: <explanation>` — signals a breaking API change (MAJOR in SemVer)
+Each footer is `Token: value` or `Token #value`. The token uses `-` instead of spaces (`Reviewed-by`, `Refs`), except `BREAKING CHANGE`. A value may span lines. Pass the body and the footers as separate `-m` paragraphs so a blank line separates them.
+
+- `BREAKING CHANGE: <explanation>` — breaking API change (MAJOR in SemVer). Must be uppercase and followed by a colon and space. `BREAKING-CHANGE` is equivalent.
 - `Refs: #123` or `Closes #456` — link to issues/tickets
-- Alternatively use `!` after type/scope for breaking changes: `feat(api)!: remove legacy endpoint`
+- Alternatively put `!` immediately before the colon: `feat(api)!: remove legacy endpoint`. With `!`, the footer may be omitted and the description must say what broke.
 
 ## Workflow
 
@@ -202,7 +214,7 @@ For each logical group, draft a commit message.
 **When a group mixes concerns that cannot be split** (e.g. a bug fix that required adding a new helper, or a refactor that also fixed a latent bug), pick the type that reflects the **primary intent** of the change. Mention secondary concerns in the body, not the subject line. Never use `docs` if any file with real logic changed — use `feat`, `fix`, `refactor`, or `chore` instead and note the doc updates in the body.
 
 ```
-<type>(<scope>): <imperative description under 72 chars>
+<type>[(<scope>)][!]: <imperative description under 72 chars>
 ```
 
 Add a body if the change is non-trivial — explain the reasoning, not the diff.
@@ -250,7 +262,7 @@ For each logical group, in dependency order (foundational changes first):
 
 ```bash
 git add <files>
-git commit -m "<type>(<scope>): <description>" -m "<body if needed>"
+git commit -m "<type>[(<scope>)][!]: <description>" -m "<body if needed>" -m "<footers if needed>"
 ```
 
 After all commits, run `git status` to verify everything is clean.
