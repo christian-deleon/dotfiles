@@ -23,6 +23,7 @@
         "deleon-grok-4.7": {
           "id": "arn:aws:bedrock:us-east-1:{env:BEDROCK_AWS_ACCOUNT_ID}:inference-profile/us.xai.grok-4.7",
           "name": "deleon-grok-4.7",
+          "cost": { "input": 2.2, "output": 6.6, "cache_read": 0.55, "cache_write": 0 },
           "variants": {
             "low": {
               "reasoningConfig": {
@@ -52,11 +53,13 @@
         },
         "deleon-claude-haiku-5.5": {
           "id": "arn:aws:bedrock:us-east-1:{env:BEDROCK_AWS_ACCOUNT_ID}:inference-profile/global.anthropic.claude-haiku-5-5",
-          "name": "deleon-claude-haiku-5.5"
+          "name": "deleon-claude-haiku-5.5",
+          "cost": { "input": 0.1, "output": 0.5, "cache_read": 0.01, "cache_write": 0.125 }
         },
         "deleon-claude-sonnet-5.5": {
           "id": "arn:aws:bedrock:us-east-1:{env:BEDROCK_AWS_ACCOUNT_ID}:inference-profile/global.anthropic.claude-sonnet-5-5",
           "name": "deleon-claude-sonnet-5.5",
+          "cost": { "input": 2, "output": 10, "cache_read": 0.1, "cache_write": 2.5 },
           "variants": {
             "low": {
               "additionalModelRequestFields": {
@@ -118,6 +121,7 @@
         "deleon-claude-opus-5.5": {
           "id": "arn:aws:bedrock:us-east-1:{env:BEDROCK_AWS_ACCOUNT_ID}:inference-profile/us.anthropic.claude-opus-5-5",
           "name": "deleon-claude-opus-5.5",
+          "cost": { "input": 4.4, "output": 22, "cache_read": 0.22, "cache_write": 5.5 },
           "variants": {
             "low": {
               "additionalModelRequestFields": {
