@@ -4,7 +4,7 @@ hl.env("OMARCHY_SCREENSHOT_DIR", (os.getenv("HOME") or "") .. "/Pictures/screens
 
 -- Hybrid: displays/compositor are Intel. Omarchy 4.0.1 sets
 -- LIBVA_DRIVER_NAME=nvidia whenever a GSP NVIDIA GPU is present,
--- so Chromium NVDEC-decodes then DMA-BUF-imports into Intel GL.
+-- so Chrome NVDEC-decodes then DMA-BUF-imports into Intel GL.
 -- https://github.com/basecamp/omarchy/issues/8215
 hl.env("LIBVA_DRIVER_NAME", "iHD")
 
@@ -30,10 +30,10 @@ hl.config({
 -- Slightly less transparency than the default-opacity tag (0.985 / 0.96).
 o.window({ tag = "default-opacity" }, { opacity = "1.0 0.97" })
 
--- Chromium's video wake lock often never reaches Hyprland: nothing owns
+-- Chrome's video wake lock often never reaches Hyprland: nothing owns
 -- org.freedesktop.ScreenSaver, and the Wayland idle inhibitor is not created.
 -- Fullscreen still means media is up.
-o.window("^(chromium|chrome-.+)$", { idle_inhibit = "fullscreen" })
+o.window("^(google-chrome|chrome-.+)$", { idle_inhibit = "fullscreen" })
 
 -- Agent Chromium: float overlay on the current workspace (do not pin).
 o.window("^chromium-agent$", {

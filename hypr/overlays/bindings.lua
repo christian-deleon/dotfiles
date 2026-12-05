@@ -8,13 +8,13 @@ require("hypr.classic-workspaces")
 -- Browser profiles (stock SUPER+SHIFT+ALT+B is private mode).
 -- Skip omarchy-launch-browser: 4.0 systemd-runs the process (drops Hyprland's
 -- activation token) and treats --profile-directory as a URL, then focuses the
--- first existing Chromium window. Pre-4.0 was uwsm-app, which still works.
+-- first existing browser window. Pre-4.0 was uwsm-app, which still works.
 hl.unbind("SUPER + SHIFT + RETURN")
-o.bind("SUPER + SHIFT + RETURN", "Browser", { launch = 'chromium --new-window --profile-directory=Default' })
+o.bind("SUPER + SHIFT + RETURN", "Browser", { launch = 'google-chrome-stable --new-window --profile-directory=Default' })
 hl.unbind("SUPER + SHIFT + B")
-o.bind("SUPER + SHIFT + B", "Browser", { launch = 'chromium --new-window --profile-directory=Default' })
+o.bind("SUPER + SHIFT + B", "Browser", { launch = 'google-chrome-stable --new-window --profile-directory=Default' })
 hl.unbind("SUPER + SHIFT + ALT + B")
-o.bind("SUPER + SHIFT + ALT + B", "Browser (Profile 1)", { launch = 'chromium --new-window --profile-directory="Profile 1"' })
+o.bind("SUPER + SHIFT + ALT + B", "Browser (thazen.com)", { launch = 'google-chrome-stable --new-window --profile-directory="Profile 2"' })
 
 o.bind("SUPER + SHIFT + K", "K9s", { tui = "k9s" })
 o.bind("SUPER + SHIFT + V", "VMware Workstation", {
@@ -43,18 +43,18 @@ o.bind("SUPER + SHIFT + A", "Claude", 'omarchy-launch-webapp "https://claude.ai"
 hl.unbind("SUPER + SHIFT + X")
 o.bind("SUPER + SHIFT + X", "X", 'omarchy-launch-webapp "https://x.com/" --profile-directory="Default"')
 hl.unbind("SUPER + SHIFT + Y")
-o.bind("SUPER + SHIFT + Y", "YouTube", 'omarchy-launch-webapp "https://youtube.com/" --profile-directory="Profile 3"')
+o.bind("SUPER + SHIFT + Y", "YouTube", 'omarchy-launch-webapp "https://youtube.com/" --profile-directory="Profile 1"')
 hl.unbind("SUPER + SHIFT + ALT + A")
 o.bind("SUPER + SHIFT + ALT + A", "Athenis", 'omarchy-launch-webapp "https://app.athenis.io/" --profile-directory="Default"')
-o.bind("SUPER + SHIFT + ALT + T", "Twitch", 'omarchy-launch-webapp "https://www.twitch.tv/" --profile-directory="Profile 3"')
-o.bind("SUPER + SHIFT + ALT + K", "kick", 'omarchy-launch-webapp "https://www.kick.com/" --profile-directory="Profile 3"')
+o.bind("SUPER + SHIFT + ALT + T", "Twitch", 'omarchy-launch-webapp "https://www.twitch.tv/" --profile-directory="Profile 1"')
+o.bind("SUPER + SHIFT + ALT + K", "kick", 'omarchy-launch-webapp "https://www.kick.com/" --profile-directory="Profile 1"')
 -- Stock SUPER+ALT+SHIFT+F opens Files in the terminal's directory.
 hl.unbind("SUPER + ALT + SHIFT + F")
 o.bind("SUPER + SHIFT + ALT + F", "Dropbox", 'omarchy-launch-webapp "https://www.dropbox.com/home" --profile-directory="Default"')
 hl.unbind("SUPER + SHIFT + ALT + G")
 o.bind("SUPER + SHIFT + ALT + G", "Grafana", 'omarchy-launch-webapp "https://cedeleon.grafana.net" --profile-directory="Default"')
 o.bind("SUPER + SHIFT + ALT + H", "HomeAssistant", 'omarchy-launch-webapp "http://homeassistant.local:8123/config/" --profile-directory="Default"')
-o.bind("SUPER + SHIFT + ALT + S", "Slack", 'omarchy-launch-webapp "https://app.slack.com/client/" --profile-directory="Profile 1"')
+o.bind("SUPER + SHIFT + ALT + S", "Slack", 'omarchy-launch-webapp "https://app.slack.com/client/" --profile-directory="Profile 2"')
 o.bind("SUPER + SHIFT + ALT + V", "TradingView", 'omarchy-launch-webapp "https://www.tradingview.com/chart/" --profile-directory="Default"')
 
 -- Copilot key / SUPER+CTRL+X: push-to-talk with whichever dictation backend

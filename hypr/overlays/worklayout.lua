@@ -21,14 +21,14 @@ local RATIO = "1.5"
 -- Stop claiming new windows for launched apps after this long.
 local PENDING_MS = 60000
 
--- Chromium profiles share one class and their titles omit the profile, so the
--- work browser is the window this module launched, else any Chromium on DESK.
+-- Chrome profiles share one class and their titles omit the profile, so the
+-- work browser is the window this module launched, else any Chrome on DESK.
 -- Nautilus is handled the same way so personal file windows stay put.
 local APPS = {
   browser = {
-    class = "chromium",
+    class = "google-chrome",
     on_desk_only = true,
-    launch = o.launch('chromium --new-window --profile-directory="Profile 1"'),
+    launch = o.launch('google-chrome-stable --new-window --profile-directory="Profile 2"'),
   },
   slack = { class = "slack", launch = o.launch("slack") },
   files = {
