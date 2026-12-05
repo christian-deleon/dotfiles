@@ -21,5 +21,9 @@
   "animations": true,
   "keybinds": {
     "session.background": "<leader>z"
+  },
+  "attention": {
+    "sound": true,
+    "notifications": true
   }
 }
