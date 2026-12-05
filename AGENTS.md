@@ -52,17 +52,8 @@ Not tracked (machine-specific): `~/.localrc`, `~/.gitconfig.local`.
 ## Build / Test / Run
 
 ```bash
-# Syntax check
-bash -n .functions
-for f in functions.d/*.sh; do bash -n "$f"; done
-for f in completions.d/*.sh; do bash -n "$f"; done
-for f in install.sh dot.sh scripts/*.sh scripts/lib/*.sh scripts/dot/*.sh scripts/handlers/*.sh scripts/tools/*.sh; do bash -n "$f"; done
-for f in bin/wto ai/hooks/*.sh; do bash -n "$f"; done
-sh -n tmux/.config/tmux/window-label.sh
-bash -n tmux/.config/tmux/wtc-popup.sh
-bash -n tmux/.config/tmux/project-popup.sh
-bash -n tmux/.config/tmux/session-popup.sh
-bash scripts/check-descriptions.sh   # function/alias descriptions ≤60 chars, single line
+# All checks (bash -n, descriptions, YAML parses, shellcheck on the installer core)
+bash scripts/check.sh
 
 # Install / manage
 ./install.sh                          # Interactive: pick profile or items manually
@@ -82,15 +73,12 @@ When you change behavior, also update: `README.md` (high-level), `docs/functions
 
 Before committing:
 
-- [ ] `bash -n <script>`, `for f in install.sh dot.sh scripts/*.sh scripts/lib/*.sh scripts/dot/*.sh scripts/handlers/*.sh scripts/tools/*.sh bin/wto ai/hooks/*.sh; do bash -n "$f"; done`, `sh -n tmux/.config/tmux/window-label.sh`, `bash -n tmux/.config/tmux/wtc-popup.sh`, `bash -n tmux/.config/tmux/project-popup.sh`, `bash -n tmux/.config/tmux/session-popup.sh`, `for f in functions.d/*.sh; do bash -n "$f"; done`, and `for f in completions.d/*.sh; do bash -n "$f"; done`
-- [ ] `bash scripts/check-descriptions.sh`
+- [ ] `bash scripts/check.sh` passes (syntax for every script, descriptions, YAML parses for the manifest, profiles, tombstones and `ai/models.yaml`, shellcheck on `install.sh`, `dot.sh`, `scripts/lib/`)
 - [ ] `source .functions && <function-name>` works; aliases work in new shell
 - [ ] New aliases/functions evaluated for `HISTIGNORE` in `.commonrc` — add high-frequency, low-recall-value ones (navigation, list/status, fire-and-forget toggles, picker/AI launchers). A **bare** pattern (`name`) only filters the no-arg form and keeps `name <args>` recallable; use `name *` (or escaped `\&\&` for compounds) only when the args themselves are noise. Don't add mutating commands you'd want for audit/repeat.
-- [ ] `yq '.' manifest.yaml` parses; every `config.handler` references a function in `scripts/handlers/*.sh`
+- [ ] Every `config.handler` references a function in `scripts/handlers/*.sh`
 - [ ] A tool with no package on some host gets an `install.release` entry (and `install.check` when it has no command on `PATH`); add a `scripts/tools/install-*.sh` only for a custom upstream installer. See [docs/manifest.md](docs/manifest.md)
-- [ ] `yq '.' profiles/<name>.yaml` parses for any modified profile
-- [ ] `yq '.' tombstones.yaml` parses if modified; path names are single segments only
-- [ ] `yq '.' ai/models.yaml` parses if modified
+- [ ] Tombstone path names are single segments only
 - [ ] New stow packages are declared in `manifest.yaml` (`config.type: stow`) AND follow `<dir>/.config/<dir>/` layout. Do not add `hypr` or `omarchy` as stow packages.
 - [ ] No hardcoded personal info (use `.gitconfig.local`, `.localrc`)
 - [ ] No hardcoded OS-specific paths (use `$OSTYPE` detection)
