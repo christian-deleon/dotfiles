@@ -553,9 +553,11 @@ op_inject_multi() {
     local failed=0
     local ref vault_id account secret map_line map_vid
     local -a account_args
+    local rows
+    rows="$(mktemp)"
     while IFS= read -r ref; do
         [[ -z "$ref" ]] && continue
-        account_args=()
+        account="-"
         if ((!service_account)); then
             # op://VAULT/item/field → vault is field 3 of /-split with empty first from op:
             #   op://vault/... → cut -d/ -f3
@@ -577,17 +579,46 @@ EOF
                 failed=1
                 continue
             fi
-            account_args=(--account "$account")
+        fi
+        printf '%s\t%s\n' "$account" "$ref" >> "$rows"
+    done < <(grep -oE 'op://[^"]+' "$tpl" | sort -u)
+
+    # One `op inject` per account resolves all its refs in a single process,
+    # so the desktop app prompts once instead of once per secret. A batch that
+    # fails or comes back misaligned (multi-line secret) falls back to
+    # per-ref `op read`.
+    local batch_acct batch_refs batch_out line
+    while IFS= read -r batch_acct; do
+        [[ -z "$batch_acct" ]] && continue
+        account_args=()
+        [[ "$batch_acct" != "-" ]] && account_args=(--account "$batch_acct")
+        batch_refs="$(awk -F'\t' -v a="$batch_acct" '$1 == a { print $2 }' "$rows")"
+
+        batch_out=""
+        if batch_out="$(printf '{{ %s }}\n' $batch_refs | op inject "${account_args[@]}" 2>/dev/null)" \
+            && [[ "$(printf '%s\n' "$batch_out" | wc -l)" -eq "$(printf '%s\n' "$batch_refs" | wc -l)" ]]; then
+            while IFS= read -r ref <&3 && IFS= read -r secret <&4; do
+                printf '%s' "$secret" | jq -Rsc --arg r "$ref" '{($r): .}' >> "$map"
+            done 3<<EOF3 4<<EOF4
+$batch_refs
+EOF3
+$batch_out
+EOF4
+            continue
         fi
 
-        secret="$(op read "$ref" "${account_args[@]}" 2>/dev/null)" || {
-            _warn "Failed to read $ref"
-            failed=1
-            continue
-        }
-
-        printf '%s' "$secret" | jq -Rsc --arg r "$ref" '{($r): .}' >> "$map"
-    done < <(grep -oE 'op://[^"]+' "$tpl" | sort -u)
+        while IFS= read -r ref; do
+            secret="$(op read "$ref" "${account_args[@]}" 2>/dev/null)" || {
+                _warn "Failed to read $ref"
+                failed=1
+                continue
+            }
+            printf '%s' "$secret" | jq -Rsc --arg r "$ref" '{($r): .}' >> "$map"
+        done <<EOF
+$batch_refs
+EOF
+    done < <(cut -f1 "$rows" | sort -u)
+    rm -f -- "$rows"
 
     local tmp
     tmp="$(mktemp "$out.XXXXXX")"
