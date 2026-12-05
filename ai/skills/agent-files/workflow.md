@@ -77,7 +77,7 @@ MCP roster or profile `mcp:` changes:
 dot mcp-regen
 ```
 
-Handlers in `~/.dotfiles/scripts/handlers/ai.sh` (each is a no-op for a harness the profile doesn't enable):
+Handlers in `~/.dotfiles/scripts/handlers/ai*.sh` (each is a no-op for a harness the profile doesn't enable):
 
 | Handler | Does |
 |---|---|

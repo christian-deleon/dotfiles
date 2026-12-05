@@ -353,7 +353,7 @@ profile_models_json() {
 # ─── AI harnesses ─────────────────────────────────────────────────────────────
 #
 # Peers fed from ai/. Each has install_ai_<h> and write_<h>_mcp in
-# scripts/handlers/ai.sh. With an active profile, the profile's items decide
+# scripts/handlers/ai*.sh. With an active profile, the profile's items decide
 # which are enabled; without one, whatever is installed.
 
 AI_HARNESSES=(claude grok opencode)

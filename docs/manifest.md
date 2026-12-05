@@ -120,7 +120,7 @@ Handlers live in `scripts/handlers/*.sh`, organized by domain:
 
 | File | Functions |
 |---|---|
-| `scripts/handlers/ai.sh` | `install_ai_grok`, `install_ai_opencode`, `install_ai_claude`, `generate_mcp_configs`, `write_{grok,opencode,claude}_mcp` |
+| `scripts/handlers/ai*.sh` (`ai.sh` shared helpers; `ai-grok.sh`, `ai-opencode.sh`, `ai-claude.sh`, `ai-mcp.sh`) | `install_ai_grok`, `install_ai_opencode`, `install_ai_claude`, `generate_mcp_configs`, `write_{grok,opencode,claude}_mcp` |
 | `scripts/handlers/cargo.sh` | `install_cargo_config`, `install_cargo_sweep_timer` (links `cargo-sweep/systemd/*` into `~/.config/systemd/user` and enables the timer) |
 | `scripts/handlers/windows.sh` | `install_windows_terminal_config` |
 | `scripts/handlers/alacritty.sh` | `alacritty_setup` (theme shim + macOS Nerd Font) |
