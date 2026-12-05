@@ -232,6 +232,7 @@
         "work-grok-4.7": {
           "modelID": "us-gov.xai.grok-4.7",
           "name": "work-grok-4.7",
+          "cost": { "input": 2.64, "output": 7.92, "cache": { "read": 0.66 } },
           "variants": [
             {
               "id": "low",
