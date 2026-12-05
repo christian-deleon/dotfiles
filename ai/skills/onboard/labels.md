@@ -1,6 +1,6 @@
 # Label convention
 
-Personal and public projects share one label scheme, so `/issue`, `/backlog` and
+Personal and public projects share one label scheme, so `/issue` and
 the user read the same labels everywhere. Work projects are left alone: no study,
 no suggestions, no changes.
 
@@ -20,8 +20,7 @@ Each label gets a one-line description of when to use it.
 
 Exclusive means an issue carries at most one label of that scope. Gitea enforces
 it (the `exclusive` flag on a scoped label); GitHub and GitLab do not, so it is
-only a convention there. `/backlog` ranks on `priority/` and skips `status/`
-issues.
+only a convention there.
 
 **Area labels** are what is unique to the project: the parts an issue gets filed
 against, such as its services, packages, deploy targets or subsystems. Take them

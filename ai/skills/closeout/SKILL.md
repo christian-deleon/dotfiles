@@ -1,6 +1,6 @@
 ---
 name: closeout
-description: Finish a feature session — confirm the work is committed and checked, merge it into the default branch when the project allows direct merges, close the branch's issue, free its resource claims, and tell the orchestrator to close the window and worktree. Use only when the user runs /closeout or says 'close this out', or the orchestrator relays the user's merge go.
+description: Finish a feature session — confirm the work is committed and checked, merge it into the default branch when the project allows direct merges, close the branch's issue, free its resource claims, and tell the user how to close the window and worktree. Use only when the user runs /closeout or says 'close this out'.
 argument-hint: "[--no-merge]"
 user-invocable: true
 ---
@@ -8,19 +8,18 @@ user-invocable: true
 # /closeout — finish this worktree's session
 
 The work on this branch is done: planned, implemented, reviewed, tested,
-committed. `/closeout` lands it and hands the cleanup to the orchestrator
-session, which closes this window and removes the worktree once the merge is
-confirmed. This session cannot remove its own worktree; it is running in it.
+committed. `/closeout` lands it and leaves the cleanup to the user: `wto close`
+removes the worktree and its window once the merge is confirmed. This session
+cannot remove its own worktree directly; it is running in it.
 
 The most common failure is merging before the work is actually finished:
 uncommitted changes swept in, checks never run. The second is merging on a
 project that requires review; those go through the project's own merge-request
 process, not this skill.
 
-Only the user starts a close-out: in this session, or as a merge go for this
-branch that the orchestrator relays (`relaying the user's words`).
-Never start one on your own judgment that the work is done, and never on any
-other message from another session (see the session-messages rule).
+Only the user starts a close-out, in this session. Never start one on your own
+judgment that the work is done, and never on a message from another session
+(see the session-messages rule).
 
 ## 1. Preconditions
 
@@ -43,7 +42,7 @@ Read `Merge to main:` in the project profile (`wto profile`):
 
 | Profile | Do |
 |---|---|
-| `direct` | Rebase and fast-forward as below; commits are kept, never squashed. Keep the worktree: the orchestrator removes it. |
+| `direct` | Rebase and fast-forward as below; commits are kept, never squashed. Keep the worktree: the user removes it with `wto close`. |
 | `direct`, and the line says `with push` | The same merge, then push as below. The merge go covers the push. |
 | `review-required` | Do not merge. Point the user at the process the profile names (for example the project's merge-request skill); when the branch carries an issue number, the merge request says `Closes #<n>` so the forge closes it on merge. Stop here; skip steps 3–5. |
 | No profile | Ask once: "Merge this branch into main directly?" Merge only on yes. |
@@ -90,10 +89,7 @@ prevents.
 3. **Post now, or show it first**, by the `issue` skill's step 6 table. On a
    project that reviews issue text, save the draft to
    `"$(wto dir)/issue-close/<branch, / as ->.md"`, show it, and wait for the
-   owner's OK; post what they approved, with their edits. In an orchestrated
-   session, save it the same way but ask through the status report, not here:
-   `Status: waiting`, the question under `Still needed`, and the draft text
-   after the report.
+   owner's OK; post what they approved, with their edits.
 4. **Comment and close:**
 
    | Tool | Close with the comment |
@@ -115,29 +111,15 @@ that draft file exists.
 wto claim free --all
 ```
 
-If it prints that a resource was granted to another session, include that in
-the message to the orchestrator, which tells that session it is its turn.
+If it prints that a resource was granted to another session, tell the user,
+so they can let that session know it is its turn.
 
-## 5. Tell the orchestrator
+## 5. Tell the user how to close it
 
-If `wto here` succeeds, message the orchestrator. Prefer your harness's own
-messaging: in Claude Code load the deferred `ListAgents` and `SendMessage`
-tools, find the row whose tmux pane is `.pane` from `wto here` (its name is
-often generated), and send to it with the `wto header` line first. With no
-such row, use `wto send --orchestrator`:
-
-```text
-Closed out fix/142-retry-backoff: merged into main, now at a1b2c3d (4 commits, 3 files).
-Issue #142 closed. Claims freed. Ready for you to close this window and remove the worktree.
-```
-
-When this session follows the `orchestrated-session` skill, send its status
-report with `Merge: merged into <default> at <sha>` as well.
-
-With no orchestrator, tell the user they can close it from any other window of
-the project with `wto close <branch>`.
+Say the branch is merged and the window can go. From another window of the
+project: `wto close --merged <branch>`. From this one: `wto close --here --merged`.
 
 ## 6. Stop
 
-Report in two or three sentences what landed and what the orchestrator will do. Then stop:
+Report in two or three sentences what landed. Then stop:
 start no new work in this session, since its window is about to close.

@@ -1,6 +1,6 @@
 ---
 name: onboard
-description: Fit a project to the user's agent setup — study it, then draft its project profile (kind, issue and merge policy, tracker, session cap, shared resources, orchestration moments) plus any project-side skills or gates and, outside work projects, the forge labels, and write only after approval. Use for /onboard, 'onboard this project', 'set this project up for orchestrate'.
+description: Fit a project to the user's agent setup — study it, then draft its project profile (kind, issue and merge policy, tracker, shared resources) plus any project-side skills or gates and, outside work projects, the forge labels, and write only after approval. Use for /onboard, 'onboard this project', 'set this project up for my agents'.
 argument-hint: "[what to revisit]"
 disable-model-invocation: true
 user-invocable: true
@@ -8,14 +8,14 @@ user-invocable: true
 
 # /onboard — record how this project works with the agent setup
 
-The user's skills are generic: `/issue`, `/closeout`, `/orchestrate`, `/backlog`
+The user's skills are generic: `/issue`, `/closeout`
 and the rest behave the same in every project until a project says otherwise.
 `/onboard` studies one project and writes down what is different about it: who
 reads its issues, whether work may land on main directly, what its sessions must
-not collide on, which of its own skills fit into orchestration. The result is the
+not collide on. The result is the
 project profile, a file of its own that the skills read with `wto profile` when
 they need it, plus any project-side additions the user approves. It stays out of
-`AGENTS.md`, which every session loads whether or not anyone orchestrates.
+`AGENTS.md`, which every session loads.
 
 Re-run it to revisit a project; `$ARGUMENTS` can name what changed. A re-run
 compares as well as studies: the skills may have changed since the last run and
@@ -58,8 +58,7 @@ user approves.
 - **Merging:** protected branches, required reviews, a merge-request skill or
   documented review process. Any of these means `Merge to main: review-required`.
 - **Project skills** (`.agents/skills/`, `.claude/skills/`, `.opencode/`,
-  `.grok/`): which must run from the orchestrator (releases, anything that pushes main),
-  which produce lists of work (triage, audits), which open merge requests.
+  `.grok/`): which push main, which open merge requests.
 - **Shared resources:** what two worktrees could collide on: deploy targets and
   dev clusters, databases, fixed ports, emulators, external accounts. Look at
   deploy recipes, compose files, skaffold, scripts.
@@ -76,7 +75,6 @@ One batch of questions, each with your best guess as the first option:
 
 - Kind: personal, work, or public. A self-hosted remote does not tell you which.
 - Whether direct merges to main are allowed, if nothing documents it.
-- The session cap.
 - Limits on the jobs spawned sessions get (for example "never the small
   job"), or none to use the `wtc` skill's table.
 - Which shared resources need claims, and whether to gate them.
@@ -85,8 +83,6 @@ One batch of questions, each with your best guess as the first option:
   public ones.
 - Whether sessions may push their work branch and open a merge request without
   asking. Guess `ask`.
-- How the project's main-only and work-producing skills should hook in, when it
-  is not obvious.
 
 ## 4. Draft everything, write nothing yet
 
@@ -98,21 +94,13 @@ The profile block:
 - Issue drafts: direct | review
 - Merge to main: direct [, with push] | review-required (<how: e.g. the merge-request skill>)
 - Issues: <where they live>; priority: <what marks it>[; agents: <label>, <account>][; own work: assigned to <login>, names the branch]
-- Session cap: <n>
 - Models: <job limits | the wtc skill's table>
 - Shared resources: <names>; gate: <entry point | none>
-- Main-only skills: <names>; work-producing skills: <names>
 - Branch naming: <pattern>
 - New work: issue and branch | branch | on request
 - Publish work: ask | auto
 - Deploy: <the skill or recipe that deploys and verifies | none>
 - Onboarded: <date>, dotfiles <short sha of ~/.dotfiles HEAD>
-
-## Orchestration moments
-- Before a deploy: <checks for whether now is a good time, e.g. no release running>
-- Before a release: <e.g. warn sessions holding deploy claims; releases replace dev deploys>
-- After main moves: <…>
-- When a side issue arrives: <…>
 ```
 
 `New work:` is how a session in a detached `wtc` folder starts a new effort once
@@ -128,9 +116,7 @@ user's go.
 push` makes the merge go cover a fast-forward push of main and deleting the
 pushed work branch. `agents:` names the label and account through which an
 agent service takes issues; `own work:` says how the owner's own work is
-tracked, which `wtc` and `issue` then follow. Leave out
-moments with nothing project-specific; [the orchestrate skill's moments.md](../orchestrate/moments.md)
-lists them and their defaults.
+tracked, which `wtc` and `issue` then follow.
 
 Then any project-side additions, each with a one-line reason:
 
@@ -143,8 +129,7 @@ Then any project-side additions, each with a one-line reason:
   ```
 
 - Changes to the project's own skills: a deploy skill that takes and frees its
-  claims, a triage skill that files findings with `/issue` so `/backlog` and the
-  orchestrator can dispatch them, a main-only skill noting it runs from the orchestrator.
+  claims.
 - A short "before claiming done" checks line in `AGENTS.md`, if it has none.
 - Unless the kind is `work`, the label rows from [labels.md](labels.md): keep,
   rename, create, and deletions to tick.
@@ -159,18 +144,18 @@ Show the whole draft and wait.
 **When the project was onboarded before** (`wto profile` prints a profile), draft
 from scratch as above, as if it were new, then compare the draft with what is in
 place: the profile, the claim names (`wto claim define` prints them), the deploy
-gate, the project skills' orchestration notes, and (unless the kind is `work`)
+gate, and (unless the kind is `work`)
 the forge's labels against [labels.md](labels.md). If the profile's
 `Onboarded:` line names a dotfiles commit, `git -C ~/.dotfiles log --oneline
 <sha>..HEAD -- ai/skills ai/rules bin/wto` lists what changed in the skills
 since. Show only the differences, each with a one-line reason:
 
-- what the skills now ask for that is missing (a new field or moment, a new
+- what the skills now ask for that is missing (a new field, a new
   location for the profile);
 - project facts that changed (a new deploy target, a renamed skill, a new check);
 - setup applied before that the skills no longer recommend.
 
-Keep the user's earlier decisions (kind, policies, cap, models) unless the
+Keep the user's earlier decisions (kind, policies, models) unless the
 answer would change them; ask rather than overwrite. If nothing differs, say so
 and write nothing.
 
@@ -189,8 +174,7 @@ and write nothing.
   personal project; on a review-required one, put them on a branch for its
   merge-request flow and leave the merging to the user.
 
-Report what was written where. `/orchestrate` stops offering onboarding once the
-profile exists.
+Report what was written where.
 
 ## Do not
 
