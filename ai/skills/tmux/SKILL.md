@@ -93,8 +93,8 @@ text becomes, and only the tools below check it:
 
 | Way | When |
 |---|---|
-| The harness's own messaging (Claude Code: load the deferred `ListAgents` and `SendMessage`) | The target is a session of the same harness. Pick the `ListAgents` row whose tmux pane matches; names are often generated. First line: `wto header` (or `wto header --relay` for the user's words). |
-| `wto send <branch or folder> [-f file]`, `--orchestrator`, `--all` | Any harness, in a project with worktrees. Adds the header, pastes as one message, and refuses rather than risk it: exit 6 blocked on a question, 5 exited, 7 just launched (retry in about 15s), 4 no session. Never `--force` unless the user says so. OpenCode sessions get it through the OpenCode server, queued behind a running turn. |
+| The harness's own messaging (Claude Code: load the deferred `ListAgents` and `SendMessage`) | The target is a session of the same harness. Pick the `ListAgents` row whose tmux pane matches; names are often generated. First line: `wto header`. |
+| `wto send <branch or folder> [-f file]` | Any harness, in a project with worktrees. Adds the header, pastes as one message, and refuses rather than risk it: exit 6 blocked on a question, 5 exited, 7 just launched (retry in about 15s), 4 no session. Never `--force` unless the user says so. OpenCode sessions get it through the OpenCode server, queued behind a running turn. |
 
 The receiving agent treats a headed message as another session's words, not the
 user's (the session-messages rule). To have an agent run something, send it the

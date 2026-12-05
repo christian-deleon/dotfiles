@@ -36,14 +36,11 @@ Usage: wto <command> [args]
                                and another worktree whose agent is working or waiting
                                on a question; a conflicted rebase is aborted.
                                --notify tells each other moved worktree's agent session
-  here                         print the live orchestrator marker (exit 1 if none)
-  here --orchestrator          mark the calling pane as this project's orchestrator
-  here --clear [--force]       remove the orchestrator marker
   dir                          print this project's state directory
   profile [--path]             print the project profile (exit 1 if there is none)
-  send <name|--orchestrator|--all> [--relay] [--force] [-f file | message...]
+  send <name> [--force] [-f file | message...]
                                deliver a message to another session, with the origin header
-  header [--relay]             print the origin header for this session
+  header                       print the origin header for this session
 
   claim define [<resource>...]  set (or print) the names claims may use
   claim take <resource>... [--note text]   take all of them, or queue (exit 2)
@@ -403,7 +400,7 @@ harness_procs() {
 
 # The roster; `roster_json fast` skips the git status and merge checks.
 roster_json() {
-    local fast=0 default facts pane_rows="" procs="" launch="" now claims='{}' dir orch_pane=""
+    local fast=0 default facts pane_rows="" procs="" launch="" now claims='{}' dir
     local path saved model effort pids="" pane pid
     [[ ${1-} == fast ]] && fast=1
     # Explicit returns: callers use `|| ...`, which turns off set -e in here.
@@ -429,10 +426,9 @@ roster_json() {
     now=${EPOCHSECONDS:-$(date +%s)}
     dir=$(state_dir)
     [[ -s $dir/claims/state.json ]] && claims=$(<"$dir/claims/state.json")
-    marker_valid "$dir/orchestrator.json" && orch_pane=$MARKER_PANE
     jq -R -s -c --rawfile panes <(printf '%s' "$pane_rows") --rawfile procs <(printf '%s' "$procs") \
         --arg launch "$launch" --arg default "$default" --argjson now "$now" \
-        --argjson claims "$claims" --arg orch "$orch_pane" '
+        --argjson claims "$claims" '
         def nul: if . == "" then null else . end;
         def rows: split("\n") | map(select(length > 0));
         def under($p): . == $p or startswith($p + "/");
@@ -458,12 +454,10 @@ roster_json() {
                fresh: (.[11] | fromjson), operation: (.[5] | nul), default_branch: ($default | nul)})
         | map(
             .path as $path
-            # A live harness beats a pane left over from an earlier one, and the
-            # orchestrator pane beats other agent panes.
+            # A live harness beats a pane left over from an earlier one.
             | (([$panes[] | select(.tag_wt == $path)]
                 + [$panes[] | select(.tag_wt == "" and (.cwd | under($path)))])
-               | sort_by([(if .proc != null and .state != "exited" then 0 else 1 end),
-                          (if .pane == $orch then 0 else 1 end)])
+               | sort_by(if .proc != null and .state != "exited" then 0 else 1 end)
                | first) as $pane
             | . + {
               claims: [($claims.holders // {}) | to_entries[] | select(.value.wt == $path) | .key],
@@ -573,96 +567,21 @@ cmd_ls() {
         <<<"$roster" >&2
 }
 
-# True when the marker names a live pane on this tmux server whose agent has
-# not exited. Sets MARKER_PANE, MARKER_WINDOW and MARKER_PATH from it.
-MARKER_PANE="" MARKER_WINDOW="" MARKER_PATH=""
-marker_valid() {
-    local marker=$1 fields tmux_pid live
-    MARKER_PANE="" MARKER_WINDOW="" MARKER_PATH=""
-    [[ -f $marker ]] || return 1
-    fields=$(jq -r '[.pane, .tmux_pid, .window, .path] | map(. // "" | tostring) | join("\u001f")' \
-        "$marker" 2>/dev/null) || return 1
-    IFS=$'\037' read -r MARKER_PANE tmux_pid MARKER_WINDOW MARKER_PATH <<<"$fields"
-    [[ -n $MARKER_PANE && -n $tmux_pid ]] || return 1
-    live=$(tmux display-message -p -t "$MARKER_PANE" '#{pid}'$'\037''#{pane_id}'$'\037''#{@ai_state}' 2>/dev/null) \
-        || return 1
-    [[ $live == "$tmux_pid"$'\037'"$MARKER_PANE"$'\037'* ]] || return 1
-    [[ ${live##*$'\037'} != exited ]]
-}
-
-cmd_here() {
-    local mode=show force=0 dir marker top
-    while (($#)); do
-        case $1 in
-            --orchestrator) mode='write' ;;
-            --clear) mode=clear ;;
-            --force) force=1 ;;
-            -h | --help) usage; return ;;
-            *) die "here: unknown option '$1'" ;;
-        esac
-        shift
-    done
-    dir=$(state_dir)
-    marker=$dir/orchestrator.json
-
-    case $mode in
-        show)
-            marker_valid "$marker" || return 1
-            jq . "$marker"
-            ;;
-        write)
-            [[ -n ${TMUX_PANE-} ]] || die "here: not inside tmux (TMUX_PANE unset)"
-            top=$(self_wt)
-            if marker_valid "$marker" && [[ $MARKER_PANE != "$TMUX_PANE" ]]; then
-                printf 'wto: an orchestrator is already running in %s\n' "$MARKER_WINDOW" >&2
-                return 3
-            fi
-            jq -n \
-                --arg pane "$TMUX_PANE" \
-                --arg tmux_pid "$(tmux display-message -p '#{pid}')" \
-                --arg window "$(tmux display-message -p -t "$TMUX_PANE" '#{session_name}:#{window_name}')" \
-                --arg tool "$(tmux show-options -pqv -t "$TMUX_PANE" @ai_tool)" \
-                --arg branch "$(label_for "$top")" \
-                --arg path "$top" \
-                --argjson started "$(date +%s)" \
-                '{pane: $pane, tmux_pid: $tmux_pid, window: $window, tool: $tool,
-                  branch: $branch, path: $path, started: $started}' >"$marker.tmp"
-            mv -- "$marker.tmp" "$marker"
-            jq . "$marker"
-            ;;
-        clear)
-            [[ -f $marker ]] || return 0
-            if ((!force)) && marker_valid "$marker" && [[ $MARKER_PANE != "${TMUX_PANE-}" ]]; then
-                die "here: the live orchestrator is another pane ($MARKER_WINDOW); use --force"
-            fi
-            rm -f -- "$marker"
-            ;;
-    esac
-}
-
 caller_header() {
-    local relay=$1 common project role=session kind='agent notice' marker
+    local common project
     common=$(common_dir)
     project=$(basename "$(dirname "$common")")
-    marker=$common/orchestrate/orchestrator.json
-    if [[ -n ${TMUX_PANE-} ]] && marker_valid "$marker" && [[ $MARKER_PANE == "$TMUX_PANE" ]]; then
-        role=orchestrator
-    fi
-    ((relay)) && kind="relaying the user's words"
-    printf '[session message · from %s/%s (%s) · %s]\n' "$project" "$(self_label)" "$role" "$kind"
+    printf '[session message · from %s/%s (session) · agent notice]\n' "$project" "$(self_label)"
 }
 
 cmd_header() {
-    local relay=0
     while (($#)); do
         case $1 in
-            --relay) relay=1 ;;
             -h | --help) usage; return ;;
             *) die "header: unknown option '$1'" ;;
         esac
-        shift
     done
-    caller_header "$relay"
+    caller_header
 }
 
 # Deliver one message to one roster entry. Returns the documented exit code.
@@ -712,12 +631,10 @@ deliver() {
 }
 
 cmd_send() {
-    local target="" relay=0 force=0 file="" roster body_file body rc=0 code entry marker orch_path
-    local -a words=() entries=()
+    local target="" force=0 file="" roster body_file body rc=0 code entry
+    local -a words=()
     while (($#)); do
         case $1 in
-            --orchestrator | --all) target=$1 ;;
-            --relay) relay=1 ;;
             --force) force=1 ;;
             -f) file=${2:?send: -f needs a file}; shift ;;
             -h | --help) usage; return ;;
@@ -727,12 +644,12 @@ cmd_send() {
         esac
         shift
     done
-    [[ -n $target ]] || die "send: name a branch or folder, --orchestrator or --all"
+    [[ -n $target ]] || die "send: name a branch or folder"
 
     body_file=$(mktemp)
     # shellcheck disable=SC2064  # expand now: body_file is local, the trap runs at exit
     trap "rm -f -- $(printf '%q' "$body_file")" EXIT
-    caller_header "$relay" >"$body_file"
+    caller_header >"$body_file"
     if [[ -n $file ]]; then
         cat -- "$file" >>"$body_file"
     elif ((${#words[@]})); then
@@ -747,27 +664,8 @@ cmd_send() {
     printf '%s' "$body" >"$body_file"
 
     roster=$(roster_json fast)
-    case $target in
-        --orchestrator)
-            marker=$(state_dir)/orchestrator.json
-            marker_valid "$marker" || die "send: no orchestrator is running (wto here)"
-            orch_path=$MARKER_PATH
-            mapfile -t entries < <(jq -c --arg p "$orch_path" '.[] | select(.path == $p)' <<<"$roster")
-            ;;
-        --all) mapfile -t entries < <(jq -c --arg self "$(self_top)" \
-            '.[] | select(.path != $self and .session != null)' <<<"$roster") ;;
-        *)
-            entry=$(resolve_entry "$roster" "$target" send)
-            entries=("$entry")
-            ;;
-    esac
-    ((${#entries[@]})) || die "send: no worktree for '$target'"
-
-    for entry in "${entries[@]}"; do
-        code=0
-        deliver "$entry" "$body_file" "$force" || code=$?
-        ((code == 0)) || rc=$code
-    done
+    entry=$(resolve_entry "$roster" "$target" send)
+    deliver "$entry" "$body_file" "$force" || rc=$?
     return "$rc"
 }
 
@@ -2094,7 +1992,7 @@ notify_moved() {
     path=$(jq -r .path <<<"$entry")
     body_file=$(mktemp)
     {
-        caller_header 0
+        caller_header
         printf 'wto rebase %s in this worktree; HEAD is now %s. Files you read before this may have changed: read them again before you edit them.' \
             "$what" "$(git -C "$path" rev-parse --short HEAD)"
     } >"$body_file"
@@ -2210,16 +2108,12 @@ lost_commits() {
 # Reads only.
 close_blockers() {
     local entry=$1 mode=${2:-} path branch default head status line n shown=0 files=""
-    local tag wid marker count
+    local tag wid count
     path=$(jq -r .path <<<"$entry")
     branch=$(jq -r '.branch // ""' <<<"$entry")
     if [[ ! -d $path ]]; then
         printf '%s is gone; git worktree prune clears its entry\n' "$path"
         return 0
-    fi
-    marker=$(state_dir)/orchestrator.json
-    if marker_valid "$marker" && [[ $MARKER_PATH == "$path" ]]; then
-        printf "this is the orchestrator's worktree\n"
     fi
     while IFS=$'\037' read -r tag _ _ wid _; do
         if [[ $tag == "$path" && $wid == 1 ]]; then
@@ -2596,7 +2490,6 @@ main() {
         default) require git; cmd_default "$@" ;;
         each) require git; cmd_each "$@" ;;
         rebase) require jq git; require_git; cmd_rebase "$@" ;;
-        here) require jq git tmux; cmd_here "$@" ;;
         dir) require git; state_dir ;;
         profile) require git; cmd_profile "$@" ;;
         send) require jq git tmux; cmd_send "$@" ;;
