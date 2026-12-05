@@ -1,6 +1,6 @@
 ---
 name: next-issue
-description: Start a session by picking the next issue to work on from the current repo's personal Gitea tracker — highest priority group first, oldest issue within it. Use for /next-issue, 'what should I work on', 'pick an issue', or at the start of a session in a personal project.
+description: Start a session by picking the next issue to work on from the current repo's personal Gitea tracker: highest priority group first, oldest issue within it, skipping issues another window already has. Use for /next-issue, 'what should I work on', 'pick an issue', or at the start of a session in a personal project.
 argument-hint: "[priority label prefix, default: priority]"
 user-invocable: true
 ---
@@ -63,14 +63,31 @@ Then, with the Bash tool:
 
 Prefer issues nobody is assigned to; if the oldest in the group is assigned to
 someone else, mention it and pick the next oldest unassigned one as the
-suggestion. Skip nothing silently.
+suggestion.
 
-## 4. Show it and wait
+## 4. Skip issues another window already has
+
+The user runs one tmux window per git worktree, and branches carry the issue
+number right after the type (`fix/142-retry-backoff`). Before settling on an
+issue, run `wto ls --json` and collect the `branch` of every worktree other than
+this one, including idle ones. An issue is taken when one of those branches
+carries its number as a whole number token (`142` in `fix/142-…`, not `1420`).
+Match the number after the type, or after a Jira-style key if the project uses
+one. Also check `git branch --list` for a local branch with that number and no
+window, and mention it rather than treating it as taken.
+
+Walk down the sorted list, then down the groups, and take the first issue that
+is not taken. Name every issue you skipped for this reason and the window that
+has it, so the user can see why the oldest one was passed over. If every open
+issue is taken, say so and stop.
+
+## 5. Show it and wait
 
 Read the picked issue fully (body and comments) and report in plain sentences:
 
 - which group it came from and how many issues that group has
 - the issue's number, title, URL, age, and what it asks for
+- any issues skipped because another window already has them
 - the runner-up (next oldest in the group) in one line, in case the user wants
   a different one
 
