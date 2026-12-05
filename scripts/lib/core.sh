@@ -61,6 +61,7 @@ install_shell_config() {
             _warn "No ~/.bashrc found — copy the reference from $DOTFILES_DIR/.bashrc"
         fi
     elif grep -qF '.commonrc' "$HOME/.bashrc" 2>/dev/null; then
+        # shellcheck disable=SC2088
         _info "~/.bashrc already sources .commonrc"
     else
         printf '\n# Dotfiles customizations\n%s\n' "$source_line" >> "$HOME/.bashrc"
@@ -117,6 +118,8 @@ install_ssh_config() {
     fi
 
     local agent_sock
+    # ssh expands the literal ~ itself
+    # shellcheck disable=SC2088
     if [[ "$OSTYPE" == darwin* ]]; then
         agent_sock="~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
     else
@@ -383,6 +386,7 @@ install_dot_cli() {
 link_dot_bins() {
     local name
     mkdir -p "$HOME/.local/bin"
+    # shellcheck disable=SC2043
     for name in wto; do
         [[ -x "$DOTFILES_DIR/bin/$name" ]] || continue
         ensure_link "$DOTFILES_DIR/bin/$name" "$HOME/.local/bin/$name" || true
