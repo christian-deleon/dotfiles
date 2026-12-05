@@ -1938,7 +1938,9 @@ cmd_open() {
         die "open: name the branch or folder (or install fzf for a picker)"
     fi
     pf=$(prompt_arg "$text" "$file")
-    ensure_window "$wt_path" "$pf"
+    local here=0
+    ((switch)) && caller_window_free "$(project_root)" && here=1
+    ensure_window "$wt_path" "$pf" "$here"
     goto_or_report "$wt_path" "$switch"
 }
 
