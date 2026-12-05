@@ -27,7 +27,7 @@ go, then press X. Full details on the shell commands are in
 | Alt+Left / Alt+Right | Previous / next window |
 | Alt+Shift+Left / Right | Move the window left / right |
 | prefix, r | Rename the window |
-| prefix, k | Kill the window (asks first) |
+| prefix, k | Kill the window (asks first; on the last window, moves you to the next session) |
 
 Window names follow the git branch of the pane's folder (the folder name
 outside git). Numbering starts at 1 and closes gaps when a window goes away.
