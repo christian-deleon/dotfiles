@@ -200,6 +200,18 @@
     }
   },
   "providers": {
+    "ollama": {
+      "models": {
+        "qwen4:35b-a3b": {
+          "capabilities": {
+            "reasoning": {
+              "supported": true,
+              "effort": ["none", "low", "medium", "high", "xhigh", "max"]
+            }
+          }
+        }
+      }
+    },
     "amazon-bedrock-gov": {
       "name": "Amazon Bedrock (Gov)",
       "env": ["WORK_BEDROCK_API_KEY", "GROK_BEDROCK_API_KEY"],
