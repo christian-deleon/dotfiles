@@ -56,7 +56,7 @@ items:
   - skaffold
   - starship
   - superwhisper
-  - tea
+  - gitea-cli
   - terraform
   - tmux
   - uv

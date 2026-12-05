@@ -92,21 +92,16 @@ if [[ -z $tool ]]; then
     # would validate the token over the network instead.
     if [[ $host == github.com ]] || { command -v gh >/dev/null && grep -qxF -- "$host:" "$gh_hosts" 2>/dev/null; }; then
         tool=gh
-    elif command -v tea >/dev/null \
-        && login=$(tea logins list --output json 2>/dev/null | jq -r --arg h "$host" '
-            [.[] | select((.url | sub("^[a-z]+://"; "") | sub("[:/].*$"; "")) == $h or .ssh_host == $h)][0].name // empty') \
-        && [[ -n $login ]]; then
-        tool=tea
+    elif command -v gt >/dev/null \
+        && [[ -n $(gt auth status --host "$host" --json user -q '.[0].user // empty' 2>/dev/null) ]]; then
+        tool=gt
     elif [[ $host == gitlab.com ]] || { command -v glab >/dev/null && glab auth status --hostname "$host" >/dev/null 2>&1; }; then
         tool=glab
     fi
 fi
 case $tool in
     gh) state=$(timeout 10 gh issue view "$issue" -R "$host/$repo" --json state -q .state 2>/dev/null) ;;
-    tea)
-        state=$(timeout 10 tea issues "$issue" --login "$login" --repo "$repo" --comments=false --output json 2>/dev/null \
-            | jq -r '.state // empty' 2>/dev/null)
-        ;;
+    gt) state=$(timeout 10 gt issue view "$issue" --host "$host" -R "$repo" --json state -q .state 2>/dev/null) ;;
     glab) state=$(timeout 10 glab issue view "$issue" -R "$url" --output json 2>/dev/null | jq -r '.state // empty' 2>/dev/null) ;;
 esac
 state=${state,,}
@@ -125,7 +120,7 @@ case $state in
     open | opened) ;;
     *)
         if [[ -z $tool ]]; then
-            allow_with_note "Could not check whether issue #$issue is closed: no logged-in gh, tea, or glab knows $host. If it is still open, close it from this session."
+            allow_with_note "Could not check whether issue #$issue is closed: no logged-in gh, gt, or glab knows $host. If it is still open, close it from this session."
         fi
         allow_with_note "Could not check whether issue #$issue on $host/$repo is closed: $tool could not read it (offline, VPN down, or not logged in). If it is still open, close it from this session."
         ;;

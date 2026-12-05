@@ -48,7 +48,7 @@ items:
   - sccache
   - skaffold
   - starship
-  - tea
+  - gitea-cli
   - terraform
   - tmux
   - uv

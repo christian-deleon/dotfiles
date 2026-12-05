@@ -51,7 +51,7 @@ Rename first, then create, then the deletions the user ticked.
 
 | Forge | Create | Rename / recolor | Delete |
 |---|---|---|---|
-| Gitea | `gitea` MCP `label_write`, `create_repo_label`, with `exclusive: true` for exclusive scopes (`tea labels create` cannot set it) | `update_repo_label` by id | `delete_repo_label` by id |
+| Gitea | `gitea` MCP `label_write`, `create_repo_label`, with `exclusive: true` for exclusive scopes (`gt label create` may not set it) | `update_repo_label` by id | `delete_repo_label` by id |
 | GitHub | `gh label create <name> --color <hex> --description <d>` | `gh label edit <old> --name <new> --color <hex>` | `gh label delete <name> --yes` |
 | GitLab | `glab label create --name <n> --color <#hex> --description <d>` | `glab label edit` | `glab label delete <name>` |
 

@@ -1,6 +1,6 @@
-# Personal Gitea (`gitea` MCP server, `tea` CLI)
+# Personal Gitea (`gitea` MCP server, `gt` CLI)
 
-Applies only where the `gitea` MCP server or `tea` is installed.
+Applies only where the `gitea` MCP server or `gt` is installed.
 
 - **Personal projects only.** This Gitea is the user's self-hosted server for
   personal repos. Never use it for work, and never treat work repos as living
@@ -17,6 +17,6 @@ Applies only where the `gitea` MCP server or `tea` is installed.
   `Merge to main:` line says `with push` and the owner gave the merge go.
   A `direct` close-out's local `git push . HEAD:main` updates only the local
   branch; it is not a push to Gitea.
-- **MCP first, `tea` second.** Use the MCP tools by default. Fall back to
-  `tea` when the MCP server lacks the operation. Mutations (create, merge,
-  delete, settings, releases) follow `live-mutations.md`.
+- **MCP first, `gt` second.** Use the MCP tools by default. Fall back to
+  `gt` (Gitea CLI 2.x, which replaced `tea`) when the MCP server lacks the
+  operation. Mutations (create, merge, delete, settings, releases) follow `live-mutations.md`.

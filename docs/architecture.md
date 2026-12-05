@@ -185,7 +185,7 @@ Only a failed dotfiles pull aborts the update. It ends with a summary: each chan
 - **HTTPS fetch, SSH push.** `git_split_remote` gives a GitHub `origin` an HTTPS fetch URL and, when no `pushurl` is set, the SSH form as `pushurl`. It applies to the dotfiles repo and to the initialized submodules of the same GitHub owner that track no branch; `.gitmodules` lists theme URLs over HTTPS. A dotfiles pull that fails on authentication over HTTPS is retried once over the SSH push URL.
 - **Private submodules** (`.ssh`, `agent-files`) share one SSH connection: the first fetch opens a `ControlMaster` in a temp dir scoped to the run (one SSH agent approval), the rest reuse it in the background. With no SSH agent socket and no `~/.ssh/id_*` key they are skipped with a warning.
 - **Public submodules** update in parallel with those fetches.
-- **1Password** is needed only for the private submodules (SSH agent), MCP secret injection (only when the MCP inputs changed, see [Shared MCP configuration](#shared-mcp-configuration)), and the `tea` login (only when it is missing). `op_inject_multi` substitutes each secret literally and JSON-safe, so `&`, `\` and `"` survive.
+- **1Password** is needed only for the private submodules (SSH agent), MCP secret injection (only when the MCP inputs changed, see [Shared MCP configuration](#shared-mcp-configuration)), and the `gt` login (only when it is missing). `op_inject_multi` substitutes each secret literally and JSON-safe, so `&`, `\` and `"` survive.
 
 ## System detection
 

@@ -383,19 +383,21 @@ starship:
   config:
     type: stow
 
-tea:
-  description: Gitea CLI (personal Gitea over Netbird)
+gitea-cli:
+  description: Gitea CLI, `gt` (personal Gitea over Netbird)
   install:
-    arch: tea
-    brew: tea
+    arch: gitea-cli
+    brew: gitea-cli
+    command: gt
     release:
-      latest: https://gitea.com/gitea/tea/releases/latest
-      url: https://dl.gitea.com/tea/{version}/tea-{version}-{os}-{arch}
-      sums: '{asset}.sha256'
+      latest: https://gitea.com/gitea/cli/releases/latest
+      url: https://gitea.com/gitea/cli/releases/download/{tag}/gitea-cli-{version}-{os}-{arch}
+      sums: https://gitea.com/gitea/cli/releases/download/{tag}/checksums.txt
+      bin: gt
       arch: {x86_64: amd64, aarch64: arm64}
   config:
     type: handler
-    handler: install_tea_login
+    handler: install_gitea_cli_login
 
 terraform:
   description: Infrastructure as code

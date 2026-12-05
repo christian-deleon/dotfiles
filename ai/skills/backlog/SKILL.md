@@ -33,7 +33,7 @@ its `priority:` part says what marks priority.
 | Tool | List |
 |---|---|
 | `gh` | `gh issue list -R owner/repo --state open --limit 200 --json number,title,labels,milestone,assignees,updatedAt,comments` |
-| `tea` | `tea issues list --login <name> --repo owner/repo --state open --limit 200 --output json` |
+| `gt` | `gt issue list --host <host> -R owner/repo --state open --limit 200 --json number,title,labels,milestone,assignees,updated_at,comments` |
 | `glab` | `glab issue list -R owner/repo --per-page 100 --output json` (open issues by default) |
 | `gitea` MCP | the issue list tool, state open |
 

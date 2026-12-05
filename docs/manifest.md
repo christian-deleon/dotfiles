@@ -126,7 +126,7 @@ Handlers live in `scripts/handlers/*.sh`, organized by domain:
 | `scripts/handlers/alacritty.sh` | `alacritty_setup` (theme shim + macOS Nerd Font) |
 | `scripts/handlers/neovim.sh` | `install_neovim_extras` |
 | `scripts/handlers/desktop.sh` | `install_hypr_config`, `install_omarchy_config` |
-| `scripts/handlers/gitea.sh` | `install_tea_login` (adds the `tea` login from 1Password when it is missing) |
+| `scripts/handlers/gitea.sh` | `install_gitea_cli_login` (logs `gt` in from 1Password when it has no account for the host) |
 | `scripts/handlers/pods.sh` | `install_pods_config` (sets BlueZ `Experimental = true`, which Pods' auto connect needs) |
 | `scripts/handlers/superwhisper.sh` | `install_superwhisper_config` (applies `superwhisper/config.json` through the `superwhisper` CLI) |
 

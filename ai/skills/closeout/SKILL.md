@@ -99,7 +99,7 @@ prevents.
    | Tool | Close with the comment |
    |---|---|
    | `gh` | `gh issue close <n> -R owner/repo --reason completed --comment "$(cat <f>)"` |
-   | `tea` | `tea comments add <n> --login <name> --repo owner/repo -d "$(cat <f>)"`, then `tea issues close <n> --login <name> --repo owner/repo` |
+   | `gt` | `gt issue close <n> --host <host> -R owner/repo --comment "$(cat <f>)"` |
    | `glab` | `glab issue note <n> -R owner/repo -m "$(cat <f>)"`, then `glab issue close <n> -R owner/repo` |
    | `gitea` MCP | the issue write tool: `add_comment`, then `update` with `state: closed` |
 

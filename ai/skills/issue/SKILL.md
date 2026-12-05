@@ -40,11 +40,11 @@ self-hosted host name tells you nothing until a CLI claims it.
 | Forge | Detect | Tool |
 |---|---|---|
 | GitHub (github.com or Enterprise) | host is `github.com`, or listed in `gh auth status` | `gh` |
-| Gitea / Forgejo | host matches a URL or SSH host in `tea logins list` | `gitea` MCP server if this session has it (per the `gitea` rule), else `tea` |
+| Gitea / Forgejo | `gt auth status --host <host>` shows an account | `gitea` MCP server if this session has it (per the `gitea` rule), else `gt` |
 | GitLab (gitlab.com or self-hosted) | host is `gitlab.com`, or listed in `glab auth status` | `glab` |
 
 If no CLI claims the host, stop and tell the user which CLI to install or log
-into (`gh auth login`, `tea login add`, `glab auth login --hostname <host>`).
+into (`gh auth login`, `gt auth login --host <host>`, `glab auth login --hostname <host>`).
 Do not fall back to raw API calls or go looking for tokens. If the Gitea host
 doesn't respond, follow the `gitea` rule (likely a VPN/Netbird disconnect —
 tell the user, don't retry).
@@ -62,7 +62,7 @@ tell the user, don't retry).
 | Tool | Labels |
 |---|---|
 | `gh` | `gh label list -R owner/repo` |
-| `tea` | `tea labels list --login <name> --repo owner/repo` |
+| `gt` | `gt label list --host <host> -R owner/repo` |
 | `glab` | `glab label list -R owner/repo` |
 
 ## 4. Check for an existing issue
@@ -76,7 +76,7 @@ piece as well as the overall effort.
 | Tool | Search (all states) | Read one |
 |---|---|---|
 | `gh` | `gh issue list -R owner/repo --state all --search "<terms>"` | `gh issue view <n> -R owner/repo --comments` |
-| `tea` | `tea issues list --login <name> --repo owner/repo --state all --keyword "<terms>"` | `tea issues <n> --login <name> --repo owner/repo --comments` |
+| `gt` | `gt issue list --host <host> -R owner/repo --state all --search "<terms>"` | `gt issue view <n> --host <host> -R owner/repo --comments` |
 | `glab` | `glab issue list -R owner/repo --all --search "<terms>"` | `glab issue view <n> -R owner/repo --comments` |
 | `gitea` MCP | the issue search / list tools | the issue read tool |
 
@@ -159,14 +159,14 @@ directory if it has one) and pass it by file — no shell-quoting of Markdown.
 | Tool | Create |
 |---|---|
 | `gh` | `gh issue create -R owner/repo --title "<t>" --body-file <f> [--label a,b] [--assignee u]` |
-| `tea` | `tea issues create --login <name> --repo owner/repo --title "<t>" --description-file <f> [--labels a,b] [--assignees u]` |
+| `gt` | `gt issue create --host <host> -R owner/repo --title "<t>" --body-file <f> [--label a,b] [--assignee u]` |
 | `glab` | `glab issue create -R owner/repo --title "<t>" --description-file <f> [--label a,b] [--assignee u] --yes` |
 | `gitea` MCP | the issue write tool's create method, with owner, repo, title, body (and assignees) |
 
 | Tool | Comment on an existing issue |
 |---|---|
 | `gh` | `gh issue comment <n> -R owner/repo --body-file <f>` |
-| `tea` | `tea comments add <n> --login <name> --repo owner/repo -d "$(cat <f>)"` (no file flag) |
+| `gt` | `gt issue comment <n> --host <host> -R owner/repo --body-file <f>` |
 | `glab` | `glab issue note <n> -R owner/repo -m "$(cat <f>)"` |
 | `gitea` MCP | the issue write tool's comment method |
 

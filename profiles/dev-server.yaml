@@ -41,7 +41,7 @@ items:
   - ripgrep
   - skaffold
   - starship
-  - tea
+  - gitea-cli
   - tmux
   - yq
 
