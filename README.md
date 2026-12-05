@@ -116,7 +116,7 @@ Skills, agents, rules, hooks, and the MCP roster live once in `ai/` and feed thr
 
 `dot update` re-links every harness on the profile. See [docs/ai.md](docs/ai.md).
 
-**Coordinating worktree sessions.** `wtc` starts an agent session in a new worktree folder with a generated name, on the latest default branch; the session names its branch once the work is clear, and the tmux window shows that branch. `/orchestrate` turns one session into a coordinator: it tracks the other sessions (`wto ls`), relays messages, pauses everyone before a shutdown and resumes them the next day, sends rebase notices when the default branch moves, hands out shared resources with `wto claim`, and starts new sessions when you ask. Feature sessions hand off unrelated work with `/spinoff` and finish with `/closeout`; `/onboard` records a project's own rules. See [docs/ai.md](docs/ai.md#orchestrating-worktree-sessions).
+**Coordinating worktree sessions.** `wtc` starts an agent session in a new worktree folder with a generated name, on the latest default branch; the session names its branch once the work is clear, and the tmux window shows that branch. `wto ls` lists every worktree with its git state, whether its agent is working, idle or blocked, and the model it runs; `wto claim` hands out shared resources. Sessions finish with `/closeout`; `/onboard` records a project's own rules. See [docs/ai.md](docs/ai.md#worktree-sessions).
 
 ## Manifest and Profiles
 

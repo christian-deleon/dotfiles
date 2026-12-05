@@ -116,26 +116,22 @@ The planner, implementer and reviewer agents carry the plan, implement and revie
 
 `dot agent env link <name>` links `agent-files/env/<name>/AGENTS.md` straight into each enabled harness's user instructions file (`~/.claude/CLAUDE.md`, `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`) and env skills into each skills dir. See [dot-agent.md](dot-agent.md).
 
-## Orchestrating worktree sessions
+## Worktree sessions
 
-One agent session per worktree, each in its own tmux window (`wtc` starts one, `wta` goes back to one). There is no home-base worktree: whichever session runs `/orchestrate` (normally a plain `wtc` session) coordinates the others with these pieces:
+One agent session per worktree, each in its own tmux window (`wtc` starts one, `wta` goes back to one). These pieces keep track of them:
 
 | Piece | Role |
 |---|---|
-| `bin/wto` | Roster (`ls`), messages with an origin header (`send`, `header`), shared-resource claims (`claim`), a command in every worktree (`each`), rebasing worktrees onto the default branch (`rebase`), closing merged sessions (`close`), the orchestrator marker (`here`). See [functions.md](functions.md#wto-command). |
+| `bin/wto` | Roster (`ls`), messages with an origin header (`send`, `header`), shared-resource claims (`claim`), a command in every worktree (`each`), rebasing worktrees onto the default branch (`rebase`), closing merged sessions (`close`). See [functions.md](functions.md#wto-command). |
 | `ai/hooks/session_state.sh` | Records working / idle / blocked / exited on the AI pane, so `wto send` never types into a question or a dead pane. A turn that ends on an API error (`StopFailure`) or, in Grok, a user interrupt (`StopCancelled`) counts as idle. |
 | `ai/hooks/issue_close_gate.sh` | Stop gate (Claude Code and Grok): once an issue branch (`fix/142-…`) has its commits in the default branch, the session cannot end a turn while issue #142 is still open on the tracker. Lets the stop through when the tracker can't be reached, or while the closing comment waits on the owner. Once the issue reads closed it writes `<git-common-dir>/orchestrate/issue-close/<branch>.closed` and stops asking; the tracker CLI that worked is cached per host under `$XDG_CACHE_HOME/dotfiles/issue-tracker/`. OpenCode has no hooks, so there it is the `/closeout` step alone. |
 | `ai/rules/common/session-messages.md` | How every session tells a peer message from the user. |
-| `/orchestrate` | Run in any session to make it the orchestrator: status, broadcasts, pause and resume, rebase notices, dispatching work (with a model and effort per session), claims, close-outs. Never does task work. Fixes the project's own orchestration setup when it proves wrong; suggests changes to the skills and tools instead of making them. |
-| `/spinoff` | Run in a feature session: file unrelated work as an issue and hand the number to the orchestrator. |
-| `/closeout` | Run in a feature session when done: merge (if the project allows), close the branch's issue with a short comment, free claims, ask the orchestrator to close the window and worktree (`wto close`). |
-| `/backlog` | Run in the orchestrator: pick a capped batch of issues that can run side by side. |
+| `/closeout` | Run in a feature session when done: merge (if the project allows), close the branch's issue with a short comment, free claims, tell the user to run `wto close`. |
 | `/onboard` | Run once per project: write its project profile. |
-| `orchestrated-session` | Loaded by a feature session when an orchestrator runs: test, check and review its own work, report with one fixed status report, and deploy or merge only on the owner's go relayed by the orchestrator. Not a slash command. |
 
 Messages use the harness's own session messaging where the receiver has it (Claude Code between Claude sessions; the OpenCode server for OpenCode) and a bracketed paste into the tmux pane otherwise (Grok). State that must survive restarts lives in `<git-common-dir>/orchestrate/`, which every worktree shares and git never tracks.
 
-**Project profile.** Project specifics never go into `ai/`. `/onboard` writes the project profile to its own file, `.agents/profile.md` in the repo, or `profile.md` in the project's `dot agent` overlay (always, for a work project, whose files `/onboard` never changes), so sessions load it only when a skill needs it (`wto profile` prints it). It records kind (personal, work, public), issue-draft review, merge policy, tracker and priority, session cap, model default and limits, shared resources, main-only and work-producing skills, branch naming, how a new effort starts (`New work:` issue and branch, local branch only, or on request; read by the `detached-session-folders` rule; an explicit publish or merge-request ask still creates the branch without a second confirmation), whether sessions may push work branches and open merge requests unasked (`Publish work:`, default `ask`), and instructions for the named orchestration moments (`ai/skills/orchestrate/moments.md`). `/issue`, `/closeout`, `/orchestrate` and `/backlog` read it; without one they use cautious defaults (drafts reviewed, merges asked, cap 5).
+**Project profile.** Project specifics never go into `ai/`. `/onboard` writes the project profile to its own file, `.agents/profile.md` in the repo, or `profile.md` in the project's `dot agent` overlay (always, for a work project, whose files `/onboard` never changes), so sessions load it only when a skill needs it (`wto profile` prints it). It records kind (personal, work, public), issue-draft review, merge policy, tracker and priority, model default and limits, shared resources, branch naming, how a new effort starts (`New work:` issue and branch, local branch only, or on request; read by the `detached-session-folders` rule; an explicit publish or merge-request ask still creates the branch without a second confirmation), whether sessions may push work branches and open merge requests unasked (`Publish work:`, default `ask`). `/issue` and `/closeout` read it; without one they use cautious defaults (drafts reviewed, merges asked).
 
 ## MCP
 

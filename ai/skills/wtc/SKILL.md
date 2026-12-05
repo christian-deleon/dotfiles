@@ -58,8 +58,7 @@ build the handoff from args + conversation and pass it to `wto new`.
 
 Branch names: short, descriptive (`fix/auth-null-session`, not `fix/thing`).
 When the task comes from a tracker issue, put its number after the type
-(`fix/142-auth-null-session`); the orchestrator and `/backlog` tell which
-issues already have a session from it.
+(`fix/142-auth-null-session`); that shows which issues already have a session.
 The folder gets a generated name; the window shows the branch.
 
 Optional base branch is rare; only pass `wto new`'s second positional base if
@@ -109,10 +108,7 @@ Each child gets a self-contained prompt with **no** access to this conversation:
   owner's own work. Before starting, check that the branch is pushed and that an
   open issue names it. Offer once to file the missing issue (through the `issue`
   skill, assigned as the profile says) and to push the branch.
-- If `wto here` succeeds, an orchestrator session coordinates this project:
-  load the `orchestrated-session` skill first and follow it. It covers reporting
-  ready, deploys and merges only on the owner's relayed go, rebase notices,
-  /spinoff for unrelated work, and `wto claim` for shared resources.
+- Use `wto claim` for shared resources the project profile names.
 
 ## How to work
 Follow the `plan-implement-review` skill:
@@ -213,10 +209,6 @@ branch / worktree.
 
 Exceptions — only when the user **explicitly** asks this session to: resume the
 child's task, check that agent, merge that branch, or re-own the issue.
-
-An orchestrator session (`/orchestrate`) is the standing exception: it keeps a
-roster of the sessions it started and sends them notices, but it still never
-does, re-debugs, or re-verifies their work.
 
 Reopening a dormant worktree's window is `wto open <branch or folder>` (it continues
 that session's conversation); it needs the same approval as a new spawn.

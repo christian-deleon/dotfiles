@@ -22,7 +22,7 @@ when starting one of these subagents; each one's definition already sets it.
 | Session | Plan | Implement | Review |
 |---|---|---|---|
 | The user is here | The session, with the user | `implementer` | `reviewer` |
-| Unattended (a worktree handoff, an orchestrated session) | `planner`, when the handoff says plan first, the cause is unknown, the work spans several parts of the system, or it is risky; otherwise the session writes a short plan | `implementer` | `reviewer` |
+| Unattended (a worktree handoff) | `planner`, when the handoff says plan first, the cause is unknown, the work spans several parts of the system, or it is risky; otherwise the session writes a short plan | `implementer` | `reviewer` |
 
 Unattended, the session never edits the code itself: the `implementer` builds,
 and it needs a plan file even for a one-line fix. With the user here, a small,
