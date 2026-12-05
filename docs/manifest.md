@@ -112,7 +112,7 @@ Only two:
 
 - **`stow`** — auto-stows from `<package>/.config/<package>/` (directory) or `<package>/.config/<package>.<ext>` (single file). Optional `package:` override lets the stow directory differ from the item name. Used for `btop`, `alacritty`, `tmux`, etc. Not used for `hypr` or `omarchy`.
 
-- **`handler`** — calls a named bash function. Used for items that need imperative setup beyond stow: `grok` and `claude` (AI harness installers), `cargo` (`~/.cargo/config.toml` outside XDG), `cargo-sweep` (systemd user units), `windows-terminal` (Windows-side settings.json), `hypr` / `omarchy` (overlays into Omarchy-owned dirs).
+- **`handler`** — calls a named bash function. Used for items that need imperative setup beyond stow: `grok` and `claude` (AI harness installers), `cargo` (`~/.cargo/config.toml` outside XDG), `cargo-sweep` (systemd user units), `ollama` (system service drop-in), `windows-terminal` (Windows-side settings.json), `hypr` / `omarchy` (overlays into Omarchy-owned dirs).
 
 Note: `opencode` and `tmux` are **`type: stow`** (with `post_install` hooks for OpenCode AI linking / MCP). They are not handlers.
 
@@ -127,6 +127,7 @@ Handlers live in `scripts/handlers/*.sh`, organized by domain:
 | `scripts/handlers/neovim.sh` | `install_neovim_extras` |
 | `scripts/handlers/desktop.sh` | `install_hypr_config`, `install_omarchy_config` |
 | `scripts/handlers/gitea.sh` | `install_gitea_cli_login` (logs `gt` in from 1Password when it has no account for the host) |
+| `scripts/handlers/ollama.sh` | `install_ollama_service` (copies the `ollama.service` drop-in into `/etc` and enables the service) |
 | `scripts/handlers/pods.sh` | `install_pods_config` (sets BlueZ `Experimental = true`, which Pods' auto connect needs) |
 | `scripts/handlers/superwhisper.sh` | `install_superwhisper_config` (applies `superwhisper/config.json` through the `superwhisper` CLI) |
 
