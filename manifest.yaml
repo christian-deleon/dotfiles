@@ -312,9 +312,9 @@ npm:
     brew: node
 
 ollama:
-  description: Local LLM server (CUDA build), 64k context for OpenCode
+  description: Local LLM server (AUR CUDA 13 build), 64k context for OpenCode
   install:
-    arch: ollama-cuda
+    arch: ollama-cuda13-bin
   config:
     type: handler
     handler: install_ollama_service

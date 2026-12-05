@@ -77,7 +77,7 @@ App configs in `~/.config/` are managed via [GNU Stow](https://www.gnu.org/softw
 - `claude` — Claude Code config from `ai/` (`install_ai_claude`); skills/agents/rules symlink into `~/.claude/`; hooks merge into `settings.json`; MCP merges into `~/.claude.json`
 - `cargo` — links `cargo/.cargo/config.toml` into `~/.cargo/config.toml` (`install_cargo_config`)
 - `cargo-sweep` — links `cargo-sweep/systemd/*` into `~/.config/systemd/user` and enables `cargo-sweep-athenis.timer`, a daily `cargo sweep --maxsize 150GB` of the shared Athenis build dir (`install_cargo_sweep_timer`). Size cap, not `--time`: cargo-sweep ages files by atime, which any recursive read resets
-- `ollama` — copies `ollama/systemd/ollama.service.d/*.conf` into `/etc/systemd/system/` (64k context, which OpenCode needs) and enables the system `ollama.service` (`install_ollama_service`). OpenCode discovers pulled models itself; no provider block in `opencode.json.tpl`
+- `ollama` — AUR `ollama-cuda13-bin` (Arch's `ollama-cuda` lags upstream releases that new models require). Copies `ollama/ollama-context.conf` to `/etc` and a drop-in that loads it after the package's `/etc/ollama.conf` (64k context, which OpenCode needs), then enables and starts the system `ollama.service` (`install_ollama_service`). OpenCode discovers pulled models itself; no provider block in `opencode.json.tpl`
 - `windows-terminal` — WSL-side script wrapper (`install_windows_terminal_config`)
 - `hypr` / `omarchy` — copy personal overlays into Omarchy-owned real directories (`install_hypr_config`, `install_omarchy_config` in `scripts/handlers/desktop.sh`)
 
