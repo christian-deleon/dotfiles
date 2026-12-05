@@ -1559,12 +1559,17 @@ layout() {
 
 # True when the caller's window is a lone shell at the project root, the only
 # window of its session: a new window beside it would leave an idle shell.
+# Windows marked @wto_closing do not count: close --here leaves its spare shell
+# in front while the old window lives on for a few seconds.
 caller_window_free() {
-    local root=$1 path
+    local root=$1 path sid live
     [[ -n ${TMUX:-} && -n ${TMUX_PANE:-} ]] || return 1
     path=$(tmux display-message -p -t "$TMUX_PANE" '#{pane_current_path}' 2>/dev/null) || return 1
     [[ $(realpath -- "$path" 2>/dev/null) == "$root" ]] || return 1
-    [[ $(tmux display-message -p -t "$TMUX_PANE" '#{window_panes} #{session_windows}') == "1 1" ]] || return 1
+    [[ $(tmux display-message -p -t "$TMUX_PANE" '#{window_panes}') == 1 ]] || return 1
+    sid=$(tmux display-message -p -t "$TMUX_PANE" '#{session_id}') || return 1
+    live=$(tmux list-windows -t "$sid" -F '#{?@wto_closing,,x}' | tr -d '\n') || return 1
+    [[ $live == x ]] || return 1
     ! pane_runs_agent "$TMUX_PANE"
 }
 
@@ -2356,6 +2361,7 @@ close_here() {
         dest=$(tmux new-window -d -P -F '#{window_id}' -c "$root") || die "close --here: cannot open a window in $root"
     fi
     tmux select-window -t "$dest"
+    tmux set-option -w -t "$own_window" @wto_closing 1
     log=$(state_dir)/close-${path##*/}.log
     self=$(realpath -- "${BASH_SOURCE[0]}")
     tmux run-shell -b "$(printf 'cd %q && WTO_CLOSE_WINDOW=%q %q close %s --detached %q %q' "$root" "$own_window" "$self" "$later" "$path" "$log")"
@@ -2378,6 +2384,9 @@ kill_keeping_session() {
 # is no longer the one in front.
 close_detached() {
     local roster=$1 path=$2 log=$3 mode=$4 entry blockers out msg
+    # A window that stays open must count again for caller_window_free.
+    [[ -z ${WTO_CLOSE_WINDOW-} ]] \
+        || trap 'tmux set-option -wu -t "$WTO_CLOSE_WINDOW" @wto_closing 2>/dev/null || true' EXIT
     entry=$(resolve_entry "$roster" "$path" close) || exit 1
     blockers=$(close_blockers "$entry" "$mode")
     if [[ -n $blockers ]]; then
