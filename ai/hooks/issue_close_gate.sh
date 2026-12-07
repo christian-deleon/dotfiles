@@ -21,6 +21,7 @@ allow_with_note() {
 
 out=$(jq -r 'if (.stop_hook_active // .stopHookActive // .continuationActive // false)
         or ((.subagentType // "") != "")
+        or ((.fullyIdle // true) == false)
         or ((.reason // "end_turn") != "end_turn")
         or ((.terminationReason // "NO_TOOL_CALL") != "NO_TOOL_CALL")
     then "skip"

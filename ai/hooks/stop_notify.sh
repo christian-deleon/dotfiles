@@ -8,6 +8,10 @@
 
 notify::collect_context
 
+# Antigravity fires Stop with fullyIdle=false while background tasks/subagents
+# are still running and will wake the turn back up.
+[[ $hook_fully_idle == false ]] && exit 0
+
 # Grok also fires Stop at session end (reason channel_closed / shutdown).
 # Antigravity's uppercase reasons all end a turn; an interrupt or an API
 # error gets no toast, as under Claude.

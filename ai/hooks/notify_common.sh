@@ -5,7 +5,8 @@
 #   tool      invoking agent: Claude / Grok / OpenCode / Antigravity / Agent (default)
 #   project   tmux session name in tmux, else basename of payload .cwd
 #   worktree  branch (else worktree folder) when in tmux AND it differs from session; else empty
-#   hook_reason  Stop reason: Grok's .reason, Antigravity's .terminationReason; empty under Claude
+#   hook_reason      Stop reason: Grok's .reason, Antigravity's .terminationReason; empty under Claude
+#   hook_fully_idle  Antigravity Stop .fullyIdle ("true"/"false"); empty elsewhere
 #
 # Walks the process tree to find the agent — env vars are unreliable
 # here because they leak across shells if you launched one agent from
@@ -15,10 +16,11 @@ notify::collect_context() {
 
     # `exec` in each substitution: bash forks twice for a redirected command.
     payload="$(exec cat 2>/dev/null)"
-    out="$(exec jq -r '(.reason // .terminationReason // "" | tostring | gsub("\n"; " ")), (.cwd // "")' <<<"$payload" 2>/dev/null)"
-    hook_reason="${out%%$'\n'*}"
+    out="$(exec jq -r '(.reason // .terminationReason // "" | tostring | gsub("\n"; " ")), (if has("fullyIdle") then (.fullyIdle | tostring) else "" end), (.cwd // "")' <<<"$payload" 2>/dev/null)"
+    hook_reason=""
+    hook_fully_idle=""
     cwd=""
-    [[ $out == *$'\n'* ]] && cwd="${out#*$'\n'}"
+    { IFS= read -r hook_reason; IFS= read -r hook_fully_idle; IFS= read -r cwd; } <<<"$out"
     # Worktree folders have generated names; the branch says what the
     # session is about. Detached, fall back to the worktree root's name.
     # HEAD is read from the git dir so an unborn branch still names itself.

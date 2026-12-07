@@ -6,4 +6,6 @@
 # shellcheck source=notify_common.sh
 . "${BASH_SOURCE[0]%/*}/notify_common.sh"
 
+# Drain stdin so a large PreInvocation payload does not hit a closed pipe.
+cat >/dev/null 2>&1
 notify::tmux_clear_waiting
