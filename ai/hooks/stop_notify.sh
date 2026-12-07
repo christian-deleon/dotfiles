@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Stop hook — toast when the assistant finishes a turn.
-# Registered for Grok by dotfiles.json and for Claude by ensure_claude_settings.
+# Registered for Grok by dotfiles.json, for Claude by ensure_claude_settings and
+# for Antigravity by ensure_antigravity_hooks.
 
 # shellcheck source=notify_common.sh
 . "${BASH_SOURCE[0]%/*}/notify_common.sh"
@@ -8,7 +9,14 @@
 notify::collect_context
 
 # Grok also fires Stop at session end (reason channel_closed / shutdown).
-[[ -n "$hook_reason" && "$hook_reason" != end_turn ]] && exit 0
+# Antigravity's uppercase reasons all end a turn; an interrupt or an API
+# error gets no toast, as under Claude.
+case $hook_reason in
+    "" | end_turn) ;;
+    USER_CANCELED | ERROR) exit 0 ;;
+    [[:upper:]]*) ;;
+    *) exit 0 ;;
+esac
 
 notify-send -a "$tool" -i dialog-information -u low -t 3000 \
     "${tool} · ${project}${worktree:+ · $worktree}" "Turn complete"

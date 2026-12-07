@@ -3,10 +3,12 @@
 # issue number (fix/142-retry-backoff) and whose own commits are now in the
 # default branch may not end a turn while that issue is still open on the
 # tracker; the closeout skill's "Close the issue" step is what clears it.
-# Registered for Claude by ensure_claude_settings and for Grok by dotfiles.json.
+# Registered for Claude by ensure_claude_settings, for Grok by dotfiles.json and
+# for Antigravity by ensure_antigravity_hooks, which blocks a stop with
+# decision "continue" instead of "block".
 #
 # Blocks at most once per stop: a stop the gate already bounced
-# (stop_hook_active / stopHookActive) goes through. Fails open: whatever it
+# (stop_hook_active / stopHookActive / continuationActive) goes through. Fails open: whatever it
 # cannot determine allows the stop, with a note to the user when the tracker
 # could not be asked.
 
@@ -17,13 +19,15 @@ allow_with_note() {
     exit 0
 }
 
-out=$(jq -r 'if (.stop_hook_active // .stopHookActive // false)
+out=$(jq -r 'if (.stop_hook_active // .stopHookActive // .continuationActive // false)
         or ((.subagentType // "") != "")
         or ((.reason // "end_turn") != "end_turn")
-    then "skip" else "go", (.cwd // "") end' <<<"$payload" 2>/dev/null)
-[[ $out == go* ]] || exit 0
-cwd=${out#go}
-cwd=${cwd#$'\n'}
+        or ((.terminationReason // "NO_TOOL_CALL") != "NO_TOOL_CALL")
+    then "skip"
+    else "go", (if has("terminationReason") then "continue" else "block" end), (.cwd // "") end' \
+    <<<"$payload" 2>/dev/null)
+{ read -r verdict; read -r decision; IFS= read -r cwd; } <<<"$out"
+[[ $verdict == go ]] || exit 0
 cd -- "${cwd:-$PWD}" 2>/dev/null || exit 0
 
 branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null) || exit 0
@@ -131,5 +135,5 @@ Close it now, as the closeout skill's \"Close the issue\" step says: a short clo
 (what landed, the merge commit, how it was verified), then close the issue. If the owner must \
 approve that comment first, save the draft to $draft and ask for their OK. If this branch's \
 work did not actually land, tell the owner instead of closing anything."
-jq -n --arg r "$reason" '{decision: "block", reason: $r}'
+jq -n --arg d "$decision" --arg r "$reason" '{decision: $d, reason: $r}'
 exit 0
