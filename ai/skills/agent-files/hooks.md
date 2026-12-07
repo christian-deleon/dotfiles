@@ -9,10 +9,11 @@ The most common AI failure mode is treating hooks as one cross-harness concept. 
 | **Grok Build** | JSON files in `~/.grok/hooks/*.json`, or TOML in `config.toml` | `install_ai_grok` links `ai/hooks/*` → `~/.grok/hooks/`; `ai/hooks/dotfiles.json` registers the scripts |
 | **OpenCode** | **No hooks** — TypeScript plugins | `opencode/.config/opencode/plugins/notify-sound/tui.js` calls `stop_notify.sh` |
 | **Claude Code** | `hooks` in `~/.claude/settings.json` | `ensure_claude_settings` merges `stop_notify.sh`, `notification_notify.sh`, `user_prompt_submit_clear.sh` |
+| **Antigravity CLI** | named entries in `~/.gemini/config/hooks.json` | `ensure_antigravity_hooks` owns the `dotfiles` entry. Events: `SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `PostInvocation`, `Stop` — no prompt-submit, notification or session-end |
 
-Scripts live once in `ai/hooks/` (`stop_notify.sh`, `notification_notify.sh`, `user_prompt_submit_clear.sh`, `notify_common.sh`, `session_state.sh`, `issue_close_gate.sh`). **Adding a hook means registering it for each harness that should run it** — Grok through an entry in `ai/hooks/dotfiles.json`, Claude through `ensure_claude_settings`, OpenCode only through a plugin. A script file alone registers nothing anywhere.
+Scripts live once in `ai/hooks/` (`stop_notify.sh`, `notification_notify.sh`, `user_prompt_submit_clear.sh`, `notify_common.sh`, `session_state.sh`, `issue_close_gate.sh`). **Adding a hook means registering it for each harness that should run it** — Grok through an entry in `ai/hooks/dotfiles.json`, Claude through `ensure_claude_settings`, Antigravity through `ensure_antigravity_hooks`, OpenCode only through a plugin. A script file alone registers nothing anywhere.
 
-Grok's payload is camelCase and Claude's is snake_case. A script shared by both must read only fields spelled the same in both (e.g. `cwd`), or read both spellings.
+Grok's payload is camelCase and Claude's is snake_case. A script shared by both must read only fields spelled the same in both (e.g. `cwd`), or read both spellings. Antigravity is camelCase with its own names: `Stop` carries `terminationReason` (`NO_TOOL_CALL` is a normal turn end) and `continuationActive`, and blocks with `{"decision": "continue"}`, not `"block"`. Its `PreToolUse` handlers must print a `decision`.
 
 ## Decision: which mechanism?
 

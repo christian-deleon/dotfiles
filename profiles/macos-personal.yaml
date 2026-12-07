@@ -18,6 +18,7 @@ core_extras:
 items:
   - 1password-cli
   - alacritty
+  - antigravity
   - bat
   - btop
   - cargo

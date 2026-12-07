@@ -29,6 +29,16 @@ alacritty:
     type: stow
   post_install: [alacritty_setup]
 
+antigravity:
+  description: Antigravity CLI (agy) + skills, agents, rules, hooks from ai/
+  install:
+    script: install-antigravity.sh
+    command: agy
+  config:
+    type: handler
+    handler: install_ai_antigravity
+  post_install: [generate_mcp_configs]
+
 bat:
   description: Cat with syntax highlighting
   install:

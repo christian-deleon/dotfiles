@@ -102,9 +102,10 @@ mcp_written_ok() {
                 [[ "$nl$cfg$nl" == *"${nl}[mcp_servers.$name]$nl"* ]] || return 1
             done < "$written"
             ;;
-        opencode | claude)
+        opencode | claude | antigravity)
             cfg="$HOME/.claude.json"
             [[ "$h" == opencode ]] && cfg="$HOME/.config/opencode/opencode.json"
+            [[ "$h" == antigravity ]] && cfg="$HOME/.gemini/config/mcp_config.json"
             jq -e --rawfile names "$written" --arg h "$h" '
                 (if $h == "opencode" then .mcp.servers else .mcpServers end) as $s
                 | all($names | split("\n")[] | select(. != ""); . as $n | $s[$n] != null)
@@ -251,6 +252,63 @@ write_claude_mcp() {
     fi
 
     jq -r 'keys[]' "$resolved" > "$written"
+}
+
+# Merge into ~/.gemini/config/mcp_config.json the same way as Claude's:
+# roster names (and anything written before) are managed, servers added by
+# hand stay. agy creates the file empty, so an empty file counts as {}.
+write_antigravity_mcp() {
+    local resolved="$1" written="$2"
+    local roster="$DOTFILES_DIR/ai/mcp-servers.json.tpl"
+    local cfg="$HOME/.gemini/config/mcp_config.json"
+    local tmp prev_json="[]"
+
+    if [[ -f "$written" ]]; then
+        prev_json="$(jq -R . "$written" | jq -s .)"
+    fi
+    if [[ -s "$cfg" ]] && ! jq -e 'type == "object"' "$cfg" >/dev/null 2>&1; then
+        _warn "Could not parse ~/.gemini/config/mcp_config.json — leaving Antigravity MCP unchanged"
+        return 1
+    fi
+
+    mkdir -p "${cfg%/*}"
+    tmp="$(mktemp "$cfg.XXXXXX")"
+    if ! { if [[ -s "$cfg" ]]; then cat -- "$cfg"; else printf '{}'; fi; } | jq \
+        --slurpfile resolved "$resolved" \
+        --slurpfile roster "$roster" \
+        --argjson prev "$prev_json" \
+        '
+        (($roster[0] | keys) + $prev) as $managed
+        | .mcpServers = (
+            ((.mcpServers // {}) | with_entries(select(.key as $k | ($managed | index($k)) | not)))
+            + (
+                $resolved[0]
+                | map_values(
+                    if .url then
+                        {serverUrl: .url} + (if .headers then {headers} else {} end)
+                    else
+                        {command}
+                        + (if .args then {args} else {} end)
+                        + (if .env then {env} else {} end)
+                    end
+                  )
+              )
+          )
+        ' > "$tmp"; then
+        _warn "Failed to merge Antigravity MCP servers into ~/.gemini/config/mcp_config.json"
+        rm -f -- "$tmp"
+        return 1
+    fi
+
+    jq -r 'keys[]' "$resolved" > "$written"
+    if [[ -s "$cfg" ]] && jq -e --slurpfile new "$tmp" '. == $new[0]' "$cfg" >/dev/null 2>&1; then
+        rm -f -- "$tmp"
+        return 0
+    fi
+    chmod 600 "$tmp"
+    mv -- "$tmp" "$cfg"
+    note_change "updated Antigravity MCP servers"
+    _success "Updated Antigravity MCP servers in ~/.gemini/config/mcp_config.json"
 }
 
 generate_mcp_configs() {

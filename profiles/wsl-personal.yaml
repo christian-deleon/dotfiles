@@ -16,6 +16,7 @@ core_extras:
 
 items:
   - 1password-cli
+  - antigravity
   - bat
   - blesh
   - btop

@@ -1,6 +1,6 @@
 ---
 name: agent-files
-description: Author skills/agents/hooks/rules/MCP under ~/.dotfiles/ai/ for Grok, OpenCode, and Claude Code. Use for 'add a skill', 'new subagent', 'add a rule', 'add an MCP server', 'update the bash skill'. Not for `dot agent` project/env AGENTS overlays (see docs/dot-agent.md).
+description: Author skills/agents/hooks/rules/MCP under ~/.dotfiles/ai/ for Grok, OpenCode, Claude Code, and Antigravity. Use for 'add a skill', 'new subagent', 'add a rule', 'add an MCP server', 'update the bash skill'. Not for `dot agent` project/env AGENTS overlays (see docs/dot-agent.md).
 ---
 
 # Authoring AI Agent Files
@@ -9,12 +9,13 @@ description: Author skills/agents/hooks/rules/MCP under ~/.dotfiles/ai/ for Grok
 > Per-project / per-env AGENTS.md overlays are a different system — see
 > [docs/dot-agent.md](../../../docs/dot-agent.md) and `dot agent`.
 
-This repo is the **single source of truth** for three peer harnesses: Grok Build, OpenCode, and Claude Code. Each has its own installer that links or generates straight from `ai/` into its own tree; none reads another harness's files. The active profile's `items:` decides which harnesses a machine gets (`wsl-work` has no Claude). Grok's `[compat.claude]` stays off so Grok does not also scan the `~/.claude/` the Claude installer fills.
+This repo is the **single source of truth** for four peer harnesses: Grok Build, OpenCode, Claude Code, and Antigravity CLI. Each has its own installer that links or generates straight from `ai/` into its own tree; none reads another harness's files. The active profile's `items:` decides which harnesses a machine gets (`wsl-work` has no Claude). Grok's `[compat.claude]` stays off so Grok does not also scan the `~/.claude/` the Claude installer fills.
 
 | Harness | Live path | Installer |
 |---|---|---|
 | **Grok Build** | `~/.grok/{skills,agents,hooks,rules}/`, `~/.grok/AGENTS.md`, `~/.grok/config.toml` | `install_ai_grok` |
 | **OpenCode** | `~/.config/opencode/skills/<name>`, `AGENTS.md`; `opencode.json` agents/instructions/mcp | `install_ai_opencode` + `generate-opencode-config.sh` |
+| **Antigravity CLI** | `~/.gemini/config/{skills,agents,rules}/`, `AGENTS.md`, `hooks.json`, `mcp_config.json` | `install_ai_antigravity` |
 | **Claude Code** | `~/.claude/{skills,agents,rules}/`, `CLAUDE.md`; `settings.json` hooks; `~/.claude.json` `mcpServers` | `install_ai_claude` |
 
 MCP roster: `~/.dotfiles/ai/mcp-servers.json.tpl`; the profile's `mcp:` block picks the servers and `generate_mcp_configs` writes that set to every enabled harness. Do not hand-edit `~/.claude.json`, `opencode.json` `mcp`, or Grok's `[mcp_servers.*]`.
@@ -42,7 +43,7 @@ Templates live in [`examples/`](examples/) — copy and edit, don't write from s
 
 2. **After authoring, reconcile with the normal project path.** Existing skill/rule/agent files are already symlinked — body edits are live (restart the session if you changed a skill *description* so catalogs reload). **New** skills/agents/hooks/rules need a re-link; `dot update` does that (pull + `install_ai_<h>` for each enabled harness). For MCP roster or profile `mcp:` changes only: `dot mcp-regen`.
 
-3. **Author for all three harnesses.** The body of any skill/agent/rule must read naturally in Grok, OpenCode, and Claude Code. Specifically:
+3. **Author for every harness.** The body of any skill/agent/rule must read naturally in Grok, OpenCode, Claude Code, and Antigravity. Specifically:
    - Don't reference tools by brand. Say "the Read tool" or "the Bash tool", not "Grok's Read" or "OpenCode's bash".
    - Don't reference brand-specific UI affordances unless it's the only way to express the idea — and then name the harness (`grok inspect`, OpenCode Tab-cycle).
    - Don't pin to one harness's config file in the prose body (e.g. "edit `opencode.json`").
@@ -52,7 +53,7 @@ Templates live in [`examples/`](examples/) — copy and edit, don't write from s
 4. **Mind the asymmetries** — these bite people:
    - **OpenCode has plugins, not hooks.** A shared hook script reaches OpenCode only through a plugin that calls it.
    - **Slash commands are skills.** Do not grow `ai/commands/`.
-   - **All three auto-load project `AGENTS.md`.** The per-env overlay links into `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`, and `~/.claude/CLAUDE.md` for each enabled harness. Do not author a project `CLAUDE.md` — if one sits next to `AGENTS.md`, Claude reads only the `CLAUDE.md`. Foreign repos may still have `CLAUDE.md` — migrate, don't author.
+   - **All four auto-load project `AGENTS.md`.** The per-env overlay links into `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.claude/CLAUDE.md`, and `~/.gemini/config/AGENTS.md` for each enabled harness. Do not author a project `CLAUDE.md` — if one sits next to `AGENTS.md`, Claude reads only the `CLAUDE.md`. Foreign repos may still have `CLAUDE.md` — migrate, don't author.
 
 5. **Descriptions are triggers, not documentation.** Lead with the strongest use case, then 2–3 distinctive trigger phrases — not every variant. Aim for ~250–350 chars per skill. See [skills.md](skills.md).
 

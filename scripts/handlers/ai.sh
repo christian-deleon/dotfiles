@@ -134,10 +134,37 @@ agent_job() {
     while [[ "$REPLY" == *"$nl" ]]; do REPLY="${REPLY%"$nl"}"; done
 }
 
+# Frontmatter keys harness $1 rejects: agy skips an agent whose tools: is
+# Claude's comma string or whose hooks: is Claude's shape.
+agent_drop_keys() {
+    case "$1" in
+        antigravity) REPLY="tools hooks" ;;
+        *) REPLY="" ;;
+    esac
+}
+
+# True when agent $1's frontmatter has a top-level key from list $2.
+agent_has_key() {
+    local line k first=1
+    [[ -n "$2" ]] || return 1
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if ((first)); then
+            [[ "$line" == "---" ]] || return 1
+            first=0
+            continue
+        fi
+        [[ "$line" == "---" ]] && return 1
+        for k in $2; do
+            [[ "$line" == "$k:"* ]] && return 0
+        done
+    done < "$1"
+    return 1
+}
+
 # Set REPLY to agent $1 rendered with model $2 and effort $3 (empty: inherit
-# the session's).
+# the session's), without the top-level keys in list $4 and their blocks.
 render_agent() {
-    local file="$1" model="$2" effort="$3" line nl=$'\n' n=0 fm=0
+    local file="$1" model="$2" effort="$3" drop="${4:-}" line k nl=$'\n' n=0 fm=0 skip=0
     REPLY=""
     while IFS= read -r line || [[ -n "$line" ]]; do
         n=$((n + 1))
@@ -152,29 +179,39 @@ render_agent() {
                 [[ -n "$effort" ]] && REPLY+="effort: \"$effort\"$nl"
                 fm=0
             else
+                if ((skip)); then
+                    case "$line" in ' '* | $'\t'* | '- '* | '') continue ;; esac
+                    skip=0
+                fi
                 case "$line" in job:* | model:* | effort:*) continue ;; esac
+                for k in $drop; do
+                    [[ "$line" == "$k:"* ]] && skip=1
+                done
+                ((skip)) && continue
             fi
         fi
         REPLY+="$line$nl"
     done < "$file"
 }
 
-# Agents without a job are symlinked; agents with one are rendered for harness
-# $1 into $2, since each harness names its models differently. A rendered file
-# is rewritten only when it changes, and kept as is when the models table
-# cannot be resolved.
+# Agents without a job are symlinked; agents with one, or with a key harness
+# $1 rejects, are rendered for it into $2, since each harness names its
+# models differently. A rendered file is rewritten only when it changes, and
+# kept as is when the models table cannot be resolved.
 install_ai_agents() {
     local h="$1" dest="$2" src="$DOTFILES_DIR/ai/agents"
     local f name cur line2 models="" entry model effort tmp nl=$'\n' tab=$'\t'
-    local jobs="" rendered=0 resolved=0 i
+    local jobs="" rendered=0 resolved=0 i drop
     local -a _AI_LINK_SRCS=() job_files=() job_names=()
     [[ -d "$src" ]] || return 0
     [[ -d "$dest" ]] || mkdir -p "$dest"
+    agent_drop_keys "$h"
+    drop="$REPLY"
 
     for f in "$src"/*.md; do
         [[ -f "$f" ]] || continue
         agent_job "$f"
-        if [[ -z "$REPLY" ]]; then
+        if [[ -z "$REPLY" ]] && ! agent_has_key "$f" "$drop"; then
             _AI_LINK_SRCS+=("$f")
         else
             job_files+=("$f")
@@ -228,10 +265,11 @@ install_ai_agents() {
                 effort="${entry#*"$tab"}"
                 ;;
             *)
-                _warn "Agent ${name%.md}: job '${job_names[i]}' has no $h entry in ai/models.yaml — it inherits the session's model"
+                [[ -z "${job_names[i]}" ]] \
+                    || _warn "Agent ${name%.md}: job '${job_names[i]}' has no $h entry in ai/models.yaml — it inherits the session's model"
                 ;;
         esac
-        render_agent "$f" "$model" "$effort"
+        render_agent "$f" "$model" "$effort" "$drop"
         cur=""
         if [[ -f "$dest/$name" && ! -L "$dest/$name" ]]; then
             IFS= read -r -d '' cur < "$dest/$name" || true

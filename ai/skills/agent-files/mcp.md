@@ -14,6 +14,7 @@ Two inputs decide what runs:
 | Grok | live `~/.grok/config.toml` `[mcp_servers.*]` | Via `merge-grok-mcp.py`, which also drops those names from `[tools] disabled_mcp_servers` |
 | OpenCode | `~/.config/opencode/opencode.json` `mcp.servers` | Converted shape (see below) |
 | Claude Code | `~/.claude.json` `mcpServers` | Roster names not enabled are removed; hand-added non-roster servers, OAuth, and UI keys stay |
+| Antigravity | `~/.gemini/config/mcp_config.json` `mcpServers` | Same merge as Claude; remote servers as `serverUrl` / `headers` |
 
 The most common AI failure mode is editing `~/.grok/config.toml` MCP tables, `opencode.json`, or `~/.claude.json` by hand, or toggling a server in a harness UI — the next regen resets it. Change the profile instead.
 

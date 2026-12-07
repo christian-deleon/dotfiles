@@ -16,7 +16,7 @@ Source of truth in this repo:
 └── scripts/          # optional bundled scripts (executable via Bash)
 ```
 
-Each enabled harness's installer links every skill dir into its own tree: `~/.grok/skills/<name>`, `~/.config/opencode/skills/<name>`, `~/.claude/skills/<name>`. The same `SKILL.md` serves all three. OpenCode also reads `~/.claude/skills`; duplicates resolve to the same files.
+Each enabled harness's installer links every skill dir into its own tree: `~/.grok/skills/<name>`, `~/.config/opencode/skills/<name>`, `~/.claude/skills/<name>`, `~/.gemini/config/skills/<name>`. The same `SKILL.md` serves all of them. OpenCode also reads `~/.claude/skills`; duplicates resolve to the same files.
 
 **Machine-only skills** (e.g. work-only workflows) go in the private submodule at `~/.dotfiles/agent-files/env/<env>/skills/<name>/` instead. `dot agent env link` links them; see [docs/dot-agent.md](../../../docs/dot-agent.md).
 
@@ -24,7 +24,7 @@ Directory name **must** match the `name` field in frontmatter, lowercase + digit
 
 ## Frontmatter schema
 
-`name` and `description` are required and are the only keys all three harnesses act on. Everything else is harness-specific and optional; each harness ignores keys it doesn't recognize, so mixing them on one `SKILL.md` is safe.
+`name` and `description` are required and are the only keys every harness acts on. Everything else is harness-specific and optional; each harness ignores keys it doesn't recognize, so mixing them on one `SKILL.md` is safe.
 
 ```yaml
 ---

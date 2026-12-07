@@ -356,7 +356,7 @@ profile_models_json() {
 # scripts/handlers/ai*.sh. With an active profile, the profile's items decide
 # which are enabled; without one, whatever is installed.
 
-AI_HARNESSES=(claude grok opencode)
+AI_HARNESSES=(claude grok opencode antigravity)
 
 ai_is_harness() {
     local h
@@ -372,6 +372,7 @@ ai_harness_normalize() {
         cl | claude) echo claude ;;
         gr | gra | grok) echo grok ;;
         oc | opencode) echo opencode ;;
+        ag | aga | agy | antigravity) echo antigravity ;;
         *) return 1 ;;
     esac
 }
@@ -381,6 +382,7 @@ ai_harness_home() {
         claude) printf '%s\n' "$HOME/.claude" ;;
         grok) printf '%s\n' "$HOME/.grok" ;;
         opencode) printf '%s\n' "$HOME/.config/opencode" ;;
+        antigravity) printf '%s\n' "$HOME/.gemini/config" ;;
         *) return 1 ;;
     esac
 }
@@ -397,6 +399,7 @@ ai_harness_instructions() {
         claude) printf '%s\n' "$HOME/.claude/CLAUDE.md" ;;
         grok) printf '%s\n' "$HOME/.grok/AGENTS.md" ;;
         opencode) printf '%s\n' "$HOME/.config/opencode/AGENTS.md" ;;
+        antigravity) printf '%s\n' "$HOME/.gemini/config/AGENTS.md" ;;
         *) return 1 ;;
     esac
 }
@@ -407,6 +410,7 @@ ai_harness_cli() {
         claude) printf 'cl\tcl -c\n' ;;
         grok) printf 'gra\tgra -c\n' ;;
         opencode) printf 'oc\toc -c\n' ;;
+        antigravity) printf 'ag\tag -c\n' ;;
         *) return 1 ;;
     esac
 }
@@ -418,6 +422,7 @@ ai_harness_installed() {
         claude) command -v claude >/dev/null 2>&1 || [[ -x "$HOME/.local/bin/claude" ]] ;;
         grok) command -v grok >/dev/null 2>&1 ;;
         opencode) command -v opencode >/dev/null 2>&1 || [[ -d "$HOME/.config/opencode" ]] ;;
+        antigravity) command -v agy >/dev/null 2>&1 || [[ -x "$HOME/.local/bin/agy" ]] ;;
         *) return 1 ;;
     esac
 }

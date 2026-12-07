@@ -21,7 +21,7 @@ Claude loads `~/.claude/rules/` files with no `paths:` frontmatter in every sess
 
 ## What this repo does
 
-`install_ai_grok` and `install_ai_claude` flatten `ai/rules/**/*.md` into `~/.grok/rules/<basename>.md` and `~/.claude/rules/<basename>.md` (Grok scans one level, not `rules/common/`). Basenames must be unique. `install_ai_opencode` lists the same files in `opencode.json` `instructions: [...]` via `generate-opencode-config.sh`.
+`install_ai_grok` and `install_ai_claude` flatten `ai/rules/**/*.md` into `~/.grok/rules/<basename>.md` and `~/.claude/rules/<basename>.md` (Grok scans one level, not `rules/common/`). Basenames must be unique. `install_ai_opencode` lists the same files in `opencode.json` `instructions: [...]` via `generate-opencode-config.sh`. `install_ai_antigravity` writes copies to `~/.gemini/config/rules/<basename>.md` with `trigger: always_on` frontmatter (Antigravity skips a rule without a trigger), so body edits reach it only after `dot update`.
 
 ```
 ~/.dotfiles/ai/rules/
@@ -35,7 +35,7 @@ Categories are conventional, not enforced. Subdirectories nest freely in the sou
 
 ## Portability
 
-Write rules for "the agent" — not for a specific runtime. They load on every session in all three harnesses.
+Write rules for "the agent" — not for a specific runtime. They load on every session in every harness.
 
 A good rule is short, declarative, and brand-free:
 
@@ -76,7 +76,7 @@ This repo's `ai/rules/` is intentionally small — skills do almost everything. 
 
 ## Project-level rules
 
-For one repo (not in dotfiles), write **`AGENTS.md`** at the project root. All three harnesses auto-load it. Nested `AGENTS.md` in subdirs accumulate; deeper files win on conflict.
+For one repo (not in dotfiles), write **`AGENTS.md`** at the project root. All four harnesses auto-load it. Nested `AGENTS.md` in subdirs accumulate; deeper files win on conflict.
 
 Don't add a `CLAUDE.md` that `@AGENTS.md`. If a foreign project already has `CLAUDE.md` and no `AGENTS.md`, leave it — Grok still recognizes the filename even with Claude *compat dirs* off (generic top-level `CLAUDE.md` stays recognized). Prefer `AGENTS.md` for anything new.
 

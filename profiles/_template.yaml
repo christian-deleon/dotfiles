@@ -46,7 +46,7 @@ items: []
 #   - 1password-cli
 #   - bat
 #   - grok
-#   - claude          # AI harnesses (claude, grok, opencode): only those listed are set up
+#   - claude          # AI harnesses (claude, grok, opencode, antigravity): only those listed are set up
 #   - delta
 #   - fd
 #   - fzf

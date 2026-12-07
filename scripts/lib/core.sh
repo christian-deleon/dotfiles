@@ -228,6 +228,7 @@ ai_harness_label() {
         claude) name="Claude Code" ;;
         grok) name="Grok" ;;
         opencode) name="OpenCode" ;;
+        antigravity) name="Antigravity" ;;
         *) return 1 ;;
     esac
     IFS=$'\t' read -r alias resume < <(ai_harness_cli "$1")
@@ -309,7 +310,7 @@ install_ai_tool() {
 
     if [[ -n "$interactive_arg" ]]; then
         if ! tool_h="$(ai_harness_normalize "$interactive_arg")"; then
-            _error "Unknown AI tool: $interactive_arg (choose: cl, gra, oc)"
+            _error "Unknown AI tool: $interactive_arg (choose: cl, gra, oc, ag)"
             return 1
         fi
         if ! ai_harness_allowed "$tool_h"; then
@@ -329,7 +330,7 @@ install_ai_tool() {
         fi
 
         if ! _interactive || ! command -v gum &>/dev/null; then
-            _warn "No picker here — pass the tool name directly: dot ai-tool {cl|gra|oc}"
+            _warn "No picker here — pass the tool name directly: dot ai-tool {cl|gra|oc|ag}"
             return 0
         fi
 

@@ -1,6 +1,6 @@
 # AI Config (`ai/`)
 
-Shared AI agent configuration for three peer harnesses: **Claude Code**, **Grok Build**, and **OpenCode**. One source in `~/.dotfiles/ai/` (skills, agents, rules, hooks, MCP roster); each harness has its own installer that links or generates from it into the harness's own tree. No harness reads another's files.
+Shared AI agent configuration for four peer harnesses: **Claude Code**, **Grok Build**, **OpenCode**, and **Antigravity CLI**. One source in `~/.dotfiles/ai/` (skills, agents, rules, hooks, MCP roster); each harness has its own installer that links or generates from it into the harness's own tree. No harness reads another's files.
 
 ## Directory Structure
 
@@ -24,11 +24,11 @@ Authoring details live in the **`agent-files` skill** at `ai/skills/agent-files/
 
 ## Which harnesses a machine gets
 
-Harnesses are manifest items (`claude`, `grok`, `opencode`). With an active profile, the profile's `items:` decide: only listed harnesses are configured, refreshed on `dot update`, and fed MCP, and `dot install <harness>` refuses one the profile leaves out. Without a profile, whatever is installed is configured. The registry (`AI_HARNESSES`, `ai_harness_enabled`) lives in `scripts/lib/data.sh`.
+Harnesses are manifest items (`claude`, `grok`, `opencode`, `antigravity`). With an active profile, the profile's `items:` decide: only listed harnesses are configured, refreshed on `dot update`, and fed MCP, and `dot install <harness>` refuses one the profile leaves out. Without a profile, whatever is installed is configured. The registry (`AI_HARNESSES`, `ai_harness_enabled`) lives in `scripts/lib/data.sh`.
 
 | Profile | Harnesses | `ai.default` |
 |---|---|---|
-| omarchy-personal, wsl-personal, macos-personal | claude, grok, opencode | claude |
+| omarchy-personal, wsl-personal, macos-personal | claude, grok, opencode, antigravity | claude |
 | wsl-work | grok, opencode (Claude Code is not allowed there) | opencode |
 
 `ai.default` is written to `~/.localrc` as `AI_TOOL` / `AI_TOOL_RESUME` (used by `tav`, `wtc` and `wta`) only when `~/.localrc` has no `AI_TOOL` yet. `dot ai-tool [TOOL]` overrides it; its picker lists only enabled harnesses.
@@ -100,12 +100,31 @@ Claude models on `amazon-bedrock` declare explicit `low`…`max` variants that s
 
 `dot update` / `dot install opencode` regenerates the live file, writing it only when it changes (mode 600 from the start). The 2.0 background service cannot watch `~/.config/opencode` because it is a stow symlink, so the installer runs `opencode reload` when the file changed, at most once per run.
 
+### Antigravity CLI
+
+`dot install antigravity` runs `scripts/tools/install-antigravity.sh`: the same release manifest and SHA-512 check as Google's installer, minus its `agy install` step, which appends PATH lines to shell rc files. `agy` updates itself afterwards. Then `install_ai_antigravity()`:
+
+| Source | Target |
+|--------|--------|
+| `ai/skills/<name>/` | `~/.gemini/config/skills/<name>` (per-directory symlink; Omarchy's own `omarchy*` links there are left alone) |
+| `ai/agents/*.md` | `~/.gemini/config/agents/` (symlink, or a rendered file for an agent with a `job:` or with `tools:` / `hooks:`) |
+| `ai/rules/**/*.md` | `~/.gemini/config/rules/<basename>.md`, rendered with `trigger: always_on` frontmatter |
+| `ai/hooks/*.sh` | the `dotfiles` entry of `~/.gemini/config/hooks.json` (other entries kept) |
+
+`~/.gemini/config/` is shared with the Antigravity App and IDE. `agy` silently skips an agent whose `tools:` is Claude's comma string or whose `hooks:` is Claude's shape, so those keys are dropped from its copies: Antigravity's `scout` and `monitor` have no tool restriction. Rendered rules do not follow edits to `ai/rules/` until `dot update`.
+
+Antigravity has no prompt-submit, notification, or session-end hook events. `PreInvocation` stands in for prompt submit, a `PreToolUse` on `ask_question` toasts and marks the session blocked, and `wto` marks the pane exited when `agy` quits. Permission prompts raise no event, so `wto send` cannot see them. Its `Stop` hook blocks with `{"decision": "continue"}`; `issue_close_gate.sh` picks that shape when the payload has `terminationReason`.
+
+`wto` pre-trusts each worktree in `~/.gemini/antigravity-cli/settings.json` `trustedWorkspaces` once `agy` has written that file (after its first-run setup). It has no per-worktree conversation probe, so `wta` starts Antigravity fresh, as with OpenCode.
+
+`ag` is `agy`. `aga` is `agy --dangerously-skip-permissions`.
+
 ## Models per job
 
 `ai/models.yaml` names a model and effort for each job (`plan`, `implement`, `review`, `small`, `monitor`), once per harness. Nothing else in `ai/` names a model:
 
-- An agent sets `job: <name>` in its frontmatter. The Claude and Grok installers render it into a real file with that job's `model` and `effort` instead of a symlink; the OpenCode generator sets `model` and `variant` (the effort, which must be a variant the provider declares). A job with no entry for a harness leaves the agent on the session's model.
-- `wto new -j <job>` starts a session on the job's model for the harness in `$AI_TOOL`; `-m` / `-e` override it. OpenCode takes no per-session model.
+- An agent sets `job: <name>` in its frontmatter. The Claude and Grok installers render it into a real file with that job's `model` and `effort` instead of a symlink; the OpenCode generator sets `model` and `variant` (the effort, which must be a variant the provider declares). Antigravity agents take a tier (`pro`, `flash`) and no effort. A job with no entry for a harness leaves the agent on the session's model.
+- `wto new -j <job>` starts a session on the job's model for the harness in `$AI_TOOL`; `-m` / `-e` override it. OpenCode takes no per-session model; Antigravity's job tiers are not `agy --model` names, so its sessions get only `-m` / `-e`.
 - Skills name jobs (`wtc` picks one per task).
 
 A profile's `models:` block replaces single job + harness entries for that machine (`wsl-work` puts every job on GovCloud Grok 4.7). The installer writes the merged table to `~/.local/state/dotfiles/ai-models.json`, which `wto` reads. After editing either file, run `dot update`: rendered agents do not follow edits to `ai/agents/` until then. A rendered agent is rewritten only when its content changes, and kept as it is when `ai/models.yaml` cannot be read.
@@ -114,7 +133,7 @@ The planner, implementer and reviewer agents carry the plan, implement and revie
 
 ## Per-env instructions
 
-`dot agent env link <name>` links `agent-files/env/<name>/AGENTS.md` straight into each enabled harness's user instructions file (`~/.claude/CLAUDE.md`, `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`) and env skills into each skills dir. See [dot-agent.md](dot-agent.md).
+`dot agent env link <name>` links `agent-files/env/<name>/AGENTS.md` straight into each enabled harness's user instructions file (`~/.claude/CLAUDE.md`, `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.gemini/config/AGENTS.md`) and env skills into each skills dir. See [dot-agent.md](dot-agent.md).
 
 ## Worktree sessions
 
@@ -124,7 +143,7 @@ One agent session per worktree, each in its own tmux window (`wtc` starts one, `
 |---|---|
 | `bin/wto` | Roster (`ls`), messages with an origin header (`send`, `header`), shared-resource claims (`claim`), a command in every worktree (`each`), rebasing worktrees onto the default branch (`rebase`), closing merged sessions (`close`). See [functions.md](functions.md#wto-command). |
 | `ai/hooks/session_state.sh` | Records working / idle / blocked / exited on the AI pane, so `wto send` never types into a question or a dead pane. A turn that ends on an API error (`StopFailure`) or, in Grok, a user interrupt (`StopCancelled`) counts as idle. |
-| `ai/hooks/issue_close_gate.sh` | Stop gate (Claude Code and Grok): once an issue branch (`fix/142-…`) has its commits in the default branch, the session cannot end a turn while issue #142 is still open on the tracker. Lets the stop through when the tracker can't be reached, or while the closing comment waits on the owner. Once the issue reads closed it writes `<git-common-dir>/orchestrate/issue-close/<branch>.closed` and stops asking; the tracker CLI that worked is cached per host under `$XDG_CACHE_HOME/dotfiles/issue-tracker/`. OpenCode has no hooks, so there it is the `/closeout` step alone. |
+| `ai/hooks/issue_close_gate.sh` | Stop gate (Claude Code, Grok and Antigravity): once an issue branch (`fix/142-…`) has its commits in the default branch, the session cannot end a turn while issue #142 is still open on the tracker. Lets the stop through when the tracker can't be reached, or while the closing comment waits on the owner. Once the issue reads closed it writes `<git-common-dir>/orchestrate/issue-close/<branch>.closed` and stops asking; the tracker CLI that worked is cached per host under `$XDG_CACHE_HOME/dotfiles/issue-tracker/`. OpenCode has no hooks, so there it is the `/closeout` step alone. |
 | `ai/rules/common/session-messages.md` | How every session tells a peer message from the user. |
 | `/closeout` | Run in a feature session when done: merge (if the project allows), close the branch's issue with a short comment, free claims, tell the user to run `wto close`. |
 | `/onboard` | Run once per project: write its project profile. |
@@ -150,6 +169,7 @@ Without a profile (or a profile without `mcp:`), the roster entries marked `"def
 - `~/.claude.json` `mcpServers` (roster servers not enabled are removed; servers you added by hand stay)
 - `~/.grok/config.toml` `[mcp_servers.*]` (enabled names are also taken out of `[tools] disabled_mcp_servers`)
 - `~/.config/opencode/opencode.json` `mcp.servers`
+- `~/.gemini/config/mcp_config.json` `mcpServers` (`serverUrl` for remote servers; servers you added by hand stay)
 
 A server switched on in a harness's own UI is reset on the next regen. Regen is skipped while the roster, the profile's `mcp:` block, and the harness list are unchanged and every harness still has what it was last given; `dot mcp-regen` forces it. Unresolved `op://` refs are dropped when `op` is missing.
 
@@ -161,11 +181,11 @@ The `gitea` entry reads host and token from one 1Password item and is for the pe
 
 **Agent** — `ai/agents/<name>.md` with frontmatter `name`, `description`, optional `job` / `tools` / `disallowedTools`. Pin a model through `job:`, not `model:`.
 
-**Skill** — `ai/skills/<name>/SKILL.md`. Slash commands are skills in all three harnesses.
+**Skill** — `ai/skills/<name>/SKILL.md`. Slash commands are skills in all four harnesses.
 
 **Rule** — `ai/rules/<category>/<name>.md` (always-on). Basenames must be unique: rules are flattened.
 
-**Hook** — `ai/hooks/<event>_<name>.sh`. Grok needs an entry in `ai/hooks/dotfiles.json`; Claude needs an entry in `ensure_claude_settings`; OpenCode needs a plugin.
+**Hook** — `ai/hooks/<event>_<name>.sh`. Grok needs an entry in `ai/hooks/dotfiles.json`; Claude needs an entry in `ensure_claude_settings`; Antigravity needs one in `ensure_antigravity_hooks`; OpenCode needs a plugin.
 
 ## Applying Changes
 
