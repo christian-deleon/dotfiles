@@ -285,7 +285,7 @@ write_antigravity_mcp() {
                 $resolved[0]
                 | map_values(
                     if .url then
-                        {serverUrl: .url} + (if .headers then {headers} else {} end)
+                        {url} + (if .headers then {headers} else {} end)
                     else
                         {command}
                         + (if .args then {args} else {} end)

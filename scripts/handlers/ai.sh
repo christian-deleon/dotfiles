@@ -1,13 +1,15 @@
 #!/bin/bash
 # AI harness handlers — shared helpers: links, per-job models, agent rendering.
-# Harness adapters live beside it: ai-grok.sh, ai-opencode.sh, ai-claude.sh, ai-mcp.sh.
+# Harness adapters live beside it: ai-grok.sh, ai-opencode.sh, ai-claude.sh,
+# ai-antigravity.sh, ai-mcp.sh.
 #
 # Sourced by scripts/lib.sh. Uses its helpers (_info/_success/_warn/_error,
 # link_file, clean_ai_symlinks, op_inject_multi, ensure_jq) and the harness
 # registry in scripts/lib/data.sh (AI_HARNESSES, ai_harness_enabled, …).
 #
-# Grok, OpenCode and Claude Code are peers: each adapter translates straight
-# from ai/ into its own tree and never reads another harness's files.
+# Grok, OpenCode, Claude Code, and Antigravity are peers: each adapter
+# translates straight from ai/ into its own tree and never reads another
+# harness's files.
 
 # Make directory $1 link <basename> -> path for each path in _AI_LINK_SRCS,
 # then drop every other link into ai/. Links that are already right are kept,
@@ -269,6 +271,7 @@ install_ai_agents() {
                     || _warn "Agent ${name%.md}: job '${job_names[i]}' has no $h entry in ai/models.yaml — it inherits the session's model"
                 ;;
         esac
+        [[ "$h" == antigravity ]] && effort=""
         render_agent "$f" "$model" "$effort" "$drop"
         cur=""
         if [[ -f "$dest/$name" && ! -L "$dest/$name" ]]; then

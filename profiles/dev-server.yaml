@@ -18,6 +18,7 @@ core_extras:
   - ai-tool
 
 items:
+  - antigravity
   - bat
   - btop
   - claude

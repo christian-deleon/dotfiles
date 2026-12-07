@@ -62,8 +62,8 @@ items: []
 #   - tmux
 #   - yq
 
-# Default AI harness for tav/wta/wtc and commit messages (claude, grok or
-# opencode; must be in items). An AI_TOOL already in ~/.localrc wins.
+# Default AI harness for tav/wta/wtc and commit messages (claude, grok,
+# opencode, or antigravity; must be in items). An AI_TOOL already in ~/.localrc wins.
 # ai:
 #   default: claude
 
