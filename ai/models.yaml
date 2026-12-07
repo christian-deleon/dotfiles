@@ -5,8 +5,9 @@
 # effort is the harness's reasoning level; OpenCode gets it as the model
 # variant, so it must be one the provider declares in opencode.json.tpl.
 # Omit it to use the model's default. Antigravity agents take only a model
-# tier (inherit, flash, pro), so agent rendering drops effort; wto new -j
-# passes effort to `agy --effort`.
+# tier (inherit, flash_lite, flash, pro), so agent rendering drops effort;
+# wto new -j passes effort to `agy --effort` and optional `cli_model` (an id
+# from `agy models`) to `agy --model`.
 #
 # A profile's `models:` block takes the same shape and replaces an entry for
 # one job and harness on that machine. Run `dot update` after editing.

@@ -434,7 +434,7 @@ roster_json() {
         def under($p): . == $p or startswith($p + "/");
         def auto($args):
             if $args == null then null
-            else ($args | test("bypassPermissions|--dangerously-skip-permissions|--always-approve|--auto(\\s|$)"))
+            else ($args | test("bypassPermissions|--dangerously-skip-permissions|--always-approve|--auto(\\s|$)|--mode(=|\\s+)auto(\\s|$)"))
             end;
         ($procs | rows | map(split("\t") | {key: .[0], value: {tool: .[1], args: .[2]}}) | from_entries) as $by_pid
         | ($panes | rows | map(split("\t")
@@ -1197,10 +1197,11 @@ job_settings() {
         ag | aga | agy) harness=antigravity ;;
         *) die "new: cannot tell the harness of AI_TOOL '$AI_TOOL' for -j" ;;
     esac
-    # Antigravity's job entries are agent tiers (pro, flash), not model names
-    # agy --model takes, so its sessions start on the default model.
+    # Antigravity's `model` field is an agent tier (pro, flash), not an
+    # `agy --model` id. An optional `cli_model` picks the CLI model; otherwise
+    # sessions start on the default /model.
     jq -r --arg j "$job" --arg h "$harness" \
-        '.[$j][$h] // {} | "\(if $h == "antigravity" then "" else .model // "" end)|\(.effort // "")"' "$file"
+        '.[$j][$h] // {} | "\(if $h == "antigravity" then .cli_model // "" else .model // "" end)|\(.effort // "")"' "$file"
 }
 
 # <project>/<branch>, the name Claude sessions get so peers can address them.
