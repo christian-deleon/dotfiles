@@ -23,7 +23,7 @@ usage() {
 Usage: wto <command> [args]
 
   ls [--json] [--files]        roster: every worktree with its git state, agent session,
-                               and the model and effort wtc saved for it
+                               and the harness, model and effort saved for it
   default [--refresh]          print the default branch; --refresh fetches origin and
                                fast-forwards the local default branch to it
   each [--] <cmd> [args...]    run a command in every worktree folder, one after
@@ -68,10 +68,11 @@ Usage: wto <command> [args]
                                open a session in a new codename folder (stays put unless
                                --switch). No branch: detached at the latest default branch.
                                -j takes the model and effort from ai/models.yaml, -m/-e
-                               override it; saved for later launches.
+                               override it; harness, model and effort are saved for later
+                               launches.
   open [-p text | -f file] [--switch] [<name>]
-                               open a worktree's window, continuing its conversation;
-                               no name: the only worktree, or a picker
+                               open a worktree's window, continuing its conversation with
+                               its saved harness; no name: the only worktree, or a picker
   open --all [--switch]        open every worktree; skip one whose folder is gone
   layout [--k9s] [-t tool] [-p text | -f file | prompt...]
                                lay out the calling pane: agent, editor, shell
@@ -401,19 +402,19 @@ harness_procs() {
 # The roster; `roster_json fast` skips the git status and merge checks.
 roster_json() {
     local fast=0 default facts pane_rows="" procs="" launch="" now claims='{}' dir
-    local path saved model effort pids="" pane pid
+    local path saved harness model effort pids="" pane pid
     [[ ${1-} == fast ]] && fast=1
     # Explicit returns: callers use `|| ...`, which turns off set -e in here.
     default=$(default_branch) || default=""
     facts=$(worktree_facts "$fast" "$default") || return 1
-    # {model, effort} from the ai-launch file that `wtc --model/--effort`
-    # writes into each worktree's git dir.
+    # {harness, model, effort} from the ai-launch file saved in each worktree's
+    # git dir.
     while IFS=$'\037' read -r path _; do
         if [[ -z $path ]] || ! launch_settings_into saved "$path"; then
             continue
         fi
-        IFS='|' read -r model effort <<<"$saved"
-        launch+=$path$'\037'$model$'\037'$effort$'\n'
+        IFS='|' read -r harness model effort <<<"$saved"
+        launch+=$path$'\037'$harness$'\037'$model$'\037'$effort$'\n'
     done <<<"$facts"
     if pane_rows=$(tmux list-panes -a -F "$PANE_FMT" 2>/dev/null); then
         while IFS=$'\t' read -r pane pid _; do
@@ -444,7 +445,7 @@ roster_json() {
         | ($all_panes | map(select(.tag_wt != ""))
             | reduce .[] as $r ({}; if has($r.tag_wt) then . else . + {($r.tag_wt): $r.window_id} end)) as $windows
         | ($all_panes | map(select(.tag_tool != "" or .proc != null))) as $panes
-        | ($launch | rows | map(split("\u001f") | {key: .[0], value: {model: (.[1] | nul), effort: (.[2] | nul)}})
+        | ($launch | rows | map(split("\u001f") | {key: .[0], value: {harness: (.[1] | nul), model: (.[2] | nul), effort: (.[3] | nul)}})
             | from_entries) as $launch
         | rows | map(split("\u001f")
             | {branch: (.[2] | nul), name: (.[0] | split("/") | last), path: .[0],
@@ -548,8 +549,8 @@ cmd_ls() {
             (if .session == null then "-"
              else .session.state + (if .session.state_age != null then " " + (.session.state_age / 60 | floor | tostring) + "m" else "" end)
              end),
-            (.session.tool // "-"),
-            (if .launch == null then "-"
+            (.session.tool // .launch.harness // "-"),
+            (if .launch == null or (.launch.model == null and .launch.effort == null) then "-"
              else [(.launch.model // "default"), (.launch.effort // empty)] | join(" ") end),
             (.ahead // "-" | tostring), (.behind // "-" | tostring),
             (if .dirty == null then "?" elif .dirty then "yes" else "-" end),
@@ -1147,27 +1148,65 @@ auto_tool() {
     printf '%s%s\n' "$first" "$rest"
 }
 
-# The model and effort `new` saved for a worktree, in its own git dir so that
-# git worktree remove deletes them.
+# Canonical harness name (claude, grok, opencode, antigravity) for a tool
+# shortcut, command, or binary name.
+tool_harness() {
+    local first=${1%% *}
+    first=${first##*/}
+    case $first in
+        cl | cca | claude) printf 'claude\n' ;;
+        gr | gra | grok) printf 'grok\n' ;;
+        oc | oca | opencode | opencode.exe) printf 'opencode\n' ;;
+        ag | aga | agy | antigravity) printf 'antigravity\n' ;;
+        *) return 1 ;;
+    esac
+}
+
+# Default auto-approve tool and resume command for a canonical harness, as
+# tool|resume.
+harness_cli() {
+    case $1 in
+        claude) printf 'cca|cca -c\n' ;;
+        grok) printf 'gra|gra -c\n' ;;
+        opencode) printf 'oca|oca -c\n' ;;
+        antigravity) printf 'aga|aga -c\n' ;;
+        *) return 1 ;;
+    esac
+}
+
+# For legacy ai-launch files written before harness tracking, avoid passing
+# another harness's model shorthand to the current binary.
+legacy_model_ok() {
+    local model=$1 harness=$2
+    case $model in
+        opus | sonnet | haiku) [[ $harness == claude ]] ;;
+        grok-*) [[ $harness == grok ]] ;;
+        *) return 0 ;;
+    esac
+}
+
+# The harness, model and effort saved for a worktree, in its own git dir so
+# that git worktree remove deletes them.
 launch_file() {
     local gitdir
     git_dir_of gitdir "$1" || return 1
     printf '%s/ai-launch\n' "$gitdir"
 }
 
-# The saved settings of worktree $2 as model|effort into variable $1; fails
-# when there are none.
+# The saved settings of worktree $2 as harness|model|effort into variable $1;
+# fails when there are none.
 launch_settings_into() {
-    local _ls_gitdir _ls_key _ls_value _ls_model="" _ls_effort=""
+    local _ls_gitdir _ls_key _ls_value _ls_harness="" _ls_model="" _ls_effort=""
     git_dir_of _ls_gitdir "$2" || return 1
     [[ -f $_ls_gitdir/ai-launch ]] || return 1
     while IFS='=' read -r _ls_key _ls_value; do
         case $_ls_key in
+            harness) _ls_harness=$_ls_value ;;
             model) _ls_model=$_ls_value ;;
             effort) _ls_effort=$_ls_value ;;
         esac
     done <"$_ls_gitdir/ai-launch"
-    printf -v "$1" '%s|%s' "$_ls_model" "$_ls_effort"
+    printf -v "$1" '%s|%s|%s' "$_ls_harness" "$_ls_model" "$_ls_effort"
 }
 
 launch_settings() {
@@ -1176,14 +1215,20 @@ launch_settings() {
     printf '%s\n' "$saved"
 }
 
-# An empty value keeps the saved one.
+# An empty value keeps the saved one; changing harness drops stale model/effort.
 launch_save() {
-    local dir=$1 model=$2 effort=$3 file saved old_model="" old_effort=""
+    local dir=$1 harness=$2 model=${3-} effort=${4-} file saved
+    local old_harness="" old_model="" old_effort=""
     file=$(launch_file "$dir") || return 1
     if saved=$(launch_settings "$dir"); then
-        IFS='|' read -r old_model old_effort <<<"$saved"
+        IFS='|' read -r old_harness old_model old_effort <<<"$saved"
     fi
-    printf 'model=%s\neffort=%s\n' "${model:-$old_model}" "${effort:-$old_effort}" >"$file"
+    if [[ -n $harness && -n $old_harness && $harness != "$old_harness" ]]; then
+        old_model=""
+        old_effort=""
+    fi
+    printf 'harness=%s\nmodel=%s\neffort=%s\n' \
+        "${harness:-$old_harness}" "${model:-$old_model}" "${effort:-$old_effort}" >"$file"
 }
 
 # The model and effort ai/models.yaml gives job $1 for the harness in $AI_TOOL,
@@ -1194,13 +1239,8 @@ job_settings() {
     [[ -f $file ]] || die "new: no job table at $file; run dot update"
     jq -e --arg j "$job" 'has($j)' "$file" >/dev/null \
         || die "new: unknown job '$job' (jobs: $(jq -r 'keys | join(", ")' "$file"))"
-    case ${AI_TOOL%% *} in
-        cl | cca | claude) harness=claude ;;
-        gr | gra | grok) harness=grok ;;
-        oc | oca | opencode) harness=opencode ;;
-        ag | aga | agy) harness=antigravity ;;
-        *) die "new: cannot tell the harness of AI_TOOL '$AI_TOOL' for -j" ;;
-    esac
+    harness=$(tool_harness "$AI_TOOL") \
+        || die "new: cannot tell the harness of AI_TOOL '$AI_TOOL' for -j"
     # Antigravity's `model` field is an agent tier (pro, flash), not an
     # `agy --model` id. An optional `cli_model` picks the CLI model; otherwise
     # sessions start on the default /model.
@@ -1218,10 +1258,12 @@ session_name() {
 # The full command line for a harness in dir. With a prompt, it ends in
 # "$WTO_PROMPT", which the pane's launcher reads from the prompt file.
 build_launch() {
-    local tool=$1 dir=$2 with_prompt=$3 expanded bin name saved model="" effort=""
+    local tool=$1 dir=$2 with_prompt=$3 expanded bin name saved
+    local cur_harness="" saved_harness="" model="" effort=""
     expanded=$(tool_command "$(auto_tool "$tool")")
     bin=${expanded%% *}
     bin=${bin##*/}
+    cur_harness=$(tool_harness "$bin" || true)
     # Each worktree is a new Grok workspace; without --trust the TUI blocks on
     # "Do you trust this directory?" and an unattended agent never starts.
     if [[ $bin == grok && " $expanded " != *' --trust '* ]]; then
@@ -1232,7 +1274,14 @@ build_launch() {
         expanded+=" --name $(printf '%q' "$name")"
     fi
     if [[ $bin == claude || $bin == grok || $bin == agy ]] && saved=$(launch_settings "$dir"); then
-        IFS='|' read -r model effort <<<"$saved"
+        IFS='|' read -r saved_harness model effort <<<"$saved"
+        if [[ -n $saved_harness && $saved_harness != "$cur_harness" ]]; then
+            model=""
+            effort=""
+        elif [[ -z $saved_harness && -n $model ]] && ! legacy_model_ok "$model" "$cur_harness"; then
+            model=""
+            effort=""
+        fi
     fi
     if [[ $bin == claude || $bin == agy ]]; then
         [[ -n $model && " $expanded " != *' --model '* ]] && expanded+=" --model $(printf '%q' "$model")"
@@ -1371,17 +1420,17 @@ grok_resume_id() {
     printf '%s\n' "$id"
 }
 
-# True if the configured harness has a conversation for this path. Claude keeps
-# transcripts under ~/.claude/projects/<path, non-alphanumerics as ->/;
+# True if tool $2 (default: $AI_TOOL) has a conversation for this path. Claude
+# keeps transcripts under ~/.claude/projects/<path, non-alphanumerics as ->/;
 # Antigravity maps workspace paths in cache/last_conversations.json; OpenCode
 # has no probe.
 has_session_history() {
-    local wt_path=$1 cache
-    if is_grok "$AI_TOOL"; then
+    local wt_path=$1 tool=${2:-$AI_TOOL} cache
+    if is_grok "$tool"; then
         grok_resume_id "$wt_path" >/dev/null
         return
     fi
-    case ${AI_TOOL%% *} in
+    case ${tool%% *} in
         cl | cca | claude)
             wt_path=$(readlink -f -- "$wt_path" 2>/dev/null || printf '%s' "$wt_path")
             [[ -n $(find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/${wt_path//[^a-zA-Z0-9]/-}" \
@@ -1402,16 +1451,25 @@ is_grok() {
     return 1
 }
 
-# The command a worktree window launches: a continued conversation when one
-# exists.
+# The command a worktree window launches: uses the worktree's saved harness
+# when one was recorded, continuing its conversation when one exists.
 window_tool() {
-    local wt_path=$1 resume_id cmd
-    if is_grok "$AI_TOOL" && resume_id=$(grok_resume_id "$wt_path"); then
-        cmd="$AI_TOOL -r $resume_id"
-    elif has_session_history "$wt_path"; then
-        cmd=$AI_TOOL_RESUME
+    local wt_path=$1 tool=$AI_TOOL resume=$AI_TOOL_RESUME resume_id cmd
+    local saved saved_harness="" cur_harness="" cli=""
+    if saved=$(launch_settings "$wt_path"); then
+        IFS='|' read -r saved_harness _ _ <<<"$saved"
+        cur_harness=$(tool_harness "$AI_TOOL" || true)
+        if [[ -n $saved_harness && $saved_harness != "$cur_harness" ]] \
+            && cli=$(harness_cli "$saved_harness"); then
+            IFS='|' read -r tool resume <<<"$cli"
+        fi
+    fi
+    if is_grok "$tool" && resume_id=$(grok_resume_id "$wt_path"); then
+        cmd="$tool -r $resume_id"
+    elif has_session_history "$wt_path" "$tool"; then
+        cmd=$resume
     else
-        cmd=$AI_TOOL
+        cmd=$tool
     fi
     auto_tool "$cmd"
 }
@@ -1646,6 +1704,11 @@ ensure_window() {
         return 0
     fi
     tool=$(window_tool "$wt_path")
+    if ! launch_settings "$wt_path" >/dev/null; then
+        local wt_harness
+        wt_harness=$(tool_harness "$tool" || true)
+        [[ -n $wt_harness ]] && launch_save "$wt_path" "$wt_harness" "" "" || true
+    fi
     if ((here)); then
         pane=$TMUX_PANE
         tmux set-option -w -t "$pane" @ai_wt "$wt_path" \; \
@@ -1840,13 +1903,17 @@ cmd_new() {
         die "new: could not create the worktree"
     fi
 
-    if [[ -n $model || -n $effort ]]; then
-        case ${AI_TOOL%% *} in
-            oc | oca | opencode)
-                warn "OpenCode takes no per-session model or effort; it starts on its configured default"
-                ;;
-            *) launch_save "$wt_path" "$model" "$effort" || die "new: could not save model/effort in $wt_path" ;;
-        esac
+    local harness
+    harness=$(tool_harness "$AI_TOOL" || true)
+    if [[ $harness == opencode ]]; then
+        if [[ -n $model || -n $effort ]]; then
+            warn "OpenCode takes no per-session model or effort; it starts on its configured default"
+        fi
+        model=""
+        effort=""
+    fi
+    if [[ -n $harness || -n $model || -n $effort ]]; then
+        launch_save "$wt_path" "$harness" "$model" "$effort" || die "new: could not save launch settings in $wt_path"
     fi
     if command -v dot >/dev/null 2>&1; then
         (cd -- "$wt_path" && dot agent link >/dev/null) \
