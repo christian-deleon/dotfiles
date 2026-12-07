@@ -221,6 +221,13 @@ Shortcuts for [`wto`](functions.md#wto-command) across a project's worktrees; `w
 
 ---
 
+## Antigravity
+
+- `ag` - Antigravity CLI (`agy`)
+- `aga` - Antigravity CLI with permission prompts skipped (`agy --dangerously-skip-permissions`)
+
+---
+
 ## Ollama
 
 - `ol` - Ollama CLI (`ollama`)

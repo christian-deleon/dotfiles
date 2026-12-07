@@ -6,8 +6,8 @@
 set -Eeuo pipefail
 shopt -s inherit_errexit nullglob
 
-# OpenCode's npm build runs as opencode.exe on Linux too.
-readonly HARNESSES='claude|grok|opencode(\\.exe)?'
+# OpenCode's npm build runs as opencode.exe on Linux too. agy is Antigravity.
+readonly HARNESSES='claude|grok|opencode(\\.exe)?|agy'
 
 die() {
     printf 'wto: %s\n' "$*" >&2
@@ -1123,6 +1123,8 @@ tool_command() {
         gra) first='grok --always-approve --trust' ;;
         oc) first=opencode ;;
         oca) first='opencode --auto' ;;
+        ag) first=agy ;;
+        aga) first='agy --dangerously-skip-permissions' ;;
     esac
     printf '%s%s\n' "$first" "$rest"
 }
@@ -1136,6 +1138,7 @@ auto_tool() {
         oc | opencode) first=oca ;;
         cl | claude) first=cca ;;
         gr | grok) first=gra ;;
+        ag | agy) first=aga ;;
     esac
     printf '%s%s\n' "$first" "$rest"
 }
@@ -1191,10 +1194,13 @@ job_settings() {
         cl | cca | claude) harness=claude ;;
         gr | gra | grok) harness=grok ;;
         oc | oca | opencode) harness=opencode ;;
+        ag | aga | agy) harness=antigravity ;;
         *) die "new: cannot tell the harness of AI_TOOL '$AI_TOOL' for -j" ;;
     esac
+    # Antigravity's job entries are agent tiers (pro, flash), not model names
+    # agy --model takes, so its sessions start on the default model.
     jq -r --arg j "$job" --arg h "$harness" \
-        '.[$j][$h] // {} | "\(.model // "")|\(.effort // "")"' "$file"
+        '.[$j][$h] // {} | "\(if $h == "antigravity" then "" else .model // "" end)|\(.effort // "")"' "$file"
 }
 
 # <project>/<branch>, the name Claude sessions get so peers can address them.
@@ -1220,10 +1226,10 @@ build_launch() {
         && name=$(session_name "$dir"); then
         expanded+=" --name $(printf '%q' "$name")"
     fi
-    if [[ $bin == claude || $bin == grok ]] && saved=$(launch_settings "$dir"); then
+    if [[ $bin == claude || $bin == grok || $bin == agy ]] && saved=$(launch_settings "$dir"); then
         IFS='|' read -r model effort <<<"$saved"
     fi
-    if [[ $bin == claude ]]; then
+    if [[ $bin == claude || $bin == agy ]]; then
         [[ -n $model && " $expanded " != *' --model '* ]] && expanded+=" --model $(printf '%q' "$model")"
         [[ -n $effort && " $expanded " != *' --effort '* ]] && expanded+=" --effort $(printf '%q' "$effort")"
     elif [[ $bin == grok ]]; then
@@ -1237,6 +1243,8 @@ build_launch() {
         # shellcheck disable=SC2016 # expanded later, in the pane's launcher
         if [[ $bin == opencode ]]; then
             expanded+=' --prompt="$WTO_PROMPT"'
+        elif [[ $bin == agy ]]; then
+            expanded+=' -i "$WTO_PROMPT"'
         else
             expanded+=' "$WTO_PROMPT"'
         fi
@@ -1277,6 +1285,23 @@ grok_trust_folder() {
         printf 'decided_at = %s\n' "$(date +%s)"
     } >>"$dest"
     chmod 600 "$dest" 2>/dev/null || true
+}
+
+# Pre-accept Antigravity's workspace trust prompt. agy writes settings.json
+# after its first-run setup; before that the setup blocks a session anyway.
+antigravity_trust_folder() {
+    local dir=$1 cfg="$HOME/.gemini/antigravity-cli/settings.json" tmp
+    [[ -n $dir && -s $cfg ]] || return 0
+    dir=$(readlink -f -- "$dir" 2>/dev/null || printf '%s' "$dir")
+    [[ -n $dir && $dir != / && $dir != "$HOME" ]] || return 0
+    jq -e --arg d "$dir" '(.trustedWorkspaces // []) | index($d)' "$cfg" >/dev/null 2>&1 && return 0
+    tmp=$(mktemp "$cfg.XXXXXX") || return 0
+    if jq --arg d "$dir" '.trustedWorkspaces = ((.trustedWorkspaces // []) + [$d])' "$cfg" >"$tmp"; then
+        chmod 600 "$tmp"
+        mv -- "$tmp" "$cfg"
+    else
+        rm -f -- "$tmp"
+    fi
 }
 
 # Pre-accept Claude's trust dialog. Running sessions rewrite ~/.claude.json
@@ -1493,7 +1518,7 @@ respawn_agent() {
     bin=${launch%% *}
     bin=${bin##*/}
     case $bin in
-        claude | grok | opencode)
+        claude | grok | opencode | agy)
             wt_root=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || wt_root=$dir
             # The window keeps the tag too, so it is found after the agent pane
             # is closed.
@@ -1547,6 +1572,7 @@ layout() {
     launch=$(build_launch "$tool" "$dir" "$pf")
     grok_trust_folder "$dir"
     claude_trust_folder "$dir"
+    antigravity_trust_folder "$dir"
     right=$(tmux split-window -d -h -p 65 -t "$pane" -c "$dir" -P -F '#{pane_id}')
     tmux split-window -d -v -p 32 -t "$pane" -c "$dir"
     if [[ -n $k9s ]]; then

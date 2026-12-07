@@ -115,6 +115,10 @@ alias cca='claude --permission-mode bypassPermissions'     # Claude Code, skip p
 alias gr='grok --trust'                   # Grok Build TUI, auto-trust cwd
 alias gra='grok --always-approve --trust' # Grok TUI, auto-approve + auto-trust cwd
 
+# Antigravity CLI
+alias ag='agy'                                        # Antigravity CLI
+alias aga='agy --dangerously-skip-permissions'        # Antigravity CLI, skip permission prompts
+
 # Ollama
 alias ol='ollama'                        # Ollama CLI
 alias ols='ollama list'                  # List installed Ollama models
