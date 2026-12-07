@@ -79,7 +79,7 @@ Usage: wto <command> [args]
 A <name> is a branch or a worktree folder name.
 
 Agent commands come from $AI_TOOL / $AI_TOOL_RESUME (read from ~/.localrc
-when unset); the shortcuts cl, cca, gr, gra, oc and oca mean what .aliases says.
+when unset); the shortcuts cl, cca, gr, gra, oc, oca, ag and aga mean what .aliases says.
 
 Exit codes for send to one target: 4 no session, 5 exited, 6 blocked on a
 question or state unknown (--force sends anyway), 7 launched too recently.
@@ -1287,21 +1287,34 @@ grok_trust_folder() {
     chmod 600 "$dest" 2>/dev/null || true
 }
 
-# Pre-accept Antigravity's workspace trust prompt. agy writes settings.json
-# after its first-run setup; before that the setup blocks a session anyway.
+# Pre-accept Antigravity's workspace trust prompt. Seed settings.json when it
+# does not exist yet (OAuth lives in the keyring, so a fresh login may not have
+# written it). Guard the swap with cksum against parallel spawns or live saves.
 antigravity_trust_folder() {
-    local dir=$1 cfg="$HOME/.gemini/antigravity-cli/settings.json" tmp
-    [[ -n $dir && -s $cfg ]] || return 0
+    local dir=$1 cfg="$HOME/.gemini/antigravity-cli/settings.json" before tmp try
+    [[ -n $dir ]] || return 0
     dir=$(readlink -f -- "$dir" 2>/dev/null || printf '%s' "$dir")
     [[ -n $dir && $dir != / && $dir != "$HOME" ]] || return 0
-    jq -e --arg d "$dir" '(.trustedWorkspaces // []) | index($d)' "$cfg" >/dev/null 2>&1 && return 0
-    tmp=$(mktemp "$cfg.XXXXXX") || return 0
-    if jq --arg d "$dir" '.trustedWorkspaces = ((.trustedWorkspaces // []) + [$d])' "$cfg" >"$tmp"; then
-        chmod 600 "$tmp"
-        mv -- "$tmp" "$cfg"
-    else
-        rm -f -- "$tmp"
-    fi
+    mkdir -p "${cfg%/*}"
+    for try in 1 2 3 4 5; do
+        if [[ -s $cfg ]]; then
+            jq -e --arg d "$dir" '(.trustedWorkspaces // []) | index($d)' "$cfg" >/dev/null 2>&1 && return 0
+        fi
+        ((try == 1)) || sleep 0.2
+        before=""
+        [[ -f $cfg ]] && before=$(cksum <"$cfg")
+        tmp=$(mktemp "$cfg.XXXXXX") || return 0
+        if { if [[ -s $cfg ]]; then cat -- "$cfg"; else printf '{}'; fi; } \
+            | jq --arg d "$dir" '.trustedWorkspaces = ((.trustedWorkspaces // []) + [$d])' >"$tmp" \
+            && [[ (! -f $cfg && -z $before) || ( -f $cfg && $(cksum <"$cfg") == "$before" ) ]]; then
+            chmod 600 "$tmp"
+            mv -- "$tmp" "$cfg"
+            return 0
+        else
+            rm -f -- "$tmp"
+        fi
+    done
+    return 0
 }
 
 # Pre-accept Claude's trust dialog. Running sessions rewrite ~/.claude.json
@@ -1355,9 +1368,10 @@ grok_resume_id() {
 
 # True if the configured harness has a conversation for this path. Claude keeps
 # transcripts under ~/.claude/projects/<path, non-alphanumerics as ->/;
-# OpenCode has no probe.
+# Antigravity maps workspace paths in cache/last_conversations.json; OpenCode
+# has no probe.
 has_session_history() {
-    local wt_path=$1
+    local wt_path=$1 cache
     if is_grok "$AI_TOOL"; then
         grok_resume_id "$wt_path" >/dev/null
         return
@@ -1367,6 +1381,12 @@ has_session_history() {
             wt_path=$(readlink -f -- "$wt_path" 2>/dev/null || printf '%s' "$wt_path")
             [[ -n $(find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/${wt_path//[^a-zA-Z0-9]/-}" \
                 -maxdepth 1 -name '*.jsonl' 2>/dev/null | head -n 1) ]]
+            ;;
+        ag | aga | agy)
+            cache="$HOME/.gemini/antigravity-cli/cache/last_conversations.json"
+            [[ -s $cache ]] || return 1
+            wt_path=$(readlink -f -- "$wt_path" 2>/dev/null || printf '%s' "$wt_path")
+            jq -e --arg p "$wt_path" 'has($p) and ((.[$p] // "") | length > 0)' "$cache" >/dev/null 2>&1
             ;;
         *) return 1 ;;
     esac
@@ -1686,11 +1706,14 @@ walnut willow yarrow zephyr'
 # A name no folder, branch or saved conversation uses: a recycled name would
 # resume an unrelated conversation in the new folder.
 codename_free() {
-    local root=$1 name=$2 path key
+    local root=$1 name=$2 path key ag_cache="$HOME/.gemini/antigravity-cli/cache/last_conversations.json"
     path=$root/$name
     [[ ! -e $path ]] || return 1
     ! git show-ref --verify --quiet "refs/heads/$name" || return 1
     [[ ! -e ${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/${path//[^a-zA-Z0-9]/-} ]] || return 1
+    if [[ -s $ag_cache ]]; then
+        ! jq -e --arg p "$path" 'has($p)' "$ag_cache" >/dev/null 2>&1 || return 1
+    fi
     key=$(jq -nr --arg p "$path" '$p|@uri') || return 1
     [[ ! -e ${GROK_HOME:-$HOME/.grok}/sessions/$key ]]
 }
