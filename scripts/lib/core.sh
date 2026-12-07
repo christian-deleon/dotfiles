@@ -310,7 +310,7 @@ install_ai_tool() {
 
     if [[ -n "$interactive_arg" ]]; then
         if ! tool_h="$(ai_harness_normalize "$interactive_arg")"; then
-            _error "Unknown AI tool: $interactive_arg (choose: cl, gra, oc, ag)"
+            _error "Unknown AI tool: $interactive_arg (choose: cca, gra, oca, aga)"
             return 1
         fi
         if ! ai_harness_allowed "$tool_h"; then
@@ -330,7 +330,7 @@ install_ai_tool() {
         fi
 
         if ! _interactive || ! command -v gum &>/dev/null; then
-            _warn "No picker here — pass the tool name directly: dot ai-tool {cl|gra|oc|ag}"
+            _warn "No picker here — pass the tool name directly: dot ai-tool {cca|gra|oca|aga}"
             return 0
         fi
 
