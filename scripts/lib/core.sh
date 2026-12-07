@@ -296,6 +296,11 @@ write_ai_tool_localrc() {
         echo "export AI_TOOL_RESUME=\"$ai_resume\""
     } >> "$localrc"
 
+    if command -v tmux >/dev/null 2>&1 && tmux info >/dev/null 2>&1; then
+        tmux set-environment -g AI_TOOL "$ai_tool" 2>/dev/null || true
+        tmux set-environment -g AI_TOOL_RESUME "$ai_resume" 2>/dev/null || true
+    fi
+
     note_change "AI_TOOL=$ai_tool in ~/.localrc"
     _success "Set AI_TOOL=$ai_tool, AI_TOOL_RESUME=\"$ai_resume\" in ${_DIM}~/.localrc${_RESET}"
     _info "Reload current shell: ${_BOLD}source ~/.localrc${_RESET}  (or open a new shell)"

@@ -78,8 +78,8 @@ Usage: wto <command> [args]
 
 A <name> is a branch or a worktree folder name.
 
-Agent commands come from $AI_TOOL / $AI_TOOL_RESUME (read from ~/.localrc
-when unset); the shortcuts cl, cca, gr, gra, oc, oca, ag and aga mean what .aliases says.
+Agent commands come from ~/.localrc (`dot ai-tool`, falling back to $AI_TOOL /
+$AI_TOOL_RESUME); the shortcuts cl, cca, gr, gra, oc, oca, ag and aga mean what .aliases says.
 
 Exit codes for send to one target: 4 no session, 5 exited, 6 blocked on a
 question or state unknown (--force sends anyway), 7 launched too recently.
@@ -1092,21 +1092,25 @@ wto_home() {
 # here would probe the terminal and leak replies into the agent's input.
 readonly PLACEHOLDER='sleep 600'
 
-# Fill AI_TOOL / AI_TOOL_RESUME from ~/.localrc, where `dot ai-tool` writes
-# them, for shells that never sourced it.
+# Read AI_TOOL / AI_TOOL_RESUME from ~/.localrc (where `dot ai-tool` writes
+# them), falling back to the inherited environment. Preferring ~/.localrc means
+# switching harnesses with `dot ai-tool` takes effect immediately in already-open
+# shells, tmux panes, and running agent sessions.
 load_ai_tool() {
-    local line value
-    if [[ -z ${AI_TOOL:-} || -z ${AI_TOOL_RESUME:-} ]] && [[ -f $HOME/.localrc ]]; then
+    local line value file_tool="" file_resume=""
+    if [[ -f $HOME/.localrc ]]; then
         while IFS= read -r line; do
             value=${line#*=}
             value=${value#\"}
             value=${value%\"}
             case $line in
-                'export AI_TOOL='*) AI_TOOL=${AI_TOOL:-$value} ;;
-                'export AI_TOOL_RESUME='*) AI_TOOL_RESUME=${AI_TOOL_RESUME:-$value} ;;
+                'export AI_TOOL='*) file_tool=$value ;;
+                'export AI_TOOL_RESUME='*) file_resume=$value ;;
             esac
         done <"$HOME/.localrc"
     fi
+    AI_TOOL=${file_tool:-${AI_TOOL:-}}
+    AI_TOOL_RESUME=${file_resume:-${AI_TOOL_RESUME:-}}
     [[ -n ${AI_TOOL:-} && -n ${AI_TOOL_RESUME:-} ]] \
         || die "AI_TOOL / AI_TOOL_RESUME unset; run dot ai-tool"
 }
@@ -1934,8 +1938,8 @@ cmd_layout() {
     [[ -n ${TMUX:-} && -n ${TMUX_PANE:-} ]] || die "layout: run it inside tmux"
     pane_runs_agent "$TMUX_PANE" && die "layout: an agent runs in this pane; laying it out would end it"
     if [[ -z $tool ]]; then
-        tool=${AI_TOOL:-}
-        [[ -n $tool ]] || { load_ai_tool; tool=$AI_TOOL; }
+        load_ai_tool
+        tool=$AI_TOOL
     fi
     dir=$PWD
     pf=$(prompt_arg "$text" "$file")
