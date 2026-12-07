@@ -21,7 +21,7 @@ Claude loads `~/.claude/rules/` files with no `paths:` frontmatter in every sess
 
 ## What this repo does
 
-`install_ai_grok` and `install_ai_claude` flatten `ai/rules/**/*.md` into `~/.grok/rules/<basename>.md` and `~/.claude/rules/<basename>.md` (Grok scans one level, not `rules/common/`). Basenames must be unique. `install_ai_opencode` lists the same files in `opencode.json` `instructions: [...]` via `generate-opencode-config.sh`. `install_ai_antigravity` writes copies to `~/.gemini/config/rules/<basename>.md` with `trigger: always_on` frontmatter (Antigravity skips a rule without a trigger), so body edits reach it only after `dot update`.
+`install_ai_grok` and `install_ai_claude` flatten `ai/rules/**/*.md` into `~/.grok/rules/<basename>.md` and `~/.claude/rules/<basename>.md` (Grok scans one level, not `rules/common/`). Basenames must be unique. `install_ai_opencode` lists the same files in `opencode.json` `instructions: [...]` via `generate-opencode-config.sh`. `install_ai_antigravity` writes `trigger: always_on` stubs in `~/.gemini/config/rules/<basename>.md` that `@[label](path)`-include the canonical files in `ai/rules/` (Antigravity skips a rule without a trigger), so body edits are live across all four harnesses and only new or removed files need `dot update`.
 
 ```
 ~/.dotfiles/ai/rules/

@@ -107,11 +107,12 @@ Claude models on `amazon-bedrock` declare explicit `low`…`max` variants that s
 | Source | Target |
 |--------|--------|
 | `ai/skills/<name>/` | `~/.gemini/config/skills/<name>` (per-directory symlink; Omarchy's own `omarchy*` links there are left alone) |
-| `ai/agents/*.md` | `~/.gemini/config/agents/` (symlink, or a rendered file for an agent with a `job:` or with `tools:` / `hooks:`) |
-| `ai/rules/**/*.md` | `~/.gemini/config/rules/<basename>.md`, rendered with `trigger: always_on` frontmatter |
+| `ai/agents/*.md` | `~/.gemini/config/agents/` (symlink, or a rendered file for an agent with a `job:` or with `tools:` / `hooks:` / `mode:`) |
+| `ai/rules/**/*.md` | `~/.gemini/config/rules/<basename>.md` (`trigger: always_on` stub that `@[label](path)`-includes the canonical file) |
 | `ai/hooks/*.sh` | the `dotfiles` entry of `~/.gemini/config/hooks.json` (other entries kept) |
+| CLI defaults | non-default keys (`$schema`, `clearScrollbackOnResize: false`, `pickerGrouping: "grouped"`) merged into `~/.gemini/antigravity-cli/settings.json` |
 
-`~/.gemini/config/` is shared with the Antigravity App and IDE. `agy` silently skips an agent whose `tools:` is Claude's comma string or whose `hooks:` is Claude's shape, so those keys are dropped from its copies, and `agy` ignores Claude's `disallowedTools:`: read-only agents (`planner`, `reviewer`, `scout`, `monitor`) rely on their system prompts under Antigravity. Rendered rules do not follow edits to `ai/rules/` until `dot update`.
+`~/.gemini/config/` is shared with the Antigravity App and IDE. `agy` silently skips an agent whose `tools:` is Claude's comma string or whose `hooks:` is Claude's shape, so those keys are dropped from its copies; `mode: subagent` is translated to `mainAgent: false` so helper subagents stay out of `/agents`'s primary chat picker. `agy` ignores Claude's `disallowedTools:`, so read-only agents (`planner`, `reviewer`, `scout`, `monitor`) rely on their system prompts under Antigravity. Because rendered rules `@[label](path)`-include `ai/rules/` directly, body edits are live without `dot update` (only adding or removing a rule file needs `dot update`).
 
 Antigravity has no prompt-submit, notification, or session-end hook events. `PreInvocation` stands in for prompt submit, a `PreToolUse` on `ask_question` toasts and marks the session blocked, and `wto` marks the pane exited when `agy` quits. Permission prompts raise no event, so `wto send` cannot see them. Its `Stop` hook blocks with `{"decision": "continue"}`; `issue_close_gate.sh` picks that shape when the payload has `terminationReason`, and `Stop` hooks skip turns with `fullyIdle: false` while background tasks or subagents are still running.
 
@@ -124,12 +125,12 @@ Antigravity has no prompt-submit, notification, or session-end hook events. `Pre
 `ai/models.yaml` names a model and effort for each job (`plan`, `implement`, `review`, `small`, `monitor`), once per harness. Nothing else in `ai/` names a model:
 
 - An agent sets `job: <name>` in its frontmatter. The Claude and Grok installers render it into a real file with that job's `model` and `effort` instead of a symlink; the OpenCode generator sets `model` and `variant` (the effort, which must be a variant the provider declares). Antigravity agents take only a model tier (`pro`, `flash`), so its agent rendering drops `effort`. A job with no entry for a harness leaves the agent on the session's model.
-- `wto new -j <job>` starts a session on the job's model and effort for the harness in `$AI_TOOL`; `-m` / `-e` override it. OpenCode takes no per-session model; Antigravity's job tiers are not `agy --model` names, so `-j` passes only `--effort` (`-m` overrides `--model`).
+- `wto new -j <job>` starts a session on the job's model and effort for the harness in `$AI_TOOL`; `-m` / `-e` override it. OpenCode takes no per-session model; Antigravity's `model` field is an agent tier (`pro`, `flash`), so `-j` passes `--effort` and an optional `cli_model` (an id from `agy models`) as `--model` (`-m` overrides).
 - Skills name jobs (`wtc` picks one per task).
 
 A profile's `models:` block replaces single job + harness entries for that machine (`wsl-work` puts every job on GovCloud Grok 4.7). The installer writes the merged table to `~/.local/state/dotfiles/ai-models.json`, which `wto` reads. After editing either file, run `dot update`: rendered agents do not follow edits to `ai/agents/` until then. A rendered agent is rewritten only when its content changes, and kept as it is when `ai/models.yaml` cannot be read.
 
-The planner, implementer and reviewer agents carry the plan, implement and review jobs; the `plan-implement-review` skill runs them. The monitor agent carries the monitor job: any session hands it a wait on a job, deploy, or CI run, and it paces its checks to the time left.
+The planner, implementer, reviewer, scout, and monitor agents carry the `plan`, `implement`, `review`, `small`, and `monitor` jobs; the `plan-implement-review` skill runs the first three, and any session hands `monitor` a wait on a job, deploy, or CI run so it paces its checks to the time left.
 
 ## Per-env instructions
 

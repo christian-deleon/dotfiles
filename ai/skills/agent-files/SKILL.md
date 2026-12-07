@@ -15,7 +15,7 @@ This repo is the **single source of truth** for four peer harnesses: Grok Build,
 |---|---|---|
 | **Grok Build** | `~/.grok/{skills,agents,hooks,rules}/`, `~/.grok/AGENTS.md`, `~/.grok/config.toml` | `install_ai_grok` |
 | **OpenCode** | `~/.config/opencode/skills/<name>`, `AGENTS.md`; `opencode.json` agents/instructions/mcp | `install_ai_opencode` + `generate-opencode-config.sh` |
-| **Antigravity CLI** | `~/.gemini/config/{skills,agents,rules}/`, `AGENTS.md`, `hooks.json`, `mcp_config.json` | `install_ai_antigravity` |
+| **Antigravity CLI** | `~/.gemini/config/{skills,agents,rules}/`, `AGENTS.md`, `hooks.json`, `mcp_config.json`; `~/.gemini/antigravity-cli/settings.json` | `install_ai_antigravity` |
 | **Claude Code** | `~/.claude/{skills,agents,rules}/`, `CLAUDE.md`; `settings.json` hooks; `~/.claude.json` `mcpServers` | `install_ai_claude` |
 
 MCP roster: `~/.dotfiles/ai/mcp-servers.json.tpl`; the profile's `mcp:` block picks the servers and `generate_mcp_configs` writes that set to every enabled harness. Do not hand-edit `~/.claude.json`, `opencode.json` `mcp`, or Grok's `[mcp_servers.*]`.
@@ -54,6 +54,7 @@ Templates live in [`examples/`](examples/) — copy and edit, don't write from s
    - **OpenCode has plugins, not hooks.** A shared hook script reaches OpenCode only through a plugin that calls it.
    - **Slash commands are skills.** Do not grow `ai/commands/`.
    - **All four auto-load project `AGENTS.md`.** The per-env overlay links into `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.claude/CLAUDE.md`, and `~/.gemini/config/AGENTS.md` for each enabled harness. Do not author a project `CLAUDE.md` — if one sits next to `AGENTS.md`, Claude reads only the `CLAUDE.md`. Foreign repos may still have `CLAUDE.md` — migrate, don't author.
+   - **Don't save global lessons with Antigravity's `/learn`.** `/learn` writes directly into `~/.gemini/config/{rules,skills}/`, which bypasses `~/.dotfiles/ai/` (stranding new files in Antigravity alone, or getting overwritten on `dot update`). Use `/agent-optimize` or `/skill-review` instead.
 
 5. **Descriptions are triggers, not documentation.** Lead with the strongest use case, then 2–3 distinctive trigger phrases — not every variant. Aim for ~250–350 chars per skill. See [skills.md](skills.md).
 
