@@ -1,6 +1,7 @@
 ---
 name: scout
 description: Codebase scout that keeps bulky search dumps out of the parent context. Use only on complex requests or large/unfamiliar codebases — multi-directory hunts, find-all-usages, naming sweeps, or very large untargetable logs. Do not use for simple tasks, small or familiar projects, or when the file is already known. Returns distilled file:line findings. Read-only; not for code review or design judgment.
+job: small
 tools: Read, Grep, Glob, Bash
 mode: subagent
 ---

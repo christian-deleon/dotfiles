@@ -97,7 +97,8 @@ ai_models_resolve() {
     if ! merged="$(jq -cne --argjson b "$base" --argjson p "$profile" '
         def table: type == "object" and all(.[]; type == "object" and all(.[];
             type == "object" and (.model | type) == "string"
-            and ((.effort // "") | type) == "string"));
+            and ((.effort // "") | type) == "string"
+            and ((.cli_model // "") | type) == "string"));
         if ($b | table) and ($p | table) then
             reduce ($p | to_entries[]) as $j ($b; .[$j.key] = ((.[$j.key] // {}) + $j.value))
         else error("bad table") end
@@ -136,11 +137,12 @@ agent_job() {
     while [[ "$REPLY" == *"$nl" ]]; do REPLY="${REPLY%"$nl"}"; done
 }
 
-# Frontmatter keys harness $1 rejects: agy skips an agent whose tools: is
-# Claude's comma string or whose hooks: is Claude's shape.
+# Frontmatter keys harness $1 rejects or translates: agy skips an agent whose
+# tools: is Claude's comma string or whose hooks: is Claude's shape, and uses
+# mainAgent: false instead of OpenCode's mode: subagent.
 agent_drop_keys() {
     case "$1" in
-        antigravity) REPLY="tools hooks" ;;
+        antigravity) REPLY="tools hooks mode" ;;
         *) REPLY="" ;;
     esac
 }
@@ -165,8 +167,10 @@ agent_has_key() {
 
 # Set REPLY to agent $1 rendered with model $2 and effort $3 (empty: inherit
 # the session's), without the top-level keys in list $4 and their blocks.
+# When `mode` is in $4 and set to `subagent`, emits `mainAgent: false` for
+# Antigravity so subagent helpers stay out of the primary agent picker.
 render_agent() {
-    local file="$1" model="$2" effort="$3" drop="${4:-}" line k nl=$'\n' n=0 fm=0 skip=0
+    local file="$1" model="$2" effort="$3" drop="${4:-}" line k nl=$'\n' n=0 fm=0 skip=0 subagent_only=0
     REPLY=""
     while IFS= read -r line || [[ -n "$line" ]]; do
         n=$((n + 1))
@@ -177,6 +181,7 @@ render_agent() {
         fi
         if ((fm)); then
             if [[ "$line" == "---" ]]; then
+                ((subagent_only)) && REPLY+="mainAgent: false$nl"
                 [[ -n "$model" ]] && REPLY+="model: \"$model\"$nl"
                 [[ -n "$effort" ]] && REPLY+="effort: \"$effort\"$nl"
                 fm=0
@@ -187,7 +192,12 @@ render_agent() {
                 fi
                 case "$line" in job:* | model:* | effort:*) continue ;; esac
                 for k in $drop; do
-                    [[ "$line" == "$k:"* ]] && skip=1
+                    if [[ "$line" == "$k:"* ]]; then
+                        if [[ "$k" == mode && "$line" == *subagent* ]]; then
+                            subagent_only=1
+                        fi
+                        skip=1
+                    fi
                 done
                 ((skip)) && continue
             fi
