@@ -19,7 +19,7 @@ requires: [string]          # host predicates ANDed; profile hidden if any fail
 core_extras: [string]       # subset of installer core-extras (see below)
 items: [string]             # manifest.yaml keys to install
 ai:
-  default: string           # default AI harness (claude | grok | opencode)
+  default: string           # default AI harness (claude | grok | opencode | antigravity)
 mcp:
   enable: [string]          # MCP servers from ai/mcp-servers.json.tpl
   override:                 # per-server launch-field patches
@@ -61,7 +61,7 @@ List of manifest.yaml top-level keys, passed together to `install_items`, which 
 
 Aliases (e.g. `nvim` for `neovim`, `op` for `1password-cli`) are accepted but canonical names are preferred for clarity.
 
-The AI harness items (`claude`, `grok`, `opencode`) also gate which harnesses get configured: only listed ones receive skills, agents, rules, MCP, and `dot agent env` links. With an active profile, `dot install <harness>`, `install_items`, and the manual picker refuse a harness the profile doesn't list. The personal profiles and `dev-server` list all three; `wsl-work` lists `grok` and `opencode`.
+The AI harness items (`claude`, `grok`, `opencode`, `antigravity`) also gate which harnesses get configured: only listed ones receive skills, agents, rules, MCP, and `dot agent env` links. With an active profile, `dot install <harness>`, `install_items`, and the manual picker refuse a harness the profile doesn't list. The personal profiles and `dev-server` list all four; `wsl-work` lists `grok` and `opencode`.
 
 ### `ai:`
 

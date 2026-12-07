@@ -204,7 +204,8 @@ agent_commit_in_submodule() {
 # ─── Per-env global agent files ──────────────────────────────────────────────
 # These live at agent-files/env/<name>/AGENTS.md and symlink straight into
 # each enabled harness's user instructions file (~/.grok/AGENTS.md,
-# ~/.config/opencode/AGENTS.md, ~/.claude/CLAUDE.md). Designed for env-scoped
+# ~/.config/opencode/AGENTS.md, ~/.claude/CLAUDE.md,
+# ~/.gemini/config/AGENTS.md). Designed for env-scoped
 # context — e.g. "this machine is a locked-down WSL VM behind a corp proxy."
 
 # Instruction files the env AGENTS.md links into: one per enabled harness.
@@ -496,7 +497,7 @@ This file is a **per-environment agent overlay** managed by the \`dot agent env\
 \`~/.dotfiles\`. It lives in the private \`agent-files\` submodule at
 \`agent-files/env/$name/AGENTS.md\` and is symlinked into the user instructions file
 of every AI harness enabled on this machine (\`~/.grok/AGENTS.md\`,
-\`~/.config/opencode/AGENTS.md\`, \`~/.claude/CLAUDE.md\`).
+\`~/.config/opencode/AGENTS.md\`, \`~/.claude/CLAUDE.md\`, \`~/.gemini/config/AGENTS.md\`).
 
 Its purpose is to give every AI agent session on this machine persistent, automatic context
 about the environment — constraints, quirks, and capabilities — without having to re-explain

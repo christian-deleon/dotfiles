@@ -200,9 +200,9 @@ Only a failed dotfiles pull aborts the update. It ends with a summary: each chan
 
 ## AI config (`ai/`)
 
-Shared AI agent configuration owned by this dotfiles repo at `~/.dotfiles/ai/`. Grok Build, OpenCode, and Claude Code are peer harnesses: each has its own installer that links or generates straight from `ai/` into its own tree, and none reads another harness's files. For directory layout and how to add skills/agents/rules, see [ai.md](ai.md).
+Shared AI agent configuration owned by this dotfiles repo at `~/.dotfiles/ai/`. Grok Build, OpenCode, Claude Code, and Antigravity CLI are peer harnesses: each has its own installer that links or generates straight from `ai/` into its own tree, and none reads another harness's files. For directory layout and how to add skills/agents/rules, see [ai.md](ai.md).
 
-**Which harnesses are configured:** `scripts/lib/data.sh` holds the registry (`AI_HARNESSES=(claude grok opencode)`, path helpers, `read_active_profile`, `profile_mcp_json`, `profile_ai_default`). `ai_harness_enabled <h>` is true when the active profile lists `<h>` in `items:`, or, with no active profile, when the harness is installed. Every installer and MCP writer returns early for a harness that is not enabled. With an active profile, `dot install`, `install_items`, and the manual picker refuse a harness the profile doesn't list (`ai_harness_allowed`).
+**Which harnesses are configured:** `scripts/lib/data.sh` holds the registry (`AI_HARNESSES=(claude grok opencode antigravity)`, path helpers, `read_active_profile`, `profile_mcp_json`, `profile_ai_default`). `ai_harness_enabled <h>` is true when the active profile lists `<h>` in `items:`, or, with no active profile, when the harness is installed. Every installer and MCP writer returns early for a harness that is not enabled. With an active profile, `dot install`, `install_items`, and the manual picker refuse a harness the profile doesn't list (`ai_harness_allowed`).
 
 **What `install_ai_grok()` does:**
 - Symlinks `ai/skills/*`, `ai/agents/*`, and `ai/hooks/*` into `~/.grok/{skills,agents,hooks}/` (`ai/hooks/dotfiles.json` registers the hooks)
@@ -223,11 +223,16 @@ Shared AI agent configuration owned by this dotfiles repo at `~/.dotfiles/ai/`. 
 - `ensure_claude_settings` merges the Stop / Notification (permission and elicitation prompts only) / UserPromptSubmit command hooks into `~/.claude/settings.json`
 - Sets `attribution` to `{commit: "", pr: "", sessionUrl: false}` in the same file so Claude never adds `Co-Authored-By` trailers, PR bylines, or session links
 
-**Hooks:** scripts live once in `ai/hooks/`; registration is per harness (Grok via `ai/hooks/dotfiles.json`, Claude via the `settings.json` merge above, OpenCode via the `opencode/.config/opencode/plugins/notify-sound/tui.js` plugin that calls `stop_notify.sh`). Grok's hook payload is camelCase and Claude's is snake_case, so shared scripts read only fields spelled the same in both (e.g. `cwd`).
+**What `install_ai_antigravity()` does:**
+- Symlinks `ai/skills/*` into `~/.gemini/config/skills/` (leaving Omarchy's own links alone) and installs `ai/agents/*.md` into `~/.gemini/config/agents/` (dropping Claude-shaped `tools:` / `hooks:` and `effort:`)
+- Renders `ai/rules/**/*.md` into `~/.gemini/config/rules/<basename>.md` with `trigger: always_on` frontmatter
+- `ensure_antigravity_hooks` owns the `dotfiles` entry in `~/.gemini/config/hooks.json`
+
+**Hooks:** scripts live once in `ai/hooks/`; registration is per harness (Grok via `ai/hooks/dotfiles.json`, Claude via the `settings.json` merge above, Antigravity via `ensure_antigravity_hooks`, OpenCode via the `opencode/.config/opencode/plugins/notify-sound/tui.js` plugin that calls `stop_notify.sh`). Grok's and Antigravity's payloads are camelCase and Claude's is snake_case, so shared scripts read the field names each harness sends.
 
 **Per-env instructions:** `dot agent env link` links `agent-files/env/<name>/AGENTS.md` into each enabled harness's user instructions file. See [dot-agent.md](dot-agent.md).
 
-**Shared MCP:** `generate_mcp_configs()` (post_install on `grok`, `opencode`, and `claude`, or `dot mcp-regen`) — see [Shared MCP configuration](#shared-mcp-configuration).
+**Shared MCP:** `generate_mcp_configs()` (post_install on `grok`, `opencode`, `claude`, and `antigravity`, or `dot mcp-regen`) — see [Shared MCP configuration](#shared-mcp-configuration).
 
 **`dot update`:** after `reconcile_profile`, runs `install_ai_<h>` for each enabled harness the reconcile did not already install, then `agent_env_refresh` (re-links the current env's targets and skills, drops legacy hops) and `install_ai_tool_default`.
 
@@ -255,6 +260,7 @@ MCP servers are defined once in `~/.dotfiles/ai/mcp-servers.json.tpl` (`command`
 - **Grok** (`write_grok_mcp`): `[mcp_servers.*]` in live `~/.grok/config.toml` via `ai/scripts/merge-grok-mcp.py` (one run, atomic replace), which also removes those names from `[tools] disabled_mcp_servers`
 - **OpenCode** (`write_opencode_mcp`): `mcp.servers` in `~/.config/opencode/opencode.json`
 - **Claude Code** (`write_claude_mcp`): `mcpServers` in `~/.claude.json`; roster names not enabled are removed, hand-added non-roster servers stay
+- **Antigravity CLI** (`write_antigravity_mcp`): `mcpServers` in `~/.gemini/config/mcp_config.json`; same merge as Claude, with `url` / `headers` for remote servers
 
 Each writer replaces its file only when the result differs. Hand toggles inside a harness are reset by the next regen. The run, and with it every 1Password call, is skipped when `~/.cache/dotfiles/mcp-servers.hash` (roster + profile `mcp:` block + harness list) is unchanged and each harness still has the names recorded in `~/.cache/dotfiles/<harness>-mcp-servers`. The hash is saved only when every harness took the write, so a failed one is retried next run. `dot mcp-regen` forces a run.
 

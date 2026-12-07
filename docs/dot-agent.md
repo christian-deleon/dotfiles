@@ -57,6 +57,7 @@ For environment-scoped context that isn't tied to a single project — e.g. "thi
 - `~/.grok/AGENTS.md` (Grok)
 - `~/.config/opencode/AGENTS.md` (OpenCode; skipped until `~/.config/opencode` is stowed)
 - `~/.claude/CLAUDE.md` (Claude Code)
+- `~/.gemini/config/AGENTS.md` (Antigravity CLI)
 
 Only enabled harnesses (`ai_harness_enabled`, see [architecture.md](architecture.md#ai-config-ai)) get a link or a parent `mkdir`, so `~/.claude` is never created on a profile without Claude.
 
@@ -66,7 +67,7 @@ Only enabled harnesses (`ai_harness_enabled`, see [architecture.md](architecture
 2. If `env/<name>/AGENTS.md` doesn't exist: migrate the first existing target file we find, else create an empty stub with a header comment. Either way, commit in the submodule.
 3. Refuse to clobber any unmanaged file at a target path. A legacy hop (a target symlinked to another target, e.g. `~/.claude/CLAUDE.md` → `~/.grok/AGENTS.md`) counts as replaceable.
 4. Drop symlinks at every enabled target → `agent-files/env/<name>/AGENTS.md` (one source, N symlinks).
-5. Symlink each `env/<name>/skills/<skill>/` (one with a `SKILL.md`) into each enabled harness's skills dir (`~/.grok/skills/`, `~/.config/opencode/skills/`, `~/.claude/skills/`). Links from a previously linked env are dropped first. A same-named skill from `ai/skills/` wins and the env one is skipped with a warning.
+5. Symlink each `env/<name>/skills/<skill>/` (one with a `SKILL.md`) into each enabled harness's skills dir (`~/.grok/skills/`, `~/.config/opencode/skills/`, `~/.claude/skills/`, `~/.gemini/config/skills/`). Links from a previously linked env are dropped first. A same-named skill from `ai/skills/` wins and the env one is skipped with a warning.
 
 `dot agent env link` (no arg) re-links the currently linked env — derives the name from the existing symlink, so it's a safe no-op refresh. `dot update` runs `agent_env_refresh` after reconciling the profile: it re-links the current env's targets and skills and removes legacy hops, so a skill added to the submodule or a harness added to the profile shows up on the next update. `clean_ai_symlinks` only removes links into `ai/`, so env skill links survive it.
 

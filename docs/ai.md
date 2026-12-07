@@ -28,7 +28,7 @@ Harnesses are manifest items (`claude`, `grok`, `opencode`, `antigravity`). With
 
 | Profile | Harnesses | `ai.default` |
 |---|---|---|
-| omarchy-personal, wsl-personal, macos-personal | claude, grok, opencode, antigravity | claude |
+| omarchy-personal, wsl-personal, macos-personal, dev-server | claude, grok, opencode, antigravity | claude |
 | wsl-work | grok, opencode (Claude Code is not allowed there) | opencode |
 
 `ai.default` is written to `~/.localrc` as `AI_TOOL` / `AI_TOOL_RESUME` (used by `tav`, `wtc` and `wta`) only when `~/.localrc` has no `AI_TOOL` yet. `dot ai-tool [TOOL]` overrides it; its picker lists only enabled harnesses.
@@ -111,11 +111,11 @@ Claude models on `amazon-bedrock` declare explicit `low`…`max` variants that s
 | `ai/rules/**/*.md` | `~/.gemini/config/rules/<basename>.md`, rendered with `trigger: always_on` frontmatter |
 | `ai/hooks/*.sh` | the `dotfiles` entry of `~/.gemini/config/hooks.json` (other entries kept) |
 
-`~/.gemini/config/` is shared with the Antigravity App and IDE. `agy` silently skips an agent whose `tools:` is Claude's comma string or whose `hooks:` is Claude's shape, so those keys are dropped from its copies: Antigravity's `scout` and `monitor` have no tool restriction. Rendered rules do not follow edits to `ai/rules/` until `dot update`.
+`~/.gemini/config/` is shared with the Antigravity App and IDE. `agy` silently skips an agent whose `tools:` is Claude's comma string or whose `hooks:` is Claude's shape, so those keys are dropped from its copies, and `agy` ignores Claude's `disallowedTools:`: read-only agents (`planner`, `reviewer`, `scout`, `monitor`) rely on their system prompts under Antigravity. Rendered rules do not follow edits to `ai/rules/` until `dot update`.
 
-Antigravity has no prompt-submit, notification, or session-end hook events. `PreInvocation` stands in for prompt submit, a `PreToolUse` on `ask_question` toasts and marks the session blocked, and `wto` marks the pane exited when `agy` quits. Permission prompts raise no event, so `wto send` cannot see them. Its `Stop` hook blocks with `{"decision": "continue"}`; `issue_close_gate.sh` picks that shape when the payload has `terminationReason`.
+Antigravity has no prompt-submit, notification, or session-end hook events. `PreInvocation` stands in for prompt submit, a `PreToolUse` on `ask_question` toasts and marks the session blocked, and `wto` marks the pane exited when `agy` quits. Permission prompts raise no event, so `wto send` cannot see them. Its `Stop` hook blocks with `{"decision": "continue"}`; `issue_close_gate.sh` picks that shape when the payload has `terminationReason`, and `Stop` hooks skip turns with `fullyIdle: false` while background tasks or subagents are still running.
 
-`wto` pre-trusts each worktree in `~/.gemini/antigravity-cli/settings.json` `trustedWorkspaces` once `agy` has written that file (after its first-run setup). It has no per-worktree conversation probe, so `wta` starts Antigravity fresh, as with OpenCode.
+`wto` pre-trusts each worktree in `~/.gemini/antigravity-cli/settings.json` `trustedWorkspaces` (seeding the file when missing) and checks `~/.gemini/antigravity-cli/cache/last_conversations.json` so `wta` resumes existing Antigravity conversations with `ag -c`.
 
 `ag` is `agy`. `aga` is `agy --dangerously-skip-permissions`.
 
@@ -123,8 +123,8 @@ Antigravity has no prompt-submit, notification, or session-end hook events. `Pre
 
 `ai/models.yaml` names a model and effort for each job (`plan`, `implement`, `review`, `small`, `monitor`), once per harness. Nothing else in `ai/` names a model:
 
-- An agent sets `job: <name>` in its frontmatter. The Claude and Grok installers render it into a real file with that job's `model` and `effort` instead of a symlink; the OpenCode generator sets `model` and `variant` (the effort, which must be a variant the provider declares). Antigravity agents take a tier (`pro`, `flash`) and no effort. A job with no entry for a harness leaves the agent on the session's model.
-- `wto new -j <job>` starts a session on the job's model for the harness in `$AI_TOOL`; `-m` / `-e` override it. OpenCode takes no per-session model; Antigravity's job tiers are not `agy --model` names, so its sessions get only `-m` / `-e`.
+- An agent sets `job: <name>` in its frontmatter. The Claude and Grok installers render it into a real file with that job's `model` and `effort` instead of a symlink; the OpenCode generator sets `model` and `variant` (the effort, which must be a variant the provider declares). Antigravity agents take only a model tier (`pro`, `flash`), so its agent rendering drops `effort`. A job with no entry for a harness leaves the agent on the session's model.
+- `wto new -j <job>` starts a session on the job's model and effort for the harness in `$AI_TOOL`; `-m` / `-e` override it. OpenCode takes no per-session model; Antigravity's job tiers are not `agy --model` names, so `-j` passes only `--effort` (`-m` overrides `--model`).
 - Skills name jobs (`wtc` picks one per task).
 
 A profile's `models:` block replaces single job + harness entries for that machine (`wsl-work` puts every job on GovCloud Grok 4.7). The installer writes the merged table to `~/.local/state/dotfiles/ai-models.json`, which `wto` reads. After editing either file, run `dot update`: rendered agents do not follow edits to `ai/agents/` until then. A rendered agent is rewritten only when its content changes, and kept as it is when `ai/models.yaml` cannot be read.
@@ -169,7 +169,7 @@ Without a profile (or a profile without `mcp:`), the roster entries marked `"def
 - `~/.claude.json` `mcpServers` (roster servers not enabled are removed; servers you added by hand stay)
 - `~/.grok/config.toml` `[mcp_servers.*]` (enabled names are also taken out of `[tools] disabled_mcp_servers`)
 - `~/.config/opencode/opencode.json` `mcp.servers`
-- `~/.gemini/config/mcp_config.json` `mcpServers` (`serverUrl` for remote servers; servers you added by hand stay)
+- `~/.gemini/config/mcp_config.json` `mcpServers` (`url` / `headers` for remote servers; servers you added by hand stay)
 
 A server switched on in a harness's own UI is reset on the next regen. Regen is skipped while the roster, the profile's `mcp:` block, and the harness list are unchanged and every harness still has what it was last given; `dot mcp-regen` forces it. Unresolved `op://` refs are dropped when `op` is missing.
 
