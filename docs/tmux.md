@@ -38,6 +38,7 @@ outside git). Numbering starts at 1 and closes gaps when a window goes away.
 |------|------|
 | Alt+Enter, or prefix, h | Split, new pane below (in Grok, Alt+Enter is a newline instead) |
 | Alt+Shift+Enter, or prefix, v | Split, new pane to the right |
+| Shift+Enter | In Grok, OpenCode and Antigravity panes, a newline instead of submit (when the terminal sends it as a key, as Windows Terminal does) |
 | Ctrl+Alt+Arrow | Move to the pane in that direction |
 | Ctrl+Alt+Shift+Arrow | Resize the pane by 5 cells |
 | prefix, z | Zoom the pane to fill the window and back (stock tmux) |
