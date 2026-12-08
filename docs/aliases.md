@@ -22,6 +22,7 @@ This document provides a reference for all custom shell aliases available in thi
 
 - `g` - Git shortcut (`git`)
 - `diff` - Enable colored diff output (`diff --color=auto`)
+- `grep` - Enable colored grep output (`grep --color=auto`)
 - `mkdir` - Create directories with verbose parent creation (`mkdir -pv`)
 
 ---

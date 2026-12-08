@@ -13,6 +13,7 @@ alias g='git'                            # Git command shortcut
 
 # General
 alias diff='diff --color=auto'           # Colored diff output
+alias grep='grep --color=auto'           # Colored grep output
 alias mkdir='mkdir -pv'                  # Create dirs with parents (verbose)
 
 # Neovim
