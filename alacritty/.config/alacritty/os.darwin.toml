@@ -1,6 +1,10 @@
 # macOS overlay — linked to os.toml by alacritty_setup.
 # Imported after shared.toml so these keys win on Mac only.
 
+[terminal.shell]
+program = "/opt/homebrew/bin/bash"
+args = ["-l"]
+
 [window]
 decorations = "Full"
 option_as_alt = "Both"
