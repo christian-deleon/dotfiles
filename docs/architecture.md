@@ -9,11 +9,9 @@ The system (Omarchy, Ubuntu, macOS) owns `~/.bashrc`. Dotfiles provide customiza
 ```
 SYSTEM-OWNED (never symlinked)          DOTFILES (symlinked from ~/.dotfiles/)
 ─────────────────────────────           ──────────────────────────────────────
-~/.bashrc (Omarchy / Ubuntu / etc.)     ~/.commonrc ─┬─ ~/.aliases
+~/.bashrc (Omarchy / Ubuntu / macOS)    ~/.commonrc ─┬─ ~/.aliases
   └── source ~/.commonrc                             ├── ~/.functions ── sources ~/.dotfiles/functions.d/*.sh
                                                      └── ~/.localrc (not tracked)
-~/.zshrc (macOS, symlinked)
-  └── source ~/.commonrc
 ```
 
 `.bashrc` is never symlinked. `install.sh` injects `source ~/.commonrc` into the system's existing `~/.bashrc`. Machine-specific config (`EDITOR`, secrets, env vars) goes in `~/.localrc` (not tracked).
@@ -24,24 +22,23 @@ SYSTEM-OWNED (never symlinked)          DOTFILES (symlinked from ~/.dotfiles/)
 
 ### Shell loading order
 
-**On Omarchy/Linux (bash):**
+**On Linux / WSL / AL2023 (Bash 5+):**
 
-1. Omarchy's `~/.bashrc` → sources Omarchy defaults (starship, mise, zoxide, etc.)
-2. `~/.bashrc` → sources `~/.commonrc` (injected by install.sh)
-3. `.commonrc` → sources `.aliases`, `.functions`, `.localrc`
+1. `~/.bashrc` → sources host defaults (Omarchy: starship, mise, zoxide, etc.)
+2. `~/.bashrc` → sources `~/.commonrc` (injected by `install.sh`)
+3. `.commonrc` → sources `.localrc`, `.aliases`, `.functions`, completions, Starship, and attaches `lumen` (`~/.local/bin/lumen-bash.so`)
 
-**On macOS (zsh):**
+**On macOS (Homebrew Bash 5+):**
 
-1. `.zshrc` → Homebrew, Oh My Zsh, Powerlevel10k, zsh plugins
-2. `.zshrc` → sources `.commonrc`
-3. `.commonrc` → sources `.aliases`, `.functions`, `.localrc`
-4. `.zshrc` → fzf, `.p10k.zsh`
+1. Alacritty / tmux launches `/opt/homebrew/bin/bash -l` (`macos-bash` installs Homebrew `bash` + `bash-completion@2`)
+2. `~/.bash_profile` → sources `~/.bashrc` → sources `~/.commonrc`
+3. `.commonrc` → runs `brew shellenv`, then loads the exact same `.localrc`, `.aliases`, `.functions`, completions, Starship, and `lumen` stack as Linux
 
 ## Installer flow
 
 `install.sh` is only the bootstrap: it sources `scripts/lib.sh` (see [Library](#library--scriptslibsh)), runs core config, then a **profile** or **Manual selection**. `dot.sh` sources the same library and never sources `install.sh`.
 
-1. **Core config** (always): stale-link cleanup, tombstones, legacy path migration, `.commonrc`, `.aliases`, `.functions` + inject into `.bashrc` (on macOS also the `.zshrc` and `.gitconfig` links), plus `dot` CLI linked to `~/.local/bin`. (`.functions` is a loader that sources `~/.dotfiles/functions.d/*.sh` directly — no separate symlink for the fragments dir.)
+1. **Core config** (always): stale-link cleanup, tombstones, legacy path migration, `.commonrc`, `.aliases`, `.functions` + inject into `.bashrc` (and `.bash_profile` + minimal `.gitconfig` link on macOS), plus `dot` CLI linked to `~/.local/bin`. (`.functions` is a loader that sources `~/.dotfiles/functions.d/*.sh` directly — no separate symlink for the fragments dir.)
 2. **Profile picker**: one menu showing every profile in `profiles/*.yaml` whose `requires:` predicates pass on the host, with "Manual selection" appended. `./install.sh --profile <name>` skips the picker. Picking a profile runs its `core_extras:` and installs its `items:`, then writes `~/.dotfiles/.active-profile` (also when an item failed, so `dot update` keeps reconciling it). The `ai-tool` extra runs after the items, because it picks among the installed harnesses. Manual mode shows the core-extras picker and the full item picker, but writes no profile state.
 
 Prompts (`read`, `gum`) run only when stdin and stdout are both a terminal (`_interactive`). Without one, `./install.sh` with no `--profile` exits with "pass --profile <name>" before touching `$HOME`, `dot install` refuses the picker and manual mode the same way, and `--profile` runs with no prompt at all.

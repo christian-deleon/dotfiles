@@ -146,6 +146,6 @@ Do not commit stock templates, hook samples, `current/`, or `*omarchy-upgrade*` 
 
 1. Keep it thin — only cross-platform config belongs here
 2. Guard all sources: `[[ -f "$file" ]] && source "$file"`
-3. Use shell detection for completions: `[[ -n "$BASH_VERSION" ]]` / `[[ -n "$ZSH_VERSION" ]]`
+3. Use `[[ -n "$BASH_VERSION" ]]` guards for interactive Bash features
 4. Don't duplicate what Omarchy already provides (starship, mise, zoxide, history, bash-completion)
-5. Don't duplicate what `.zshrc` already provides (Homebrew, Oh My Zsh, p10k)
+5. Keep `lumen` (`enable -f ~/.local/bin/lumen-bash.so lumen`) at the very end so it wraps the finished prompt and keymap

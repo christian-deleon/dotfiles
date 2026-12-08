@@ -48,12 +48,11 @@ Profile-authoritative list of installer core extras to run. Replaces the pre-sel
 | `git-submodules`   | Initialize `.ssh` and `.tmux/plugins/tpm` submodules |
 | `git-config`       | Symlink `.gitconfig`, prompt for name/email/signing |
 | `ssh-config`       | Generate `~/.ssh/config` with the OS-appropriate 1Password IdentityAgent |
-| `zsh-config`       | Install Oh My Zsh + Powerlevel10k + plugins, symlink `.zshrc` |
 | `ai-tool`          | Write `AI_TOOL` / `AI_TOOL_RESUME` into `~/.localrc` from `ai.default` (only if `~/.localrc` has no `AI_TOOL`) |
 | `omarchy-themes`   | Pick Omarchy theme submodules to install |
 | `default-terminal` | Set Alacritty as Omarchy's default terminal |
 
-Profiles include only what makes sense for their environment. Example: a `macos-personal` profile lists `zsh-config`; a `wsl-personal` profile doesn't.
+Profiles include only what makes sense for their environment. Example: an `omarchy-personal` profile lists `omarchy-themes` and `default-terminal`; a `wsl-personal` profile doesn't.
 
 ### `items:`
 

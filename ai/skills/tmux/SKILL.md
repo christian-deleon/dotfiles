@@ -76,8 +76,7 @@ tmux send-keys -t %111 Enter
 
 - `-l` sends the text literally; without it, words like `Enter` or `C-c` become
   keys. Send `Enter` as its own call.
-- One line only. A line editor (the user's bash runs ble.sh) can open a
-  multi-line edit and wait; for anything longer, write a script file and send
+- One line only; for multi-line scripts, write a script file and send
   `bash /path/to/script`.
 - Read the result with `capture-pane` before you report it.
 - `C-c` interrupts whatever runs there; send it only when the user asks.

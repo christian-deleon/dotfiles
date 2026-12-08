@@ -70,7 +70,7 @@ Handlers and hooks run at most once per process, however many items name them. O
 | `home` | `$HOME` |
 | `apps` | `/Applications` (macOS app bundles) |
 
-Examples: `blesh` uses `xdg_data:blesh/ble.sh`; `alacritty` uses `apps:Alacritty.app/Contents/MacOS/alacritty` so the macOS cask counts as installed.
+Examples: `lumen` uses `install.command: lumen-bash.so` (installed to `~/.local/bin`); `alacritty` uses `apps:Alacritty.app/Contents/MacOS/alacritty` so the macOS cask counts as installed.
 
 ### `install.release`
 
@@ -102,7 +102,7 @@ fzf:
 
 Templates take `{version}` (the tag without a leading `v`), `{tag}`, `{os}` and `{arch}`; `sums` also takes `{asset}` (the downloaded file name). A host whose OS or arch is not in the maps fails with "no release for …". A `.tar.gz`, `.tgz`, `.tar.xz` or `.zip` download is searched for each `bin` at its top, one directory down, or in a `bin/` dir; any other download is the binary itself.
 
-Prefer `install.release` for a tool that ships release binaries. Write an `install.script` only when the upstream installer does something a download cannot (e.g. `claude`, `mise`, `blesh`, `neovim`).
+Prefer `install.release` for a tool that ships release binaries. Write an `install.script` only when the upstream installer does something a download cannot (e.g. `claude`, `mise`, `neovim`).
 
 On Linux, `yq` itself comes from its release through `ensure_yq` (`scripts/lib/pkg.sh`), before `manifest.yaml` can be read, so its spec lives there instead of in the manifest.
 
