@@ -187,9 +187,10 @@ update_dotfiles() {
     phase_start tombstones
     apply_tombstones || true
 
-    # Reconcile active profile (add missing items)
+    # Reconcile active profile (add missing items) and upgrade auto_update releases
     phase_start reconcile
     reconcile_profile || true
+    release_upgrade_auto_items || true
 
     # Refresh every enabled harness from ai/; the ones reconcile already
     # installed are skipped by run_once.

@@ -46,7 +46,7 @@ Picking a bundle item installs the binary **and** the config in one step.
 
 `install_items` (`scripts/lib/engine.sh`) handles every `dot install`, profile install, and `dot update` reconcile, and acts only on what is missing:
 
-1. **Presence.** An item counts as installed when `install.command` (default: the item name) is on `PATH`, or the `install.check` path exists. Installed items are skipped, so release binaries are not upgraded in place: delete the binary and run `dot install <item>` to fetch the latest.
+1. **Presence.** An item counts as installed when `install.command` (default: the item name) is on `PATH`, or the `install.check` path exists. Installed items are skipped unless `install.release.auto_update: true` is set (which `dot update` checks against the latest release tag); for other release binaries, delete the binary and run `dot install <item>` to fetch the latest.
 2. **Install, by method:**
    - an item with a package for this host's manager (`arch`, `apt`, `brew`, `dnf`) joins one batched package-manager call, retried one package at a time if the batch fails;
    - otherwise `install.release` downloads the binary, falling back to `install.script` if the download fails;
@@ -99,6 +99,7 @@ fzf:
 | `sums` | Checksum file, as a name next to the download or a full URL, holding `<sha256>  <file>` lines or one bare hash. When set, a mismatch fails the install. |
 | `os` | Supported OS (`linux`, `darwin`) → upstream name. Default `{linux: linux}`. |
 | `arch` | Supported arch (`x86_64`, `aarch64`) → upstream name. Default: the same names. |
+| `auto_update` | When `true`, `dot update` checks the latest release tag and upgrades the binary in place if a newer version is available. |
 
 Templates take `{version}` (the tag without a leading `v`), `{tag}`, `{os}` and `{arch}`; `sums` also takes `{asset}` (the downloaded file name). A host whose OS or arch is not in the maps fails with "no release for …". A `.tar.gz`, `.tgz`, `.tar.xz` or `.zip` download is searched for each `bin` at its top, one directory down, or in a `bin/` dir; any other download is the binary itself.
 

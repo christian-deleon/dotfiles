@@ -23,6 +23,10 @@ release_bin_dir() {
     printf '%s\n' "${DOTFILES_BIN_DIR:-$HOME/.local/bin}"
 }
 
+release_state_dir() {
+    printf '%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/releases"
+}
+
 # Put the release bin dir on PATH (as .commonrc does) so presence checks see
 # what earlier runs installed even from a shell that has not sourced it.
 release_path_add() {
@@ -261,6 +265,11 @@ _release_fetch() (
         fi
         i=$((i + 1))
     done
+    local state_dir
+    state_dir="$(release_state_dir)"
+    if mkdir -p -- "$state_dir" 2>/dev/null; then
+        printf '%s\n' "$tag" >"$state_dir/$name"
+    fi
     _success "Installed ${_BOLD}$name${_RESET} $tag to ${_DIM}$dir${_RESET}"
 )
 
@@ -308,4 +317,79 @@ release_install() {
         return 1
     fi
     release_install_spec ${force:+"$force"} "$item" "$spec"
+}
+
+# Report the currently installed release tag for <name>, if known.
+_release_installed_tag() {
+    local name="$1" bin_dir state_file b5 out ver
+    bin_dir="$(release_bin_dir)"
+
+    if [[ "$name" == lumen && -f "$bin_dir/lumen-bash.so" ]]; then
+        for b5 in /opt/homebrew/bin/bash /usr/local/bin/bash "$(command -v bash 2>/dev/null || true)"; do
+            [[ -n "$b5" && -x "$b5" ]] || continue
+            # shellcheck disable=SC2016
+            if out="$("$b5" -c '(( BASH_VERSINFO[0] >= 5 )) && enable -f "$1" lumen 2>/dev/null && lumen status' _ "$bin_dir/lumen-bash.so" 2>/dev/null)"; then
+                ver="${out#lumen }"
+                ver="${ver%% *}"
+                if [[ -n "$ver" && "$ver" != "$out" ]]; then
+                    printf 'v%s\n' "${ver#v}"
+                    return 0
+                fi
+            fi
+        done
+    fi
+
+    state_file="$(release_state_dir)/$name"
+    if [[ -f "$state_file" ]]; then
+        IFS= read -r ver <"$state_file" || true
+        [[ -n "$ver" ]] && { printf '%s\n' "$ver"; return 0; }
+    fi
+    return 1
+}
+
+# Upgrade an already-installed manifest release item when upstream has a newer tag.
+# No-op when not installed, already up to date, or offline.
+release_upgrade() {
+    local item="$1" spec host row status latest url sums bins first current tag
+    data_load_manifest || return 1
+    ensure_jq || return 1
+    release_path_add
+    spec="$(jq -c --arg i "$item" '.[$i] | select(.install.release != null)
+        | .install.release + {bin: (.install.release.bin // .install.command // $i)}' <<<"$_MANIFEST_JSON")"
+    [[ -n "$spec" ]] || return 0
+
+    host="$(release_host)"
+    row="$(_release_plan "$spec" "${host% *}" "${host#* }")" || return 1
+    IFS=$'\x1f' read -r status latest url sums bins _ <<<"$row"
+    [[ "$status" == ok ]] || return 0
+
+    [[ -n "$bins" ]] || bins="$item"
+    first="${bins%% *}"
+    command -v "$first" &>/dev/null || return 0
+
+    if ! tag="$(release_latest_tag "$latest")"; then
+        _warn "Skipping $item update check (could not reach upstream)"
+        return 0
+    fi
+    current="$(_release_installed_tag "$item" 2>/dev/null || true)"
+    if [[ -n "$current" && "${current#v}" == "${tag#v}" ]]; then
+        return 0
+    fi
+
+    if _release_fetch "$item" "$latest" "$url" "$sums" "$bins" "$(release_bin_dir)"; then
+        if declare -f note_change &>/dev/null; then
+            note_change "updated $item ${current:-unknown} -> $tag"
+        fi
+    fi
+}
+
+# Upgrade every installed manifest item marked install.release.auto_update: true.
+release_upgrade_auto_items() {
+    data_load_manifest || return 1
+    ensure_jq || return 1
+    local item
+    while IFS= read -r item; do
+        [[ -n "$item" ]] || continue
+        release_upgrade "$item" || _warn "Failed to update $item"
+    done < <(jq -r 'to_entries[] | select(.value.install.release.auto_update == true) | .key' <<<"$_MANIFEST_JSON")
 }

@@ -284,6 +284,7 @@ lumen:
       os: {linux: linux, darwin: darwin}
       arch: {x86_64: x86_64, aarch64: aarch64}
       bin: [lumen-bash.so]
+      auto_update: true
   config:
     type: stow
 
