@@ -20,7 +20,6 @@ items:
   - alacritty
   - antigravity
   - bat
-  - blesh
   - btop
   - cargo
   - cargo-sweep
@@ -44,6 +43,7 @@ items:
   - k9s
   - kubectl
   - lazygit
+  - lumen
   - makima
   - mise
   - mold

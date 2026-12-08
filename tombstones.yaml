@@ -36,13 +36,17 @@ mako:
   requires: [omarchy]
   xdg_config: [mako]
 
-blesh-dev-server:
-  description: ble.sh redraws every keystroke over SSH; it lags on the dev server's relayed link
-  requires: [amazonlinux]
+blesh:
+  description: Retired ble.sh — replaced by native Rust lumen plugin across all hosts
   xdg_config: [blesh]
   xdg_data: [blesh]
   xdg_state: [blesh]
   xdg_cache: [blesh]
+
+zsh:
+  description: Retired macOS Zsh / Oh My Zsh / Powerlevel10k — unified on Homebrew Bash + Starship + lumen
+  requires: [darwin]
+  home: [.zshrc, .p10k.zsh, .oh-my-zsh]
 
 voxtype:
   description: Retired Voxtype dictation — Superwhisper is now Omarchy's dictation backend

@@ -12,7 +12,6 @@ core_extras:
   - git-submodules
   - git-config
   - ssh-config
-  - zsh-config
   - ai-tool
 
 items:
@@ -41,6 +40,8 @@ items:
   - k9s
   - kubectl
   - lazygit
+  - lumen
+  - macos-bash
   - mise
   - neovim
   - npm

@@ -34,18 +34,7 @@ run_core_config() {
     _info "Shell config..."
     install_shell_config
 
-    # On macOS, zsh is the login shell. Linking .zshrc (which sources
-    # .commonrc → PATH+=~/.local/bin) must not wait for the profile picker,
-    # or tools like grok/dot stay invisible until a full profile install.
     if [[ "$OSTYPE" == darwin* ]]; then
-        echo
-        _info "macOS zsh links..."
-        local file
-        for file in "${ZSH_FILES[@]}"; do
-            if [[ -f "$DOTFILES_DIR/$file" ]]; then
-                link_file "$DOTFILES_DIR/$file" "$HOME/$file"
-            fi
-        done
         # Minimal gitconfig link (full interactive setup remains a core_extra)
         if [[ -f "$DOTFILES_DIR/.gitconfig.dotfiles" ]]; then
             link_file "$DOTFILES_DIR/.gitconfig.dotfiles" "$HOME/.gitconfig"

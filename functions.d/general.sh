@@ -127,33 +127,32 @@ function hdf() {
 # De-dupe saved history, keeping the most recent of each
 function histdedup() {
     if [[ -z "$BASH_VERSION" ]]; then
-        echo "histdedup: bash only (zsh de-dupes via HIST_SAVE_NO_DUPS)" >&2
+        echo "histdedup: bash only" >&2
         return 1
     fi
-    if ! declare -F _hist_dedup_file >/dev/null; then
-        echo "histdedup: _hist_dedup_file not loaded (source ~/.commonrc)" >&2
-        return 1
+    if [[ "$(type -t lumen)" != builtin ]]; then
+        local so="$HOME/.local/bin/lumen-bash.so"
+        if [[ ! -f "$so" ]] || ! enable -f "$so" lumen 2>/dev/null; then
+            echo "histdedup: lumen plugin not installed (run: dot install lumen)" >&2
+            return 1
+        fi
     fi
 
     local hf="${HISTFILE:-$HOME/.bash_history}"
     local file_before file_after mem_before mem_after mem
     file_before=$(wc -l <"$hf" 2>/dev/null || echo 0)
 
-    # Clean the shared file so future shells load it dup-free.
-    _hist_dedup_file "$hf"
+    lumen dedup-history "$hf"
     file_after=$(wc -l <"$hf" 2>/dev/null || echo 0)
 
-    # Refresh THIS shell's recall too, but without importing other terminals:
-    # de-dupe only the in-memory list (write it out, collapse it, read it back) —
-    # we never re-read the shared file, so per-terminal recall is preserved.
     mem="$(mktemp)" || return 1
     history -w "$mem"
     mem_before=$(wc -l <"$mem" 2>/dev/null || echo 0)
-    _hist_dedup_file "$mem"
+    lumen dedup-history "$mem"
     mem_after=$(wc -l <"$mem" 2>/dev/null || echo 0)
     history -c
     history -r "$mem"
-    rm -f "$mem"
+    rm -f "$mem" "${mem}.mtime"
     echo "history de-duplicated (file ${file_before// /}→${file_after// /} lines, session ${mem_before// /}→${mem_after// /})"
 }
 

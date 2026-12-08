@@ -2,30 +2,7 @@
 # Core config, core extras, and the profile and manual installers.
 
 SHELL_FILES=(.commonrc .aliases .functions)
-ZSH_FILES=(.zshrc .p10k.zsh)
 PROFILE_STATE_FILE="$DOTFILES_DIR/.active-profile"
-
-ensure_ohmyzsh() {
-    if [[ -d "$HOME/.oh-my-zsh" ]]; then
-        return 0
-    fi
-
-    _info "Installing Oh My Zsh..."
-    RUNZSH=no CHSH=no sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
-    _success "Oh My Zsh installed"
-}
-
-ensure_p10k() {
-    local p10k_dir="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/themes/powerlevel10k"
-    if [[ -d "$p10k_dir" ]]; then
-        return 0
-    fi
-
-    _info "Installing Powerlevel10k..."
-    git clone --depth=1 https://github.com/romkatv/powerlevel10k.git "$p10k_dir"
-    _success "Powerlevel10k installed"
-}
-
 
 install_shell_config() {
     mkdir -p "$BACKUP_DIR"
@@ -65,30 +42,23 @@ install_shell_config() {
         _info "~/.bashrc already sources .commonrc"
     else
         printf '\n# Dotfiles customizations\n%s\n' "$source_line" >> "$HOME/.bashrc"
+        note_change "added .commonrc source line to ~/.bashrc"
         _success "Added commonrc source line to ${_DIM}~/.bashrc${_RESET}"
     fi
-}
 
-install_zsh_config() {
-    ensure_ohmyzsh
-    ensure_p10k
-
-    local zsh_plugins=(zsh-autosuggestions zsh-you-should-use zsh-syntax-highlighting)
-    for plugin in "${zsh_plugins[@]}"; do
-        if ! brew list "$plugin" &>/dev/null; then
-            _info "Installing $plugin..."
-            brew install "$plugin"
-            _success "$plugin installed"
-        fi
-    done
-
-    for file in "${ZSH_FILES[@]}"; do
-        if [[ -f "$DOTFILES_DIR/$file" ]]; then
-            link_file "$DOTFILES_DIR/$file" "$HOME/$file"
+    # macOS terminal emulators launch login shells, which read ~/.bash_profile
+    # rather than ~/.bashrc. Ensure ~/.bash_profile chains into ~/.bashrc.
+    if [[ "$OSTYPE" == darwin* ]]; then
+        local bashrc_line='[[ -f "$HOME/.bashrc" ]] && source "$HOME/.bashrc"'
+        if [[ -f "$HOME/.bash_profile" ]] && grep -qF '.bashrc' "$HOME/.bash_profile" 2>/dev/null; then
+            # shellcheck disable=SC2088
+            _info "~/.bash_profile already sources .bashrc"
         else
-            _warn "File not found: $file"
+            printf '\n# Load interactive bash config\n%s\n' "$bashrc_line" >> "$HOME/.bash_profile"
+            note_change "added .bashrc source line to ~/.bash_profile"
+            _success "Added .bashrc source line to ${_DIM}~/.bash_profile${_RESET}"
         fi
-    done
+    fi
 }
 
 install_default_terminal() {
@@ -407,7 +377,6 @@ link_dot_bins() {
 _CORE_EXTRAS='git-submodules|install_git_submodules||Initialize .ssh and tpm submodules
 git-config|install_git_config||Symlink .gitconfig and set name/email/signing
 ssh-config|install_ssh_config||Generate ~/.ssh/config (1Password SSH agent)
-zsh-config|install_zsh_config|darwin|Oh My Zsh + Powerlevel10k + plugins + .zshrc
 ai-tool|install_ai_tool_default picker||Default AI CLI from the profile (or pick one)
 omarchy-themes|install_themes|omarchy|Choose Omarchy theme submodules to install
 default-terminal|install_default_terminal|omarchy|Set Alacritty as the Omarchy default terminal'

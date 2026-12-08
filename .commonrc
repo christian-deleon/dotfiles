@@ -1,11 +1,21 @@
-# ~/.commonrc — Cross-platform shell configuration
-# Sourced by both bash and zsh on any system.
-# Machine-specific config (EDITOR, secrets, etc.) goes in ~/.localrc
+# ~/.commonrc — Cross-platform interactive Bash configuration
+# Sourced from ~/.bashrc across Linux (Omarchy, WSL, AL2023) and macOS (Homebrew Bash 5+).
+# Machine-specific config (EDITOR, secrets, etc.) goes in ~/.localrc.
 
-# ─── PATH ─────────────────────────────────────────────────────────────────────
+# ─── Homebrew (macOS) & PATH ──────────────────────────────────────────────────
+
+if [[ "$OSTYPE" == darwin* ]]; then
+    for _brew in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+        if [[ -x "$_brew" ]]; then
+            eval "$("$_brew" shellenv)"
+            break
+        fi
+    done
+    unset _brew
+fi
 
 # Nested shells and tmux panes inherit PATH, so never add an entry twice.
-# ~/.local/bin must stay first even when the host already appended it.
+# ~/.local/bin must stay first even when Homebrew or the host prepended entries.
 _p=":$PATH:"
 while [[ $_p == *":$HOME/.local/bin:"* ]]; do _p=${_p/":$HOME/.local/bin:"/:}; done
 _p=${_p#:}; _p=${_p%:}
@@ -53,7 +63,7 @@ fi
 # Skip Grok's per-directory trust prompt (blocks unattended wtc agents).
 export GROK_FOLDER_TRUST=0
 
-# ─── XDG base directories ────────────────────────────────────────────────────────
+# ─── XDG base directories ────────────────────────────────────────────────────
 # Linux usually sets these via PAM; macOS does not. Without XDG_CONFIG_HOME,
 # Go tools (k9s, etc.) use ~/Library/Application Support and ignore stowed
 # ~/.config/<tool> configs. Only set when unset so .localrc / the host can override.
@@ -76,178 +86,29 @@ if [[ -z "${XDG_RUNTIME_DIR-}" || ! -d "$XDG_RUNTIME_DIR" ]]; then
     fi
 fi
 
-# ─── ble.sh (Bash Line Editor) ──────────────────────────────────────────────
-# Fish/zsh-style autosuggestions + syntax highlighting for interactive bash.
-# Two-step load (the ble.sh-recommended pattern): source with --noattach here,
-# then `ble-attach` at the very end of this file — after history, fzf, starship,
-# and PROMPT_COMMAND are set — so ble.sh wraps the finished config. Bash +
-# interactive only; zsh has its own autosuggestions via .zshrc. Installed by
-# scripts/tools/install-blesh.sh into ~/.local/share/blesh.
-_blesh="${XDG_DATA_HOME:-$HOME/.local/share}/blesh/ble.sh"
-if [[ -n "$BASH_VERSION" && $- == *i* && -r "$_blesh" ]]; then
-    source "$_blesh" --noattach
-fi
-
-# Filename highlighting: ble.sh's default filename_* faces are blue + underline,
-# which makes completion candidates and on-line paths hard to read. Drive its
-# colors from LS_COLORS instead (so paths match `ls`/eza) and clear the extra
-# underline. Populate LS_COLORS from dircolors' default palette if nothing set
-# it yet — without it filename_ls_colors is empty and ble.sh keeps its defaults.
-if [[ -n "${BLE_VERSION-}" ]]; then
-    [[ -z "$LS_COLORS" ]] && command -v dircolors &>/dev/null && eval "$(dircolors -b)"
-    bleopt filename_ls_colors="$LS_COLORS"
-    ble-face filename_ls_colors=none
+# Populate LS_COLORS when unset so eza, Readline, and Lumen share the same palette.
+if [[ -z "${LS_COLORS:-}" ]]; then
+    if command -v dircolors &>/dev/null; then
+        eval "$(dircolors -b)"
+    elif command -v gdircolors &>/dev/null; then
+        eval "$(gdircolors -b)"
+    fi
 fi
 
 # ─── History ──────────────────────────────────────────────────────────────────
+# Per-terminal recall: each shell keeps its own in-memory list for the life of
+# the session and flushes every executed command immediately (`history -a`) for
+# newly opened terminals without reading sibling commands back in.
 
-# Two layers: an in-memory list (what ↑ recalls) and the on-disk history file.
-# Goal: per-terminal recall. Each shell keeps its OWN in-memory list for the life
-# of the session and never imports commands typed in other live terminals — ↑
-# shows only what THIS terminal ran (plus history from before it started). Each
-# command is still flushed to the shared file immediately, so it survives crashes
-# and any NEWLY opened terminal inherits everything; we just never read the file
-# back into a running session (that read is what used to make siblings bleed in).
 if [[ -n "$BASH_VERSION" ]]; then
-    export HISTSIZE=100000                    # in-memory entries
-    export HISTFILESIZE=200000                # entries kept on disk
-    # ignoreboth: space-prefixed + consecutive dups. erasedups: drop older copies
-    # of the line being saved. strip: ble.sh trailing-space trim (bash ignores it).
-    export HISTCONTROL=ignoreboth:erasedups:strip
+    export HISTSIZE=100000
+    export HISTFILESIZE=200000
+    export HISTCONTROL=ignoreboth:erasedups
     export HISTIGNORE='ls:ll:la:cd:..:up:up2:up3:up4:cdr:pwd:gs:tl:tp:wtc:wtc *:wta:wtaa:wtx:wtx *:wto:wto ls:wto claim status:stk:sta:stj:stn:stt:stp:kcg:kapi:kns:k9:k9s:nvim .:nvim *Snacks.lazygit*:tav:tav *:oc:oca:cl:cca:gra:ag:aga:just:chromium-agent:clear:history:bg:fg:exit:&'
-    export HISTTIMEFORMAT='%F %T  '           # record + show timestamps
-    shopt -s histappend                       # append on exit instead of overwriting
-    shopt -s cmdhist                          # multi-line command → one entry (joined with ;)
-    # NOTE: `lithist` is deliberately OFF. It stores multi-line commands with
-    # literal embedded newlines, which is exactly what lets entry boundaries blur
-    # and merge on reload (a multi-line entry can swallow following commands into
-    # one giant blob). Without it, cmdhist joins multi-line commands with `;` —
-    # less pretty on recall, but no literal newlines means entries can never merge.
-    # Collapse duplicate commands in ~/.bash_history before this shell loads it.
-    # erasedups (above) only de-dupes the in-memory list as you type — it never
-    # rewrites the file, so history -a from every terminal lets the file pile up
-    # stale copies that a fresh shell would bulk-load (bash de-dupes nothing on
-    # load). Called at the end of this file, immediately before ble-attach (and
-    # before bashrc returns, which is when plain bash reads HISTFILE). So no
-    # `history -r` reload is needed — one would double-load. Keeps the last
-    # occurrence of each command (trailing space ignored, timestamp preserved),
-    # drops HISTIGNORE matches, and only rewrites when the result differs.
-    # The startup call (no argument) is skipped when the file's mtime equals
-    # the stamp left by the last run; `histdedup` passes the file to force it.
-    # Siblings keep appending with `history -a`, so the rewrite is abandoned
-    # when the file grew after it was read. A symlinked HISTFILE keeps its link.
-    _hist_dedup_file() {
-        local f="${1:-${HISTFILE:-$HOME/.bash_history}}" stamp size tmp
-        [[ -s "$f" ]] || return 0
-        if [[ -L "$f" ]]; then
-            f="$(readlink -f -- "$f")" && [[ -s "$f" ]] || return 0
-        fi
-        stamp="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/hist-dedup/${f//\//%}"
-        [[ -n ${1-} || "$f" -nt "$stamp" || "$f" -ot "$stamp" ]] || return 0
-        size="$(wc -c <"$f")" || return 0
-        tmp="$(mktemp "${f}.XXXXXX")" || return 0
-        # HISTIGNORE patterns become one anchored ERE: `*` and `?` map to `.*`
-        # and `.`, `[...]` stays a class, everything else is literal. extglob
-        # forms are not translated. C locale so `.` matches any byte.
-        if ! LC_ALL=C _HIST_IGNORE="${HISTIGNORE-}" awk '
-                function lit(ch) {
-                    return index("\\^$.[]|()*+?{}", ch) ? "\\" ch : ch
-                }
-                function glob_re(g,    re, i, j, n, ch, cls) {
-                    re = ""; n = length(g)
-                    for (i = 1; i <= n; i++) {
-                        ch = substr(g, i, 1)
-                        if (ch == "*") { re = re ".*"; continue }
-                        if (ch == "?") { re = re "."; continue }
-                        if (ch == "\\" && i < n) { re = re lit(substr(g, ++i, 1)); continue }
-                        if (ch == "[") {
-                            j = i + 1
-                            if (substr(g, j, 1) == "!" || substr(g, j, 1) == "^") j++
-                            if (substr(g, j, 1) == "]") j++
-                            while (j <= n && substr(g, j, 1) != "]") j++
-                            if (j <= n) {
-                                cls = substr(g, i + 1, j - i - 1)
-                                if (substr(cls, 1, 1) == "!") cls = "^" substr(cls, 2)
-                                re = re "[" cls "]"; i = j; continue
-                            }
-                        }
-                        re = re lit(ch)
-                    }
-                    return re
-                }
-                BEGIN {
-                    np = split(ENVIRON["_HIST_IGNORE"], pats, ":")
-                    for (i = 1; i <= np; i++) {
-                        if (pats[i] == "" || pats[i] == "&") continue
-                        ign = ign (ign == "" ? "" : "|") glob_re(pats[i])
-                    }
-                    if (ign != "") ign = "^(" ign ")$"
-                }
-                /^#[0-9]+$/ { pend=$0; have=1; next }
-                {
-                    c=$0
-                    gsub(/\033\[200~/, "", c)
-                    gsub(/\033\[201~/, "", c)
-                    sub(/^[ \t]+/, "", c)
-                    sub(/[ \t\r]+$/, "", c)
-                    if (c == "") { have=0; next }
-                    ts[c]=(have ? pend : "")
-                    have=0
-                    order[++n]=c
-                    last[c]=n
-                }
-                END {
-                    for (i=1; i<=n; i++) {
-                        c=order[i]
-                        if (last[c]==i && !(ign != "" && c ~ ign)) {
-                            if (ts[c] != "") print ts[c]
-                            print c
-                        }
-                    }
-                }
-            ' "$f" >"$tmp" 2>/dev/null || [[ ! -s "$tmp" ]]; then
-            rm -f "$tmp"
-            return 0
-        fi
-        if cmp -s "$tmp" "$f"; then
-            rm -f "$tmp"
-        else
-            chmod --reference="$f" "$tmp" 2>/dev/null
-            if (($(wc -c <"$f") != size)) || ! mv -f "$tmp" "$f"; then
-                rm -f "$tmp"
-                return 0
-            fi
-        fi
-        [[ -d "${stamp%/*}" ]] || command mkdir -p "${stamp%/*}"
-        touch -r "$f" "$stamp" 2>/dev/null
-    }
-    # Flush each command to the shared file as it runs (`history -a`) but never
-    # read the file back into this session, so sibling terminals don't bleed into
-    # each other's recall. With history_share OFF, ble.sh only adds commands to
-    # its in-memory list (it appends to the file on exit), so the manual
-    # `history -a` is still needed for prompt-time persistence. The old double-load
-    # bug only struck when `-a` was paired with a read (`-n`/`-r`); `-a` alone is
-    # safe. BLE_VERSION is already set here: ble.sh was sourced (--noattach) above.
-    if [[ -n "${BLE_VERSION-}" ]]; then
-        bleopt history_share=0
-        # Default 0 only erases dups among commands typed this session, so
-        # re-running an older command adds a second copy. Empty = whole history.
-        bleopt history_erasedups_limit=
-    fi
-    # Set before starship init, which preserves any existing PROMPT_COMMAND.
+    export HISTTIMEFORMAT='%F %T  '
+    shopt -s histappend
+    shopt -s cmdhist
     PROMPT_COMMAND="history -a; ${PROMPT_COMMAND:+$PROMPT_COMMAND}"
-elif [[ -n "$ZSH_VERSION" ]]; then
-    HISTSIZE=100000
-    SAVEHIST=200000
-    setopt HIST_IGNORE_SPACE        # leading-space commands aren't recorded
-    setopt HIST_IGNORE_ALL_DUPS     # keep only the most recent copy of a command
-    setopt HIST_SAVE_NO_DUPS        # drop older dups when writing the history file
-    setopt HIST_FIND_NO_DUPS        # skip earlier dups when searching history
-    setopt HIST_REDUCE_BLANKS       # trim superfluous whitespace
-    setopt EXTENDED_HISTORY         # record timestamps
-    setopt INC_APPEND_HISTORY       # flush each command to the file as it runs…
-    unsetopt SHARE_HISTORY          # …but don't import other sessions (Oh My Zsh defaults this on)
-    HISTORY_IGNORE='(ls|ll|cd|pwd|exit|clear|history|bg|fg)'
 fi
 
 # ─── Aliases & Functions ──────────────────────────────────────────────────────
@@ -264,17 +125,12 @@ if command -v fd &>/dev/null; then
     export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
 fi
 
-# Key bindings + completion (Ctrl-R fuzzy history, Ctrl-T files, Alt-C cd).
-# bash only here — zsh loads `fzf --zsh` from .zshrc after this file is sourced.
-# Omarchy's bash init already sourced the system key bindings; loading them
-# again costs ~45 ms under ble.sh, so add only the matching completion script.
 if [[ -n "$BASH_VERSION" ]] && command -v fzf &>/dev/null; then
     if declare -F __fzf_history__ >/dev/null && [[ -r /usr/share/fzf/completion.bash ]]; then
         source /usr/share/fzf/completion.bash
     elif _fzf_init="$(fzf --bash 2>/dev/null)" && [[ -n "$_fzf_init" ]]; then
         eval "$_fzf_init"
     else
-        # fzf before 0.48 has no --bash; Debian/Ubuntu ship the scripts as examples.
         for _fzf_f in /usr/share/doc/fzf/examples/{key-bindings,completion}.bash; do
             [[ -r "$_fzf_f" ]] && source "$_fzf_f"
         done
@@ -283,17 +139,16 @@ if [[ -n "$BASH_VERSION" ]] && command -v fzf &>/dev/null; then
     unset _fzf_init
 fi
 
-# ─── Tool completions (shell-aware) ──────────────────────────────────────────
+# ─── Tool completions ─────────────────────────────────────────────────────────
 
-# Vendor completions differ per shell. Our custom completions (completions.d/)
-# are written once in bash style and shared with zsh via bashcompinit below.
 if [[ -n "$BASH_VERSION" ]]; then
-    # `<cmd> completion bash` costs 30-40 ms per shell. Source the copy the
-    # system ships, else a cached copy regenerated when the binary is newer.
-    # Sourced eagerly so it works without bash-completion and `k` can reuse it.
+    if ! declare -F _init_completion &>/dev/null && [[ -n "${HOMEBREW_PREFIX:-}" && -r "$HOMEBREW_PREFIX/etc/profile.d/bash_completion.sh" ]]; then
+        source "$HOMEBREW_PREFIX/etc/profile.d/bash_completion.sh"
+    fi
+
     _dot_comp_source() {
         local cmd=$1 f d bin= dirs
-        for f in {/usr,/usr/local}/share/bash-completion/completions/"$cmd"; do
+        for f in ${HOMEBREW_PREFIX:+"$HOMEBREW_PREFIX/share/bash-completion/completions/$cmd"} {/usr,/usr/local}/share/bash-completion/completions/"$cmd"; do
             [[ -r $f ]] && { source "$f"; return; }
         done
         IFS=: read -ra dirs <<<"$PATH"
@@ -317,24 +172,8 @@ if [[ -n "$BASH_VERSION" ]]; then
     fi
     command -v skaffold &>/dev/null && _dot_comp_source skaffold
     unset -f _dot_comp_source
-elif [[ -n "$ZSH_VERSION" ]]; then
-    if command -v kubectl &>/dev/null; then
-        source <(kubectl completion zsh)   # `k` inherits via alias expansion
-    fi
-    if command -v skaffold &>/dev/null; then
-        source <(skaffold completion zsh)
-    fi
-    if [[ -d "$HOME/.docker/completions" ]]; then
-        fpath=("$HOME/.docker/completions" $fpath)
-    fi
-    # Enable bash-style complete/compgen so the shared fragments below work.
-    # Requires compinit (run by Oh My Zsh before .commonrc is sourced).
-    autoload -U +X bashcompinit && bashcompinit
 fi
 
-# Custom completions: written once in bash style, shared with zsh via
-# bashcompinit. Alias-name registrations (ta/tk/frk/...) are effectively
-# bash-only; on zsh those complete via alias expansion + native completions.
 if [[ -d "$HOME/.dotfiles/completions.d" ]]; then
     for _f in "$HOME/.dotfiles/completions.d"/*.sh; do
         [[ -r "$_f" ]] && source "$_f"
@@ -342,13 +181,9 @@ if [[ -d "$HOME/.dotfiles/completions.d" ]]; then
     unset _f
 fi
 
-# ─── Prompt (starship, bash only for now) ────────────────────────────────────
-# Guard on the presence of the starship_precmd function rather than $STARSHIP_SHELL.
-# $STARSHIP_SHELL can be inherited from a parent process (stale env var) without
-# the shell functions being defined, which caused the prompt to silently break.
-# Omarchy double-init is still prevented: if system bashrc already ran
-# `starship init bash`, starship_precmd will be defined and we skip cleanly.
-# Bash-only until the macOS p10k retirement PR adds zsh.
+# ─── Prompt (Starship) ────────────────────────────────────────────────────────
+# Guard on starship_precmd function presence rather than $STARSHIP_SHELL, which
+# can be inherited as a stale env var without the prompt hook defined.
 
 if ! type starship_precmd &>/dev/null && command -v starship &>/dev/null; then
     if [[ -n "$BASH_VERSION" ]]; then
@@ -356,14 +191,16 @@ if ! type starship_precmd &>/dev/null && command -v starship &>/dev/null; then
     fi
 fi
 
-# ─── ble.sh attach (must stay last) ──────────────────────────────────────────
-# Attach now that prompt, completions, fzf, and PROMPT_COMMAND are configured.
-# No-op unless ble.sh was sourced above (sets BLE_VERSION); skipped on zsh.
-# Dedup HISTFILE immediately before the load: ble.sh imports it at attach,
-# plain bash reads it after bashrc returns. Doing this here (not mid-rc)
-# shortens the window where sibling `history -a` can re-append copies.
-if declare -F _hist_dedup_file >/dev/null 2>&1; then
-    _hist_dedup_file
+# ─── Lumen (native Bash 5+ line-editor plugin, must stay last) ───────────────
+# Deduplicates HISTFILE in native Rust right before bashrc finishes loading it,
+# then attaches inline ghost suggestions, syntax highlighting, prefix Up/Down
+# search, Alt+S sudo toggle, alias tips, and fzf Tab completion.
+
+_lumen="$HOME/.local/bin/lumen-bash.so"
+if [[ -n "$BASH_VERSION" && $- == *i* && "${BASH_VERSINFO[0]:-0}" -ge 5 && -f "$_lumen" ]]; then
+    if enable -f "$_lumen" lumen 2>/dev/null; then
+        lumen dedup-history
+        lumen init
+    fi
 fi
-[[ -n "${BLE_VERSION-}" ]] && ble-attach
-unset _blesh
+unset _lumen

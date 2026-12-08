@@ -18,7 +18,6 @@ items:
   - 1password-cli
   - antigravity
   - bat
-  - blesh
   - btop
   - cargo
   - claude
@@ -40,6 +39,7 @@ items:
   - k9s
   - kubectl
   - lazygit
+  - lumen
   - mise
   - mold
   - neovim

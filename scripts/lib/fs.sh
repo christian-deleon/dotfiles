@@ -192,8 +192,7 @@ clean_stale_dotfile_symlinks() {
 
 # Repair symlinks left over from a repo path migration (e.g. ~/dotfiles →
 # ~/.dotfiles). Remap when the new target exists; remove when still dangling.
-# Without this, a broken ~/.zshrc never sources .commonrc and ~/.local/bin
-# (grok, dot, …) never appears on PATH.
+# Without this, a broken ~/.commonrc link leaves ~/.local/bin off PATH.
 migrate_legacy_dotfiles_symlinks() {
     local legacy_roots=("$HOME/dotfiles")
     local root link raw new_target scanned=0 fixed=0 removed=0

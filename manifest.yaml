@@ -49,15 +49,6 @@ bat:
       asset: bat-{tag}-{arch}.tar.gz
       arch: {x86_64: x86_64-unknown-linux-musl, aarch64: aarch64-unknown-linux-musl}
 
-blesh:
-  description: Bash autosuggestions + syntax highlighting (ble.sh)
-  install:
-    script: install-blesh.sh
-    check: xdg_data:blesh/ble.sh
-  config:
-    type: stow
-  requires: [linux]
-
 btop:
   description: System resource monitor
   config:
@@ -281,6 +272,25 @@ lazygit:
       arch: {x86_64: x86_64, aarch64: arm64}
   config:
     type: stow
+
+lumen:
+  description: Native Bash line-editor enhancer (autosuggestions, syntax highlighting, fzf Tab)
+  install:
+    command: lumen-bash.so
+    release:
+      repo: christian-deleon/lumen
+      asset: lumen-{version}-{os}_{arch}.tar.gz
+      sums: checksums.txt
+      os: {linux: linux, darwin: darwin}
+      arch: {x86_64: x86_64, aarch64: aarch64}
+      bin: [lumen-bash.so]
+
+macos-bash:
+  description: Homebrew Bash 5+ and bash-completion@2 for unified macOS shell
+  config:
+    type: handler
+    handler: install_macos_bash
+  requires: [darwin]
 
 makima:
   description: Key remapping daemon config
