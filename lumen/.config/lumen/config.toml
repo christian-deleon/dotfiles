@@ -1,0 +1,22 @@
+[features]
+highlight = true
+suggest = true
+frecency = true
+fzf_tab = true
+history_search = true
+sudo_toggle = true
+alias_remind = true
+
+[alias_expand]
+enabled = true
+preview = true
+skip_self_wrapping = true
+ignore = ["ls", "la", "ll", "v", "nv", "vim", "assume"]
+
+[dot_expand]
+enabled = true
+
+[abbreviations]
+L = "| less"
+J = "| jq"
+G = "| grep"

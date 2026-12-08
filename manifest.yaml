@@ -284,6 +284,8 @@ lumen:
       os: {linux: linux, darwin: darwin}
       arch: {x86_64: x86_64, aarch64: aarch64}
       bin: [lumen-bash.so]
+  config:
+    type: stow
 
 macos-bash:
   description: Homebrew Bash 5+ and bash-completion@2 for unified macOS shell
