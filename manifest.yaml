@@ -273,17 +273,17 @@ lazygit:
   config:
     type: stow
 
-lumn:
+lumos:
   description: Native Bash line-editor enhancer (autosuggestions, syntax highlighting, inline fuzzy pickers)
   install:
-    command: lumn.so
+    command: lumos.so
     release:
-      repo: christian-deleon/lumn
-      asset: lumn-{version}-{os}_{arch}.tar.gz
+      repo: christian-deleon/lumos
+      asset: lumos-{version}-{os}_{arch}.tar.gz
       sums: checksums.txt
       os: {linux: linux, darwin: darwin}
       arch: {x86_64: x86_64, aarch64: aarch64}
-      bin: [lumn.so]
+      bin: [lumos.so]
       auto_update: true
   config:
     type: stow

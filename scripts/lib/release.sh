@@ -324,12 +324,12 @@ _release_installed_tag() {
     local name="$1" bin_dir state_file b5 out ver
     bin_dir="$(release_bin_dir)"
 
-    if [[ "$name" == lumn && -f "$bin_dir/lumn.so" ]]; then
+    if [[ "$name" == lumos && -f "$bin_dir/lumos.so" ]]; then
         for b5 in /opt/homebrew/bin/bash /usr/local/bin/bash "$(command -v bash 2>/dev/null || true)"; do
             [[ -n "$b5" && -x "$b5" ]] || continue
             # shellcheck disable=SC2016
-            if out="$("$b5" -c '(( BASH_VERSINFO[0] >= 5 )) && enable -f "$1" lumn 2>/dev/null && lumn status' _ "$bin_dir/lumn.so" 2>/dev/null)"; then
-                ver="${out#lumn }"
+            if out="$("$b5" -c '(( BASH_VERSINFO[0] >= 5 )) && enable -f "$1" lumos 2>/dev/null && lumos status' _ "$bin_dir/lumos.so" 2>/dev/null)"; then
+                ver="${out#lumos }"
                 ver="${ver%% *}"
                 if [[ -n "$ver" && "$ver" != "$out" ]]; then
                     printf 'v%s\n' "${ver#v}"

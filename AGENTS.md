@@ -7,7 +7,7 @@ Guidelines for AI coding agents working in this personal dotfiles repo. Manages 
 **Location:** `~/.dotfiles/`. **Primary languages:** Bash, YAML (`manifest.yaml`, `profiles/*.yaml`), configuration files.
 
 **Key components:**
-- Shell configs: `.commonrc` (cross-platform Bash 5+ with `lumn`), `.bashrc` (reference only — never symlinked). Whenever a conversation touches `lumn` (even for design discussion), locate the local `christian-deleon/lumn` checkout, **read its `AGENTS.md` first** before answering or planning, and work directly there (running `just check && just install-local`) rather than asking the user to open a separate session.
+- Shell configs: `.commonrc` (cross-platform Bash 5+ with `lumos`), `.bashrc` (reference only — never symlinked). Whenever a conversation touches `lumos` (even for design discussion), locate the local `christian-deleon/lumos` checkout, **read its `AGENTS.md` first** before answering or planning, and work directly there (running `just check && just install-local`) rather than asking the user to open a separate session.
 - Omarchy desktop: personal Hypr/Omarchy overlays via handlers; other app configs via GNU Stow + omadot (alacritty, btop, lazygit, nvim, tmux, starship, …)
 - AI config: `ai/` (skills, agents, hooks, rules); MCP roster at `ai/mcp-servers.json.tpl`. Claude Code, Grok, OpenCode and Antigravity CLI (`agy`) are peers, each installed straight from `ai/` (`scripts/handlers/ai*.sh`); never make one harness read another's tree. The profile's `items` pick the harnesses (Claude Code must never be on `wsl-work`), its `mcp:` block is the only source of enabled MCP servers, and `ai.default` sets `AI_TOOL`. Models live only in `ai/models.yaml` (per job, per harness; profile `models:` overrides): agents set `job:` and skills name jobs, never a model. See [docs/ai.md](docs/ai.md).
 - Package + config management: `manifest.yaml` + `profiles/*.yaml` + `scripts/lib.sh` (loader for `scripts/lib/*.sh`, layout in [docs/architecture.md](docs/architecture.md#library--scriptslibsh)) + `scripts/handlers/*.sh`. `install.sh` is only the bootstrap; `dot.sh` never sources it.
@@ -45,7 +45,7 @@ Not tracked (machine-specific): `~/.localrc`, `~/.gitconfig.local`.
 
 | Package | Path in dotfiles |
 |---------|------------------|
-| `alacritty`, `btop`, `k9s`, `lazygit`, `lumn`, `makima`, `nvim`, `opencode`, `tmux` | `<pkg>/.config/<pkg>/` |
+| `alacritty`, `btop`, `k9s`, `lazygit`, `lumos`, `makima`, `nvim`, `opencode`, `tmux` | `<pkg>/.config/<pkg>/` |
 | `starship` | `starship/.config/starship.toml` (single-file package) |
 
 ## Build / Test / Run

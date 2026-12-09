@@ -86,7 +86,7 @@ if [[ -z "${XDG_RUNTIME_DIR-}" || ! -d "$XDG_RUNTIME_DIR" ]]; then
     fi
 fi
 
-# Populate LS_COLORS when unset so eza, Readline, and Lumn share the same palette.
+# Populate LS_COLORS when unset so eza, Readline, and Lumos share the same palette.
 if [[ -z "${LS_COLORS:-}" ]]; then
     if command -v dircolors &>/dev/null; then
         eval "$(dircolors -b)"
@@ -191,23 +191,23 @@ if ! type starship_precmd &>/dev/null && command -v starship &>/dev/null; then
     fi
 fi
 
-# ─── Lumn (native Bash 5+ line-editor plugin, must stay last) ────────────────
+# ─── Lumos (native Bash 5+ line-editor plugin, must stay last) ───────────────
 # Attaches inline ghost + fuzzy suggestions, syntax highlighting with live
 # Omarchy theme sync, native Ctrl+R / Tab / Shift+Tab fuzzy pickers, prefix
 # Up/Down search, Alt+S sudo toggle, alias/dot/abbr expansion, and HISTFILE
-# deduplication. Prefers whichever of ~/.local/lib/lumn/lumn.so (local build /
-# upstream installer) or ~/.local/bin/lumn.so (dot release) is newer.
+# deduplication. Prefers whichever of ~/.local/lib/lumos/lumos.so (local build /
+# upstream installer) or ~/.local/bin/lumos.so (dot release) is newer.
 
-_lumn=""
-if [[ -f "$HOME/.local/lib/lumn/lumn.so" ]]; then
-    _lumn="$HOME/.local/lib/lumn/lumn.so"
+_lumos=""
+if [[ -f "$HOME/.local/lib/lumos/lumos.so" ]]; then
+    _lumos="$HOME/.local/lib/lumos/lumos.so"
 fi
-if [[ -f "$HOME/.local/bin/lumn.so" ]] && { [[ -z "$_lumn" ]] || [[ "$HOME/.local/bin/lumn.so" -nt "$_lumn" ]]; }; then
-    _lumn="$HOME/.local/bin/lumn.so"
+if [[ -f "$HOME/.local/bin/lumos.so" ]] && { [[ -z "$_lumos" ]] || [[ "$HOME/.local/bin/lumos.so" -nt "$_lumos" ]]; }; then
+    _lumos="$HOME/.local/bin/lumos.so"
 fi
-if [[ -n "$BASH_VERSION" && $- == *i* && "${TERM-}" != "dumb" && "${BASH_VERSINFO[0]:-0}" -ge 5 && -n "$_lumn" ]]; then
-    if enable -f "$_lumn" lumn 2>/dev/null; then
-        lumn init
+if [[ -n "$BASH_VERSION" && $- == *i* && "${TERM-}" != "dumb" && "${BASH_VERSINFO[0]:-0}" -ge 5 && -n "$_lumos" ]]; then
+    if enable -f "$_lumos" lumos 2>/dev/null; then
+        lumos init
     fi
 fi
-unset _lumn
+unset _lumos

@@ -58,9 +58,9 @@ Two scopes of overlay agent files, sourced from the private `agent-files` submod
 
 **Per-environment — `dot agent env link <name>`.** For machine- or environment-scoped context. Content lives in `agent-files/env/<env>/AGENTS.md` and is symlinked into the user instructions file of each AI harness on the machine (`~/.claude/CLAUDE.md`, `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.gemini/config/AGENTS.md`). Machine-only skills in `agent-files/env/<env>/skills/` link into each harness's skills dir. The symlinks themselves are the state. Opt out with `dot agent env unlink`.
 
-## Lumn
+## Lumos
 
-Interactive Bash 5+ shells load [Lumn](https://github.com/christian-deleon/lumn), a native Rust Readline plugin (`enable -f ~/.local/bin/lumn.so` or `~/.local/lib/lumn/lumn.so`) loaded at the end of `.commonrc` and auto-updated from GitHub Releases during `dot update`. Everything runs in-process with zero external dependencies and sub-0.05 ms redraws while keeping stock Readline, Starship, and Bash completions intact.
+Interactive Bash 5+ shells load [Lumos](https://github.com/christian-deleon/lumos), a native Rust Readline plugin (`enable -f ~/.local/bin/lumos.so` or `~/.local/lib/lumos/lumos.so`) loaded at the end of `.commonrc` and auto-updated from GitHub Releases during `dot update`. Everything runs in-process with zero external dependencies and sub-0.05 ms redraws while keeping stock Readline, Starship, and Bash completions intact.
 
 - **Ghost & inline fuzzy suggestions** — frecency-ranked ghost autosuggestions across history, commands, subcommands, and paths. When no exact prefix matches, inline fuzzy matching (`kugesec` or `ku g sec` → `→ kubectl get secrets`) searches history, built-in CLI catalogs, and cached `--help` trees.
 - **Native inline fuzzy pickers** — `Ctrl+R` opens a pure-Rust inline drawer below the prompt (pre-filled from the current line, syntax-highlighted, with repo/directory scoping, sort toggles, catalog mode, and atomic history deletion); `Tab` opens a native completion picker when multiple candidates match; `Shift+Tab` fuzzy-searches multi-level `--help` subcommand trees with live streaming discovery.
@@ -79,7 +79,7 @@ Interactive Bash 5+ shells load [Lumn](https://github.com/christian-deleon/lumn)
 | `Alt+S` | Toggle `sudo ` without losing cursor position |
 | `Alt+E` / `Enter` | Expand aliases, dot-paths, and abbreviations (in place / before running) |
 
-Configuration is stowed from [`lumn/.config/lumn/config.toml`](lumn/.config/lumn/config.toml) to `~/.config/lumn/config.toml` and reloads automatically on save (or via `lumn reload`). Inspect active settings with `lumn status` and diagnostics with `lumn doctor`.
+Configuration is stowed from [`lumos/.config/lumos/config.toml`](lumos/.config/lumos/config.toml) to `~/.config/lumos/config.toml` and reloads automatically on save (or via `lumos reload`). Inspect active settings with `lumos status` and diagnostics with `lumos doctor`.
 
 ## Windows bootstrap
 

@@ -130,14 +130,14 @@ function histdedup() {
         echo "histdedup: bash only" >&2
         return 1
     fi
-    if [[ "$(type -t lumn)" != builtin ]]; then
+    if [[ "$(type -t lumos)" != builtin ]]; then
         local so=""
-        [[ -f "$HOME/.local/lib/lumn/lumn.so" ]] && so="$HOME/.local/lib/lumn/lumn.so"
-        if [[ -f "$HOME/.local/bin/lumn.so" ]] && { [[ -z "$so" ]] || [[ "$HOME/.local/bin/lumn.so" -nt "$so" ]]; }; then
-            so="$HOME/.local/bin/lumn.so"
+        [[ -f "$HOME/.local/lib/lumos/lumos.so" ]] && so="$HOME/.local/lib/lumos/lumos.so"
+        if [[ -f "$HOME/.local/bin/lumos.so" ]] && { [[ -z "$so" ]] || [[ "$HOME/.local/bin/lumos.so" -nt "$so" ]]; }; then
+            so="$HOME/.local/bin/lumos.so"
         fi
-        if [[ -z "$so" ]] || ! enable -f "$so" lumn 2>/dev/null; then
-            echo "histdedup: lumn plugin not installed (run: dot install lumn)" >&2
+        if [[ -z "$so" ]] || ! enable -f "$so" lumos 2>/dev/null; then
+            echo "histdedup: lumos plugin not installed (run: dot install lumos)" >&2
             return 1
         fi
     fi
@@ -146,13 +146,13 @@ function histdedup() {
     local file_before file_after mem_before mem_after mem
     file_before=$(wc -l <"$hf" 2>/dev/null || echo 0)
 
-    lumn dedup-history "$hf"
+    lumos dedup-history "$hf"
     file_after=$(wc -l <"$hf" 2>/dev/null || echo 0)
 
     mem="$(mktemp)" || return 1
     history -w "$mem"
     mem_before=$(wc -l <"$mem" 2>/dev/null || echo 0)
-    lumn dedup-history "$mem"
+    lumos dedup-history "$mem"
     mem_after=$(wc -l <"$mem" 2>/dev/null || echo 0)
     history -c
     history -r "$mem"

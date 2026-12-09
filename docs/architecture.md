@@ -26,13 +26,13 @@ SYSTEM-OWNED (never symlinked)          DOTFILES (symlinked from ~/.dotfiles/)
 
 1. `~/.bashrc` → sources host defaults (Omarchy: starship, mise, zoxide, etc.)
 2. `~/.bashrc` → sources `~/.commonrc` (injected by `install.sh`)
-3. `.commonrc` → sources `.localrc`, `.aliases`, `.functions`, completions, Starship, and attaches `lumn` (`~/.local/bin/lumn.so` or `~/.local/lib/lumn/lumn.so`)
+3. `.commonrc` → sources `.localrc`, `.aliases`, `.functions`, completions, Starship, and attaches `lumos` (`~/.local/bin/lumos.so` or `~/.local/lib/lumos/lumos.so`)
 
 **On macOS (Homebrew Bash 5+):**
 
 1. Alacritty / tmux launches `/opt/homebrew/bin/bash -l` (`macos-bash` installs Homebrew `bash` + `bash-completion@2`)
 2. `~/.bash_profile` → sources `~/.bashrc` → sources `~/.commonrc`
-3. `.commonrc` → runs `brew shellenv`, then loads the exact same `.localrc`, `.aliases`, `.functions`, completions, Starship, and `lumn` stack as Linux
+3. `.commonrc` → runs `brew shellenv`, then loads the exact same `.localrc`, `.aliases`, `.functions`, completions, Starship, and `lumos` stack as Linux
 
 ## Installer flow
 
