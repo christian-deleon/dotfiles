@@ -1,9 +1,12 @@
 [features]
 highlight = true
 suggest = true
+fuzzy_suggest = true
 frecency = true
 fzf_tab = true
+subcommand_tree = true
 history_search = true
+history_picker = true
 sudo_toggle = true
 alias_remind = true
 

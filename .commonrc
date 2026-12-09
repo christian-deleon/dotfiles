@@ -193,8 +193,9 @@ fi
 
 # ─── Lumen (native Bash 5+ line-editor plugin, must stay last) ───────────────
 # Deduplicates HISTFILE in native Rust right before bashrc finishes loading it,
-# then attaches inline ghost suggestions, syntax highlighting, prefix Up/Down
-# search, Alt+S sudo toggle, alias tips, and fzf Tab completion.
+# then attaches inline ghost + fuzzy suggestions, syntax highlighting, native
+# Ctrl+R history/catalog picker, prefix Up/Down search, Alt+S sudo toggle,
+# alias tips/expansion, and fzf Tab / Shift+Tab completion.
 
 _lumen="$HOME/.local/bin/lumen-bash.so"
 if [[ -n "$BASH_VERSION" && $- == *i* && "${BASH_VERSINFO[0]:-0}" -ge 5 && -f "$_lumen" ]]; then
