@@ -58,6 +58,29 @@ Two scopes of overlay agent files, sourced from the private `agent-files` submod
 
 **Per-environment — `dot agent env link <name>`.** For machine- or environment-scoped context. Content lives in `agent-files/env/<env>/AGENTS.md` and is symlinked into the user instructions file of each AI harness on the machine (`~/.claude/CLAUDE.md`, `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.gemini/config/AGENTS.md`). Machine-only skills in `agent-files/env/<env>/skills/` link into each harness's skills dir. The symlinks themselves are the state. Opt out with `dot agent env unlink`.
 
+## Lumen
+
+Interactive Bash 5+ shells load [Lumen](https://github.com/christian-deleon/lumen), a native Rust Readline plugin (`enable -f ~/.local/bin/lumen-bash.so`) loaded at the end of `.commonrc` and auto-updated from GitHub Releases during `dot update`. Everything runs in-process with zero external dependencies and sub-0.05 ms redraws while keeping stock Readline, Starship, and Bash completions intact.
+
+- **Ghost & inline fuzzy suggestions** — frecency-ranked ghost autosuggestions across history, commands, subcommands, and paths. When no exact prefix matches, inline fuzzy matching (`kugesec` or `ku g sec` → `→ kubectl get secrets`) searches history, built-in CLI catalogs, and cached `--help` trees.
+- **Native inline fuzzy pickers** — `Ctrl+R` opens a pure-Rust inline drawer below the prompt (pre-filled from the current line, syntax-highlighted, with repo/directory scoping, sort toggles, catalog mode, and atomic history deletion); `Tab` opens a native completion picker when multiple candidates match; `Shift+Tab` fuzzy-searches multi-level `--help` subcommand trees with live streaming discovery.
+- **Live syntax highlighting** — valid vs. unknown commands, flags, strings, operators, variables, `LS_COLORS` paths, and matching brackets.
+- **Line-editing ergonomics** — prefix-filtered `↑`/`↓` history navigation, `Alt+S` `sudo` toggle, alias/dot-path (`...`)/abbreviation (`L`, `J`, `Y`, `G`) expansion with dim previews, alias reminders, and fast native `HISTFILE` deduplication on startup.
+
+| Keybinding | Action |
+|---|---|
+| `→` / `End` / `Ctrl+F` | Accept full ghost suggestion or inline fuzzy replacement |
+| `Alt+→` / `Ctrl+→` / `Alt+F` | Accept next word of ghost suggestion |
+| `Alt+N` / `Alt+P` | Cycle next / previous inline fuzzy match |
+| `Ctrl+R` | Native history & catalog picker (`Ctrl+S` sort, `Ctrl+D` repo/dir scope, `Ctrl+T` catalog, `Ctrl+X`/`Alt+D` delete) |
+| `Tab` | Completion (native inline fuzzy picker on multiple matches) |
+| `Shift+Tab` | Native multi-level subcommand-tree fuzzy finder |
+| `↑` / `↓` | Prefix-filtered history search |
+| `Alt+S` | Toggle `sudo ` without losing cursor position |
+| `Alt+E` / `Enter` | Expand aliases, dot-paths, and abbreviations (in place / before running) |
+
+Configuration is stowed from [`lumen/.config/lumen/config.toml`](lumen/.config/lumen/config.toml) to `~/.config/lumen/config.toml` and reloads automatically on save (or via `lumen reload`). Inspect active settings with `lumen status`.
+
 ## Windows bootstrap
 
 For a fresh Windows machine. `windows/bootstrap.ps1` installs Alacritty and JetBrainsMono Nerd Font (winget, or Scoop on accounts without admin rights), drops a Windows-side Alacritty config (`%APPDATA%\alacritty\alacritty.toml`) that auto-launches WSL Ubuntu-26.04 when Alacritty starts, then installs WSL Ubuntu-26.04.
