@@ -191,6 +191,7 @@ update_dotfiles() {
     phase_start reconcile
     reconcile_profile || true
     release_upgrade_auto_items || true
+    sync_lumos_config || true
 
     # Refresh every enabled harness from ai/; the ones reconcile already
     # installed are skipped by run_once.

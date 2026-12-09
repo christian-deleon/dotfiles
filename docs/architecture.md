@@ -172,7 +172,7 @@ Custom config handlers live in `scripts/handlers/*.sh` (`ai.sh` and `ai-*.sh`, `
 | `submodules` | Split the remotes of the owner's public submodules, sync URLs that changed in `.gitmodules`, update the initialized submodules |
 | `hygiene` | `link_dot_bins` (`bin/wto` → `~/.local/bin`), `clean_stale_dotfile_symlinks` |
 | `tombstones` | `apply_tombstones` |
-| `reconcile` | `reconcile_profile`: `install_items` over the active profile's `items:` (add-only; skipped without a compatible active profile) |
+| `reconcile` | `reconcile_profile`: `install_items` over the active profile's `items:` (add-only; skipped without a compatible active profile), `release_upgrade_auto_items`, and `sync_lumos_config` |
 | `ai` | `install_ai_<h>` for each enabled harness that reconcile did not already run |
 | `agents` | `agent_env_refresh`, then `install_ai_tool_default` |
 
