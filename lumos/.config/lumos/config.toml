@@ -10,7 +10,7 @@ subcommand_tree = true
 history_search = true
 history_picker = true
 sudo_toggle = true
-alias_remind = true
+alias_remind = false
 auto_probe = true  # Background --help probing of typed $PATH commands (opt-in)
 
 [alias_expand]
