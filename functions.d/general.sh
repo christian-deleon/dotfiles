@@ -130,10 +130,14 @@ function histdedup() {
         echo "histdedup: bash only" >&2
         return 1
     fi
-    if [[ "$(type -t lumen)" != builtin ]]; then
-        local so="$HOME/.local/bin/lumen-bash.so"
-        if [[ ! -f "$so" ]] || ! enable -f "$so" lumen 2>/dev/null; then
-            echo "histdedup: lumen plugin not installed (run: dot install lumen)" >&2
+    if [[ "$(type -t lumn)" != builtin ]]; then
+        local so=""
+        [[ -f "$HOME/.local/lib/lumn/lumn.so" ]] && so="$HOME/.local/lib/lumn/lumn.so"
+        if [[ -f "$HOME/.local/bin/lumn.so" ]] && { [[ -z "$so" ]] || [[ "$HOME/.local/bin/lumn.so" -nt "$so" ]]; }; then
+            so="$HOME/.local/bin/lumn.so"
+        fi
+        if [[ -z "$so" ]] || ! enable -f "$so" lumn 2>/dev/null; then
+            echo "histdedup: lumn plugin not installed (run: dot install lumn)" >&2
             return 1
         fi
     fi
@@ -142,13 +146,13 @@ function histdedup() {
     local file_before file_after mem_before mem_after mem
     file_before=$(wc -l <"$hf" 2>/dev/null || echo 0)
 
-    lumen dedup-history "$hf"
+    lumn dedup-history "$hf"
     file_after=$(wc -l <"$hf" 2>/dev/null || echo 0)
 
     mem="$(mktemp)" || return 1
     history -w "$mem"
     mem_before=$(wc -l <"$mem" 2>/dev/null || echo 0)
-    lumen dedup-history "$mem"
+    lumn dedup-history "$mem"
     mem_after=$(wc -l <"$mem" 2>/dev/null || echo 0)
     history -c
     history -r "$mem"

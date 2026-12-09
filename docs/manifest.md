@@ -70,7 +70,7 @@ Handlers and hooks run at most once per process, however many items name them. O
 | `home` | `$HOME` |
 | `apps` | `/Applications` (macOS app bundles) |
 
-Examples: `lumen` uses `install.command: lumen-bash.so` (installed to `~/.local/bin`); `alacritty` uses `apps:Alacritty.app/Contents/MacOS/alacritty` so the macOS cask counts as installed.
+Examples: `lumn` uses `install.command: lumn.so` (installed to `~/.local/bin`); `alacritty` uses `apps:Alacritty.app/Contents/MacOS/alacritty` so the macOS cask counts as installed.
 
 ### `install.release`
 

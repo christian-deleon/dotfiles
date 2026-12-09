@@ -64,7 +64,7 @@ hdf      # picker — TAB to mark lines, ENTER to delete them
 
 ### `histdedup` \*
 
-Collapse duplicate commands in your saved history via `lumen dedup-history`, keeping the most recent copy of each (with its timestamp; trailing space is ignored) and dropping lines that match `HISTIGNORE`. New shells already deduplicate `~/.bash_history` automatically at the end of `~/.commonrc` right before Bash loads `HISTFILE` (skipped via `.mtime` stamp when unchanged), so `histdedup` is only needed to clean a shell that was *already* open. The rewrite is abandoned if a sibling shell appended to the file meanwhile, and only the current shell's in-memory recall is refreshed so per-terminal history isolation is preserved.
+Collapse duplicate commands in your saved history via `lumn dedup-history`, keeping the most recent copy of each (with its timestamp; trailing space is ignored) and dropping lines that match `HISTIGNORE`. New shells already deduplicate `~/.bash_history` automatically during `lumn init` at the end of `~/.commonrc` (skipped via `.mtime` stamp when unchanged), so `histdedup` is only needed to clean a shell that was *already* open. The rewrite is abandoned if a sibling shell appended to the file meanwhile, and only the current shell's in-memory recall is refreshed so per-terminal history isolation is preserved.
 
 ```bash
 histdedup

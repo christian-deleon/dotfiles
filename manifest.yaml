@@ -273,17 +273,17 @@ lazygit:
   config:
     type: stow
 
-lumen:
-  description: Native Bash line-editor enhancer (autosuggestions, syntax highlighting, fzf Tab)
+lumn:
+  description: Native Bash line-editor enhancer (autosuggestions, syntax highlighting, inline fuzzy pickers)
   install:
-    command: lumen-bash.so
+    command: lumn.so
     release:
-      repo: christian-deleon/lumen
-      asset: lumen-{version}-{os}_{arch}.tar.gz
+      repo: christian-deleon/lumn
+      asset: lumn-{version}-{os}_{arch}.tar.gz
       sums: checksums.txt
       os: {linux: linux, darwin: darwin}
       arch: {x86_64: x86_64, aarch64: aarch64}
-      bin: [lumen-bash.so]
+      bin: [lumn.so]
       auto_update: true
   config:
     type: stow

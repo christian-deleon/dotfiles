@@ -148,4 +148,4 @@ Do not commit stock templates, hook samples, `current/`, or `*omarchy-upgrade*` 
 2. Guard all sources: `[[ -f "$file" ]] && source "$file"`
 3. Use `[[ -n "$BASH_VERSION" ]]` guards for interactive Bash features
 4. Don't duplicate what Omarchy already provides (starship, mise, zoxide, history, bash-completion)
-5. Keep `lumen` (`enable -f ~/.local/bin/lumen-bash.so lumen`) at the very end so it wraps the finished prompt and keymap
+5. Keep `lumn` (`enable -f ... lumn`) at the very end so it wraps the finished prompt and keymap

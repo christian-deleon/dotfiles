@@ -86,7 +86,7 @@ if [[ -z "${XDG_RUNTIME_DIR-}" || ! -d "$XDG_RUNTIME_DIR" ]]; then
     fi
 fi
 
-# Populate LS_COLORS when unset so eza, Readline, and Lumen share the same palette.
+# Populate LS_COLORS when unset so eza, Readline, and Lumn share the same palette.
 if [[ -z "${LS_COLORS:-}" ]]; then
     if command -v dircolors &>/dev/null; then
         eval "$(dircolors -b)"
@@ -191,17 +191,23 @@ if ! type starship_precmd &>/dev/null && command -v starship &>/dev/null; then
     fi
 fi
 
-# ─── Lumen (native Bash 5+ line-editor plugin, must stay last) ───────────────
-# Deduplicates HISTFILE in native Rust right before bashrc finishes loading it,
-# then attaches inline ghost + fuzzy suggestions, syntax highlighting, native
-# Ctrl+R / Tab / Shift+Tab fuzzy pickers, prefix Up/Down search, Alt+S sudo
-# toggle, and alias tips/expansion.
+# ─── Lumn (native Bash 5+ line-editor plugin, must stay last) ────────────────
+# Attaches inline ghost + fuzzy suggestions, syntax highlighting with live
+# Omarchy theme sync, native Ctrl+R / Tab / Shift+Tab fuzzy pickers, prefix
+# Up/Down search, Alt+S sudo toggle, alias/dot/abbr expansion, and HISTFILE
+# deduplication. Prefers whichever of ~/.local/lib/lumn/lumn.so (local build /
+# upstream installer) or ~/.local/bin/lumn.so (dot release) is newer.
 
-_lumen="$HOME/.local/bin/lumen-bash.so"
-if [[ -n "$BASH_VERSION" && $- == *i* && "${BASH_VERSINFO[0]:-0}" -ge 5 && -f "$_lumen" ]]; then
-    if enable -f "$_lumen" lumen 2>/dev/null; then
-        lumen dedup-history
-        lumen init
+_lumn=""
+if [[ -f "$HOME/.local/lib/lumn/lumn.so" ]]; then
+    _lumn="$HOME/.local/lib/lumn/lumn.so"
+fi
+if [[ -f "$HOME/.local/bin/lumn.so" ]] && { [[ -z "$_lumn" ]] || [[ "$HOME/.local/bin/lumn.so" -nt "$_lumn" ]]; }; then
+    _lumn="$HOME/.local/bin/lumn.so"
+fi
+if [[ -n "$BASH_VERSION" && $- == *i* && "${TERM-}" != "dumb" && "${BASH_VERSINFO[0]:-0}" -ge 5 && -n "$_lumn" ]]; then
+    if enable -f "$_lumn" lumn 2>/dev/null; then
+        lumn init
     fi
 fi
-unset _lumen
+unset _lumn

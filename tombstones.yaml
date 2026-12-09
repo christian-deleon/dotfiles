@@ -37,14 +37,14 @@ mako:
   xdg_config: [mako]
 
 blesh:
-  description: Retired ble.sh — replaced by native Rust lumen plugin across all hosts
+  description: Retired ble.sh — replaced by native Rust lumn plugin across all hosts
   xdg_config: [blesh]
   xdg_data: [blesh]
   xdg_state: [blesh]
   xdg_cache: [blesh]
 
 zsh:
-  description: Retired macOS Zsh / Oh My Zsh / Powerlevel10k — unified on Homebrew Bash + Starship + lumen
+  description: Retired macOS Zsh / Oh My Zsh / Powerlevel10k — unified on Homebrew Bash + Starship + lumn
   requires: [darwin]
   home: [.zshrc, .p10k.zsh, .oh-my-zsh]
 
@@ -57,3 +57,8 @@ voxtype:
 worktrunk:
   description: Retired worktrunk — wto runs sessions on plain git worktrees
   xdg_config: [worktrunk]
+
+lumen:
+  description: Renamed to lumn — clean up old lumen config and state directories
+  xdg_config: [lumen]
+  xdg_state: [lumen]
