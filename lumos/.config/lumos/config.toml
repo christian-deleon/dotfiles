@@ -1,3 +1,5 @@
+theme = "auto"  # Palette source: "auto" (follow Omarchy), "omarchy", or "ansi"
+
 [features]
 highlight = true
 suggest = true
@@ -9,6 +11,7 @@ history_search = true
 history_picker = true
 sudo_toggle = true
 alias_remind = true
+auto_probe = true  # Background --help probing of typed $PATH commands (opt-in)
 
 [alias_expand]
 enabled = true
@@ -24,3 +27,12 @@ L = "| less"
 J = "| jq"
 Y = "| yq"
 G = "| grep"
+
+[history]
+# enabled = true  # Enable structured history store (history.tsv)
+# max_entries = 25000  # Maximum entries retained in history.tsv
+# scrub_secrets = true  # Skip storing commands containing secrets or tokens
+# drop_not_found = true  # Automatically remove exit-127 typos from history and stats
+# expand_historical = true  # Expand aliases in imported/historical entries
+dedup_bash_histfile = true  # Automatically deduplicate ~/.bash_history on startup (opt-in)
+# ignore = []  # Extra glob patterns to exclude from history
