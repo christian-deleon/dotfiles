@@ -26,3 +26,5 @@
     ignore = "!gi() { curl -sL https://www.toptal.com/developers/gitignore/api/$@; if [ -f $HOME/.dotfiles/.gitignore.dotfiles ]; then echo \"\"; cat $HOME/.dotfiles/.gitignore.dotfiles; fi; }; gi"
 [push]
 	followTags = true
+[fetch]
+	prune = true
