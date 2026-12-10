@@ -24,7 +24,7 @@ The line is the user's standing go for that project. It does not skip the
 
 An explicit request for an issue or a branch is always honored at once,
 whatever the line says. So is an explicit request to commit, push, or open a
-merge request — `/publish`, or the same ask in words. That ask
+merge request — `/merge-request`, or the same ask in words. That ask
 is the agreement to create the branch. Name it and create it, then continue.
 Do not offer the name and wait, even when the line is `on request`, there is
 no line, or there is no profile.
