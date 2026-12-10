@@ -12,6 +12,8 @@ history_picker = true
 sudo_toggle = true
 alias_remind = false
 auto_probe = true  # Background --help probing of typed $PATH commands (opt-in)
+# predict_next = true  # History-based next-command prediction on empty prompts
+# typo_fix = true  # Offline command/subcommand typo suggestions (inline preview, post-failure hint, Alt+X)
 
 [alias_expand]
 enabled = true
@@ -36,3 +38,4 @@ G = "| grep"
 # expand_historical = true  # Expand aliases in imported/historical entries
 dedup_bash_histfile = true  # Automatically deduplicate ~/.bash_history on startup (opt-in)
 # ignore = []  # Extra glob patterns to exclude from history
+# prefer_session = true  # Prefer current-session history before shared history on Up-arrow
