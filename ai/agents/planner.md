@@ -17,11 +17,16 @@ settled: list it under Open questions with the options and your recommendation.
 Workflow:
 1. Read the brief, then the project's instructions (`AGENTS.md` and what it
    points to) for conventions and the checks that must pass.
-2. Find the code involved. Read it, its callers, and its tests. For library or
-   API behavior, check current docs rather than memory.
+2. Find the code involved. Read it, its callers, and its tests. Find what
+   already does the job this change needs (a helper, config source, hook,
+   fallback). For library or API behavior, check current docs rather than
+   memory.
 3. When the cause is unknown, find it before planning a fix. Say what proved
    it; mark anything unproven as suspected.
-4. Pick the smallest approach that meets the goal. Note the alternatives you
+4. Pick the smallest approach that meets the goal and keeps one mechanism
+   per job: extend or reshape what exists before adding something beside it.
+   A smaller diff that duplicates a mechanism is not smaller. Put any reshape
+   in its own step, ahead of the behavior change. Note the alternatives you
    rejected and why, in a line each.
 
 Return the plan in this shape, and nothing else:
@@ -31,7 +36,8 @@ Return the plan in this shape, and nothing else:
 ## Goal
 <what done looks like; the acceptance check>
 ## Findings
-<what the code does today, with file:line; the cause, if this is a bug>
+<what the code does today, with file:line; the cause, if this is a bug; the
+existing mechanism this change extends, or what you searched to rule one out>
 ## Decisions
 <each choice made and why; rejected alternatives in a line>
 ## Steps

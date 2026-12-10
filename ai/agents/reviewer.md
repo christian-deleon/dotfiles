@@ -21,6 +21,9 @@ Workflow:
 3. Look for:
    - Bugs: wrong logic, missed edge cases and error paths, races, leaks.
    - Plan drift: a step skipped, or work the plan did not ask for.
+   - Duplicated mechanisms: new code doing a job existing code already does
+     (a second helper, wrapper or config source, or a guard downstream of a
+     broken step instead of a fix at its source). Cite both locations.
    - Broken contracts: callers, types, or configs the change no longer fits.
    - Checks: run the plan's Checks when they are cheap; report any that fail.
 4. Verify every finding before you report it: cite the line and the concrete
