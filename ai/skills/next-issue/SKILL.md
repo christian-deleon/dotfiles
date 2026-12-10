@@ -1,35 +1,59 @@
 ---
 name: next-issue
-description: Start a session by picking the next issue to work on from the current repo's personal Gitea tracker: highest priority group first, oldest issue within it, skipping issues another window already has. Use for /next-issue, 'what should I work on', 'pick an issue', or at the start of a session in a personal project.
+description: Start a session by picking the next issue to work on from the current repo's tracker (GitHub, Gitea, GitLab): highest priority group first, oldest issue within it, skipping issues another window already has. Use for /next-issue, 'what should I work on', or 'pick an issue'.
 argument-hint: "[priority label prefix, default: priority]"
 user-invocable: true
 ---
 
 # /next-issue — pick the oldest issue in the highest priority group
 
-The user opens a session in a personal project and wants the tracker to decide
-what to work on: group the open issues by priority, take the highest group,
-and within it take the issue that has been open the longest. The job is to
-find that one issue, show it, and stop for a go-ahead. Nothing in the tracker
-changes.
+The user opens a session in a project and wants the tracker to decide what to
+work on: group the open issues by priority, take the highest group, and within
+it take the issue that has been open the longest. The job is to find that one
+issue, show it, and stop for a go-ahead. Nothing in the tracker changes.
 
 The most common failure is inventing a priority order the repo does not
-define. Gitea has no priority field; priority lives in labels, and the order
-comes from the labels' own names. Read them, do not guess.
+define. Trackers here express priority in labels, and the order comes from the
+labels' own names. Read them, do not guess.
 
-## 1. Find the repo
+## 1. Find the forge and repo
 
-Read `git remote -v` and parse host and `owner/repo` from `origin`. Follow the
-`gitea` rule: this is for the personal Gitea only. If the host is not
-claimed by `gt auth status --host <host>`, say so and stop; do not fall back
-to another forge or to raw API calls. If the host does not respond, tell the
-user to reconnect Netbird and stop.
+```bash
+git remote -v
+```
+
+- Use `origin` by default. If there is also an `upstream` (or several remotes on
+  different hosts) and it is unclear where issues belong, ask one question.
+- Parse host and `owner/repo` (GitLab may nest: `group/subgroup/repo`) from the
+  URL. No remote → stop and say so.
+
+Match the host against what is installed and logged in:
+
+| Forge | Detect | Tool |
+|---|---|---|
+| GitHub (github.com or Enterprise) | host is `github.com`, or listed in `gh auth status` | `gh` |
+| Gitea / Forgejo | `gt auth status --host <host>` shows an account | `gitea` MCP server if this session has it (per the `gitea` rule), else `gt` |
+| GitLab (gitlab.com or self-hosted) | host is `gitlab.com`, or listed in `glab auth status` | `glab` |
+
+If no CLI claims the host, stop and tell the user which login to run
+(`gh auth login`, `gt auth login --host <host>`, `glab auth login --hostname
+<host>`). Do not fall back to raw API calls or go looking for tokens. If the
+Gitea host does not respond, follow the `gitea` rule (tell the user to
+reconnect Netbird and stop).
 
 ## 2. Find the priority labels
 
-List the repo's labels (`gitea` MCP label read, or `gt label list --host <host>
--R owner/repo`). Priority labels are those scoped under the prefix given as
-the argument, default `priority` (`priority/high`, `priority: high`, `P1`).
+List the repo's labels with a high limit so nothing silently truncates at 30:
+
+| Tool | Command |
+|---|---|
+| `gh` | `gh label list -R [host/]owner/repo --limit 1000 --json name` |
+| `gt` | `gt label list --host <host> -R owner/repo --limit 1000` |
+| `glab` | `glab label list -R owner/repo --per-page 100 --output json` (page with `--page` if 100 returned) |
+| `gitea` MCP | the label read tool |
+
+Priority labels are those scoped under the prefix given as the argument,
+default `priority` (`priority/high`, `priority: high`, `P1`).
 
 Rank them from the names:
 
@@ -44,22 +68,28 @@ group) before continuing. Do not create labels.
 
 ## 3. Group and pick
 
-List all open issues, not pull requests, with the fields `number`, `title`,
-`created_at`, `labels`, `assignees`, `url`. Use a high `--limit` and page
-until the result is short; the default of 30 silently truncates.
+List all open issues (not pull or merge requests) with number, title, creation
+timestamp, labels, assignees, and URL. Use a high limit and page if needed; the
+default of 30 silently truncates.
 
-```bash
-gt issue list --host <host> -R owner/repo --state open --kind issues \
-  --limit 1000 --json number,title,created_at,labels,assignees,url
-```
+| Tool | Command |
+|---|---|
+| `gh` | `gh issue list -R [host/]owner/repo --state open --limit 1000 --json number,title,createdAt,labels,assignees,url` |
+| `gt` | `gt issue list --host <host> -R owner/repo --state open --kind issues --limit 1000 --json number,title,created_at,labels,assignees,url` |
+| `glab` | `glab issue list -R owner/repo --per-page 100 --output json` (page with `--page` if 100 returned) |
+| `gitea` MCP | the issue list/search tool (`state: open`, issues only) |
+
+Note the JSON field names differ slightly by CLI: `gh` uses `createdAt` (with
+`labels[].name`), `gt` uses `created_at` (with `labels[].name`), and `glab`
+uses `iid`, `created_at`, `web_url`, and string `labels`.
 
 Then, with the Bash tool:
 
 1. Put each issue in the group of its highest-ranked priority label. An issue
    with two priority labels counts in the higher one.
 2. Issues with no priority label form a last group, "unprioritized".
-3. Take the first non-empty group in rank order. Within it, sort by
-   `created_at` ascending and take the first.
+3. Take the first non-empty group in rank order. Within it, sort by creation
+   timestamp ascending and take the first.
 
 Prefer issues nobody is assigned to; if the oldest in the group is assigned to
 someone else, mention it and pick the next oldest unassigned one as the
@@ -83,7 +113,16 @@ issue is taken, say so and stop.
 
 ## 5. Show it and wait
 
-Read the picked issue fully (body and comments) and report in plain sentences:
+Read the picked issue fully (body and comments):
+
+| Tool | Read one |
+|---|---|
+| `gh` | `gh issue view <n> -R [host/]owner/repo --comments` |
+| `gt` | `gt issue view <n> --host <host> -R owner/repo --comments` |
+| `glab` | `glab issue view <n> -R owner/repo --comments` |
+| `gitea` MCP | the issue read tool |
+
+Report in plain sentences:
 
 - which group it came from and how many issues that group has
 - the issue's number, title, URL, age, and what it asks for
