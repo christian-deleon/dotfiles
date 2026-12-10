@@ -249,8 +249,30 @@ worktree_rows() {
         END { flush() }'
 }
 
-# How commit $1 is already part of $2: ancestor, or trees when merging it would
-# change nothing (a squash merge). Fails when it is not.
+# True when $1's squashed diff from the merge-base with $2 matches a commit on
+# $2 by patch-id, or every individual commit in $1 is already on $2 by patch-id.
+# Catches squash and cherry-pick merges even after later commits on $2 edit the
+# same lines.
+squash_patch_in() {
+    local head=$1 target=$2 base pid line cherry
+    base=$(git merge-base "$target" "$head" 2>/dev/null) || return 1
+    pid=$(git diff "$base" "$head" 2>/dev/null | git patch-id --stable 2>/dev/null || true)
+    pid=${pid%% *}
+    if [[ -n $pid ]]; then
+        while IFS= read -r line; do
+            [[ ${line%% *} == "$pid" ]] && return 0
+        done < <(git log --no-merges -n 200 -p "$base..$target" 2>/dev/null | git patch-id --stable 2>/dev/null || true)
+    fi
+    if cherry=$(git cherry "$target" "$head" 2>/dev/null) && [[ -n $cherry ]] \
+        && [[ $'\n'$cherry != *$'\n+'* ]]; then
+        return 0
+    fi
+    return 1
+}
+
+# How commit $1 is already part of $2: ancestor, trees when merging it would
+# change nothing, or patch when its squashed or cherry-picked diff matches
+# commits on $2. Fails when it is not.
 integrated_reason() {
     local head=$1 target=$2 tree
     git rev-parse -q --verify "$target^{commit}" >/dev/null 2>&1 || return 1
@@ -258,9 +280,16 @@ integrated_reason() {
         printf 'ancestor\n'
         return 0
     fi
-    tree=$(git merge-tree --write-tree --no-messages "$target" "$head" 2>/dev/null) || return 1
-    [[ ${tree%%$'\n'*} == "$(git rev-parse "$target^{tree}")" ]] || return 1
-    printf 'trees\n'
+    if tree=$(git merge-tree --write-tree --no-messages "$target" "$head" 2>/dev/null) \
+        && [[ ${tree%%$'\n'*} == "$(git rev-parse "$target^{tree}")" ]]; then
+        printf 'trees\n'
+        return 0
+    fi
+    if squash_patch_in "$head" "$target"; then
+        printf 'patch\n'
+        return 0
+    fi
+    return 1
 }
 
 # Physical path of directory $2 into variable $1, or $2 itself when it cannot
@@ -334,13 +363,19 @@ worktree_facts() {
                 else
                     rc=0
                     tree=$(exec git merge-tree --write-tree --no-messages "$default_ref" "$head" 2>/dev/null) || rc=$?
-                    if ((rc == 1)); then
-                        rconf=true
-                    elif ((rc == 0)); then
+                    if ((rc == 0)); then
                         [[ -n $default_tree ]] || default_tree=$(git rev-parse "$default_ref^{tree}")
                         if [[ ${tree%%$'\n'*} == "$default_tree" ]]; then
                             reason=trees
                             state=integrated
+                        fi
+                    fi
+                    if [[ $state != integrated ]]; then
+                        if squash_patch_in "$head" "$default_ref"; then
+                            reason="patch"
+                            state=integrated
+                        elif ((rc == 1)); then
+                            rconf=true
                         fi
                     fi
                 fi
@@ -2220,20 +2255,121 @@ cmd_rebase() {
 
 # ── close ─────────────────────────────────────────────────────────────────────
 
+# Split origin's URL into "<host>\t<owner/repo>" (no .git suffix). Fails for
+# local paths or missing origin.
+origin_host_repo() {
+    local url host repo
+    url=$(git remote get-url origin 2>/dev/null) || return 1
+    case $url in
+        http://* | https://* | ssh://*)
+            url=${url#*://}
+            [[ $url == */* ]] || return 1
+            host=${url%%/*}
+            repo=${url#*/}
+            host=${host#*@}
+            host=${host%%:*}
+            ;;
+        *:*/*)
+            [[ $url != /* ]] || return 1
+            host=${url%%:*}
+            host=${host#*@}
+            repo=${url#*:}
+            ;;
+        *) return 1 ;;
+    esac
+    repo=${repo%.git}
+    repo=${repo#/}
+    [[ -n $host && -n $repo ]] || return 1
+    printf '%s\t%s\n' "$host" "$repo"
+}
+
+forge_run() {
+    if command -v timeout >/dev/null 2>&1; then
+        timeout 5 "$@"
+    else
+        "$@"
+    fi
+}
+
+# If origin's forge has a merged PR/MR for branch $2 whose head commit contains
+# $1 (exact match or ancestor), print "<base> via PR #<n>" (or MR !<n>).
+# With $4 = merged, only a PR/MR targeting $3 counts. Fails otherwise.
+forge_merged_home() {
+    local head=$1 branch=$2 default=$3 only_default=${4:-}
+    local info host repo forge="" json="" rows="" num sha base kind="PR #"
+    [[ -n $branch ]] || return 1
+    info=$(origin_host_repo) || return 1
+    IFS=$'\t' read -r host repo <<<"$info"
+
+    if [[ $host == github.com ]]; then
+        command -v gh >/dev/null 2>&1 && forge=gh
+    elif [[ $host == gitlab.com ]]; then
+        command -v glab >/dev/null 2>&1 && forge=glab
+    else
+        if command -v gt >/dev/null 2>&1 && gt auth status --host "$host" >/dev/null 2>&1; then
+            forge=gt
+        elif command -v gh >/dev/null 2>&1 && gh auth token --hostname "$host" >/dev/null 2>&1; then
+            forge=gh
+        elif command -v glab >/dev/null 2>&1 && glab config get token --host "$host" >/dev/null 2>&1; then
+            forge=glab
+        fi
+    fi
+    [[ -n $forge ]] || return 1
+
+    case $forge in
+        gh)
+            json=$(forge_run gh pr list -R "${host}/${repo}" --state merged --head "$branch" --limit 5 \
+                --json number,headRefOid,baseRefName 2>/dev/null) || return 1
+            rows=$(jq -r '.[] | "\(.number)\t\(.headRefOid // "")\t\(.baseRefName // "")"' <<<"$json" 2>/dev/null) || return 1
+            ;;
+        gt)
+            json=$(forge_run gt pr list --host "$host" -R "$repo" --state merged --head "$branch" --limit 5 \
+                --json number,head_sha,base 2>/dev/null) || return 1
+            rows=$(jq -r '.[] | "\(.number)\t\(.head_sha // "")\t\(.base | if type == "object" then .ref // .label // "" else . // "" end)"' <<<"$json" 2>/dev/null) || return 1
+            ;;
+        glab)
+            kind="MR !"
+            json=$(forge_run glab mr list -R "${host}/${repo}" --merged --source-branch "$branch" --per-page 5 \
+                --output json 2>/dev/null) || return 1
+            rows=$(jq -r '.[] | "\(.iid)\t\(.sha // "")\t\(.target_branch // "")"' <<<"$json" 2>/dev/null) || return 1
+            ;;
+    esac
+    [[ -n $rows ]] || return 1
+
+    while IFS=$'\t' read -r num sha base; do
+        [[ -n $num && -n $sha ]] || continue
+        [[ $only_default != merged || $base == "$default" ]] || continue
+        if [[ $sha == "$head" ]] || git merge-base --is-ancestor "$head" "$sha" 2>/dev/null; then
+            printf '%s via %s%s\n' "${base:-$default}" "$kind" "$num"
+            return 0
+        fi
+    done <<<"$rows"
+    return 1
+}
+
 # Where commit $1 already lives outside branch $2 (empty when detached), with
 # $3 the default branch: printed as a short ref name. The default branch wins,
 # then any other branch or remote branch holding it; squash merges count
-# against local branches and their origin copies. With $4 = merged, only the
-# default branch counts. Fails when the commit lives nowhere else.
+# against local branches, their origin copies, and merged forge PRs/MRs whose
+# head covers $1. With $4 = merged, only the default branch counts. Fails when
+# the commit lives nowhere else.
 work_home() {
-    local head=$1 branch=$2 default=$3 only_default=${4:-} ref r
-    for ref in "refs/heads/$default" "refs/remotes/origin/$default"; do
-        if integrated_reason "$head" "$ref" >/dev/null; then
-            printf '%s\n' "${ref#refs/*/}"
-            return 0
-        fi
-    done
-    [[ $only_default != merged ]] || return 1
+    local head=$1 branch=$2 default=$3 only_default=${4:-} ref r local_sha remote_sha
+    local_sha=$(git rev-parse -q --verify "refs/heads/$default^{commit}" 2>/dev/null || true)
+    remote_sha=$(git rev-parse -q --verify "refs/remotes/origin/$default^{commit}" 2>/dev/null || true)
+    if [[ -n $local_sha ]] && integrated_reason "$head" "refs/heads/$default" >/dev/null; then
+        printf '%s\n' "$default"
+        return 0
+    fi
+    if [[ -n $remote_sha && $remote_sha != "$local_sha" ]] \
+        && integrated_reason "$head" "refs/remotes/origin/$default" >/dev/null; then
+        printf 'origin/%s\n' "$default"
+        return 0
+    fi
+    if [[ $only_default == merged ]]; then
+        forge_merged_home "$head" "$branch" "$default" merged && return 0
+        return 1
+    fi
     while IFS= read -r ref; do
         [[ $ref == "refs/heads/$branch" || $ref == refs/remotes/*/HEAD ]] && continue
         printf '%s\n' "${ref#refs/*/}"
@@ -2241,13 +2377,20 @@ work_home() {
     done < <(git for-each-ref --contains "$head" --format='%(refname)' refs/heads refs/remotes)
     while IFS= read -r ref; do
         [[ $ref == "refs/heads/$branch" || $ref == "refs/heads/$default" ]] && continue
-        for r in "$ref" "refs/remotes/origin/${ref#refs/heads/}"; do
-            if integrated_reason "$head" "$r" >/dev/null; then
-                printf '%s\n' "${r#refs/*/}"
-                return 0
-            fi
-        done
+        local_sha=$(git rev-parse -q --verify "$ref^{commit}" 2>/dev/null || true)
+        r="refs/remotes/origin/${ref#refs/heads/}"
+        remote_sha=$(git rev-parse -q --verify "$r^{commit}" 2>/dev/null || true)
+        if [[ -n $local_sha ]] && integrated_reason "$head" "$ref" >/dev/null; then
+            printf '%s\n' "${ref#refs/*/}"
+            return 0
+        fi
+        if [[ -n $remote_sha && $remote_sha != "$local_sha" ]] \
+            && integrated_reason "$head" "$r" >/dev/null; then
+            printf '%s\n' "${r#refs/*/}"
+            return 0
+        fi
     done < <(git for-each-ref --format='%(refname)' refs/heads)
+    forge_merged_home "$head" "$branch" "$default" && return 0
     return 1
 }
 
