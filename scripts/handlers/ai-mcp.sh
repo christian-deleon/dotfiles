@@ -155,7 +155,8 @@ write_opencode_mcp() {
         map_values(
             if (.type == "http" or .type == "sse" or .type == "streamable-http" or .type == "remote") then
                 {type: "remote", url}
-                + (if .headers then {headers} else {} end)
+                + (if .headers then {headers, oauth: false} else {} end)
+                + (if has("oauth") then {oauth} else {} end)
             else
                 {type: "local", command: ([.command] + (.args // []))}
                 + (if .env then {environment: .env} else {} end)

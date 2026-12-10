@@ -67,6 +67,14 @@
     },
     "description": "Personal self-hosted Gitea (Netbird only; not for work)"
   },
+  "github": {
+    "type": "http",
+    "url": "https://api.githubcopilot.com/mcp/",
+    "headers": {
+      "Authorization": "Bearer op://ujvoilqaehz2gozzpp2jqyhxsu/x5k7rmm2uao4atgapirvlmvw3q/credential"
+    },
+    "description": "Official GitHub MCP server (repositories, issues, PRs, Actions)"
+  },
   "paperclip": {
     "command": "npx",
     "args": ["-y", "@paperclipai/mcp-server"],

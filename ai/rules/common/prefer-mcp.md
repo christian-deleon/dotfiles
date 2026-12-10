@@ -15,6 +15,7 @@ web scraping by hand, or training-data recall whenever one matches the task.
 | Grafana dashboards / observability | `grafana` |
 | Docker engine / containers | `docker` |
 | Personal self-hosted Gitea repos, issues, PRs (see `gitea-mcp` skill) | `gitea` |
+| GitHub repositories, issues, PRs, and Actions | `github` |
 | Jira and Confluence (issues, pages, search) | `atlassian` |
 | Browser automation / UI screenshots | `playwright` |
 
