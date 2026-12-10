@@ -26,3 +26,6 @@ jobs. The usual failure on a new project is writing `AGENTS.md` and
 Shared items (how to run tests, how to build) still differ by audience:
 README explains it for a person; `AGENTS.md` states the check the agent
 must run before claiming done — not a second walkthrough.
+
+When creating, structuring, or auditing a project's `AGENTS.md`, load and
+follow the `agents-md` skill.
