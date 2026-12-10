@@ -32,11 +32,9 @@ web scraping by hand, or training-data recall whenever one matches the task.
 3. **If Context7 misses a library** (empty/wrong index), fall back to Firecrawl against the *official* docs URL — not random blog posts.
 4. **AWS docs** go through the `aws` server's documentation tools when available, not Context7 or Firecrawl.
 
-## Live systems: read free, mutate only when authorized
+## Live systems
 
-Domain servers often expose write tools. Prefer them for **reads**; for
-**mutations**, follow `live-mutations.md` — explicit per-action authorization
-in the current conversation. Availability is not permission.
+Reads are free; any mutation follows `live-mutations.md`.
 
 ## Disabled servers
 
