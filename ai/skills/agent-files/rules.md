@@ -16,7 +16,7 @@ The most common AI failure mode is putting skill-shaped content into rules. A ru
 | `~/.claude/rules/*.md` | no (compat off) | no | yes (flattened from `ai/rules/**`) | no |
 | `~/.gemini/config/AGENTS.md` | no | no | no | yes (`dot agent env`) |
 | `~/.gemini/config/rules/*.md` | no | no | no | yes (`always_on` `@`-include stubs) |
-| Project `AGENTS.md` | yes (start dir upward) | yes (start dir upward + nested on read/list) | yes (start dir upward + nested on read) | yes (workspace root upward; no subfolders below) |
+| Project `AGENTS.md` | yes (documents root → start dir) | yes (start dir upward + nested on read/list) | yes (start dir upward + nested on read) | yes (workspace root upward; no subfolders below) |
 
 Claude loads `~/.claude/rules/` files with no `paths:` frontmatter in every session. **Don't author a project `CLAUDE.md`.** If one sits beside `AGENTS.md`, Claude Code reads only the `CLAUDE.md`. Foreign repos may still have them — migrate to `AGENTS.md` (`dot agent` already does this).
 
@@ -77,7 +77,7 @@ This repo's `ai/rules/` is intentionally small — skills do almost everything. 
 
 ## Project-level rules
 
-For one repo (not in dotfiles), write **`AGENTS.md`** at the project root. All four harnesses auto-load it. Nested `AGENTS.md` files should only add rules for their directory and never contradict the parent (only Grok documents deeper-wins; Claude Code, OpenCode, and Antigravity combine files cumulatively without conflict resolution), and nothing essential should live only in a nested file (Antigravity and Grok do not load subfolders below the start folder).
+For one repo (not in dotfiles), write **`AGENTS.md`** at the project root. All four harnesses auto-load it. Nested `AGENTS.md` files should only add rules for their directory and never contradict the parent (only Grok documents deeper-wins; Claude Code, OpenCode, and Antigravity combine files cumulatively without conflict resolution), and nothing essential should live only in a nested file (Antigravity does not load subfolders below the workspace folder, and Grok documents only root → start folder).
 
 Don't add a `CLAUDE.md` that `@AGENTS.md`. If a foreign project already has `CLAUDE.md` and no `AGENTS.md`, leave it — Grok still recognizes the filename even with Claude *compat dirs* off (generic top-level `CLAUDE.md` stays recognized). Prefer `AGENTS.md` for anything new.
 
@@ -98,7 +98,7 @@ Globs and remote URLs (5s timeout) work. The installer already injects `ai/rules
 
 ### Grok
 - Home rules: `~/.grok/rules/*.md` then `~/.grok/AGENTS.md`.
-- Project: loads `AGENTS.md` from the start folder upward; does not load subfolders below the start folder.
+- Project: documents loading `AGENTS.md` from the repo root down to the start folder.
 - Flattened install — two source files named `conventions.md` in different categories collide.
 
 ### OpenCode
