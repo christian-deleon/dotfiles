@@ -62,9 +62,10 @@ Rank them from the names:
 | critical / urgent, high, medium / normal, low | in that sense, most urgent first |
 | `p0`, `p1`, `p2` … or numbered | lowest number first |
 
-If there are no priority labels, or the order is not clear from the names,
-ask one question (the real order, or whether to treat unlabeled issues as one
-group) before continuing. Do not create labels.
+If there are no priority labels, do not ask or create labels — treat all open
+issues as a single group ("unprioritized") and pick the oldest one. Only ask
+one question when priority labels exist and their order is not clear from the
+names.
 
 ## 3. Group and pick
 
