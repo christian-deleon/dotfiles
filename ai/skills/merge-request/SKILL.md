@@ -34,7 +34,7 @@ git status --short
 | Forge | Detect | Tool |
 |---|---|---|
 | GitHub | host is `github.com` or listed in `gh auth status` | `gh pr create` |
-| Gitea / Forgejo | `gt auth status --host <host>` shows an account | `gitea` MCP server if present (per the `gitea` rule), else `gt pr create` |
+| Gitea / Forgejo | `gt auth status --host <host>` shows an account | `gitea` MCP server if present (per the `gitea-mcp` skill), else `gt pr create` |
 | GitLab | host is `gitlab.com` or listed in `glab auth status` | `glab mr create` |
 
 No CLI claims the host: stop and tell the user which login to run. No raw API

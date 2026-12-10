@@ -40,13 +40,13 @@ self-hosted host name tells you nothing until a CLI claims it.
 | Forge | Detect | Tool |
 |---|---|---|
 | GitHub (github.com or Enterprise) | host is `github.com`, or listed in `gh auth status` | `gh` |
-| Gitea / Forgejo | `gt auth status --host <host>` shows an account | `gitea` MCP server if this session has it (per the `gitea` rule), else `gt` |
+| Gitea / Forgejo | `gt auth status --host <host>` shows an account | `gitea` MCP server if this session has it (per the `gitea-mcp` skill), else `gt` |
 | GitLab (gitlab.com or self-hosted) | host is `gitlab.com`, or listed in `glab auth status` | `glab` |
 
 If no CLI claims the host, stop and tell the user which CLI to install or log
 into (`gh auth login`, `gt auth login --host <host>`, `glab auth login --hostname <host>`).
 Do not fall back to raw API calls or go looking for tokens. If the Gitea host
-doesn't respond, follow the `gitea` rule (likely a VPN/Netbird disconnect —
+doesn't respond, follow the `gitea-mcp` skill (likely a VPN/Netbird disconnect —
 tell the user, don't retry).
 
 ## 3. Read the repo's conventions (read-only)

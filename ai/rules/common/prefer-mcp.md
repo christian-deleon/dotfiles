@@ -14,7 +14,7 @@ web scraping by hand, or training-data recall whenever one matches the task.
 | AWS account state *and* AWS docs/skills | `aws` |
 | Grafana dashboards / observability | `grafana` |
 | Docker engine / containers | `docker` |
-| Personal self-hosted Gitea repos, issues, PRs (see `gitea.md`) | `gitea` |
+| Personal self-hosted Gitea repos, issues, PRs (see `gitea-mcp` skill) | `gitea` |
 | Jira and Confluence (issues, pages, search) | `atlassian` |
 | Browser automation / UI screenshots | `playwright` |
 
