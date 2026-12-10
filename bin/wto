@@ -1420,14 +1420,43 @@ grok_resume_id() {
     printf '%s\n' "$id"
 }
 
+# OpenCode session to resume for a worktree. Queries the server for the newest
+# non-archived root session in this exact directory with real activity, skipping
+# untouched "New session - ..." placeholders and sessions from sibling worktrees.
+opencode_resume_id() {
+    local wt_path=$1 id
+    command -v opencode >/dev/null 2>&1 || return 1
+    wt_path=$(readlink -f -- "$wt_path" 2>/dev/null || printf '%s' "$wt_path")
+    id=$(opencode api session.list \
+        --param "directory=$wt_path" \
+        --param parentID=null \
+        --param archived=false \
+        --param order=desc \
+        --param limit=20 2>/dev/null \
+        | jq -r '
+            (.data // [])
+            | map(select(
+                ((.tokens.input // 0) + (.tokens.output // 0)) > 0
+                or (((.title // "") | length) > 0 and ((.title // "") | startswith("New session - ") | not))
+            ))
+            | .[0].id // empty
+        ') || return 1
+    [[ -n $id ]] || return 1
+    printf '%s\n' "$id"
+}
+
 # True if tool $2 (default: $AI_TOOL) has a conversation for this path. Claude
 # keeps transcripts under ~/.claude/projects/<path, non-alphanumerics as ->/;
-# Antigravity maps workspace paths in cache/last_conversations.json; OpenCode
-# has no probe.
+# Antigravity maps workspace paths in cache/last_conversations.json; Grok and
+# OpenCode probe for the newest real session id.
 has_session_history() {
     local wt_path=$1 tool=${2:-$AI_TOOL} cache
     if is_grok "$tool"; then
         grok_resume_id "$wt_path" >/dev/null
+        return
+    fi
+    if is_opencode "$tool"; then
+        opencode_resume_id "$wt_path" >/dev/null
         return
     fi
     case ${tool%% *} in
@@ -1451,6 +1480,11 @@ is_grok() {
     return 1
 }
 
+is_opencode() {
+    case ${1%% *} in oc | oca | opencode | opencode.exe) return 0 ;; esac
+    return 1
+}
+
 # The command a worktree window launches: uses the worktree's saved harness
 # when one was recorded, continuing its conversation when one exists.
 window_tool() {
@@ -1466,6 +1500,8 @@ window_tool() {
     fi
     if is_grok "$tool" && resume_id=$(grok_resume_id "$wt_path"); then
         cmd="$tool -r $resume_id"
+    elif is_opencode "$tool" && resume_id=$(opencode_resume_id "$wt_path"); then
+        cmd="$tool -s $resume_id"
     elif has_session_history "$wt_path" "$tool"; then
         cmd=$resume
     else
@@ -1783,7 +1819,8 @@ codename_free() {
         ! jq -e --arg p "$path" 'has($p)' "$ag_cache" >/dev/null 2>&1 || return 1
     fi
     key=$(jq -nr --arg p "$path" '$p|@uri') || return 1
-    [[ ! -e ${GROK_HOME:-$HOME/.grok}/sessions/$key ]]
+    [[ ! -e ${GROK_HOME:-$HOME/.grok}/sessions/$key ]] || return 1
+    ! opencode_resume_id "$path" >/dev/null 2>&1
 }
 
 # Create a free codename folder under root and print its path. The mkdir is
