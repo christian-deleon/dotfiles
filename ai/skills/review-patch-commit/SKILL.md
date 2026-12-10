@@ -1,79 +1,72 @@
 ---
 name: review-patch-commit
 description: >-
-  Review local uncommitted changes, implement every finding, then commit.
-  Use when the user runs /review-patch-commit, or says review then fix then
-  commit, apply the review and commit, or wrap up with a review. Not for
-  review-only or commit-only.
+  Review local uncommitted changes with the `reviewer` subagent, implement
+  confirmed findings, then commit. Slash-command only (`/review-patch-commit`).
+  Not for full plan-implement-review builds or commit-only.
 argument-hint: "[--no-verify]"
 disable-model-invocation: true
-when-to-use: >-
-  Use when the user wants a review of current work, the findings implemented,
-  and the result committed in one run.
 ---
 
 # Review, patch, commit
 
-One run: review the local working tree, implement every open finding, then
-commit. This is the wrap-up pipeline for work already in the tree — not a
-feature builder (`/implement`) and not a review-only pass (`/review`).
+One run: send the local working tree to the `reviewer` subagent for an unbiased
+fresh-eyes review, patch confirmed findings, then commit. This is the wrap-up
+pipeline for work already in the tree — not a full `plan-implement-review` build
+and not a review-only pass.
 
 Invoking this skill **is** the explicit ask to commit. Do not re-ask.
 
-The most common failure mode is stopping after the review (treating this as
-`/review`) or asking "should I implement / commit?" at the end. Finish the
-pipeline unless a phase fails.
+The most common failure mode is reviewing the diff yourself instead of spawning
+the `reviewer` subagent (biasing the review with your own implementation
+context), or stopping after the review to ask "should I implement / commit?"
+Finish the pipeline unless a phase fails.
 
 ## Arguments
 
 | Argument | Effect |
 |---|---|
 | `--no-verify` | Passed through to the `commit` skill. Same natural-language aliases as that skill (`no-verify`, `skip verify`, `in a hurry`, …). |
-| anything else | Reject and stop. This skill only reviews **local uncommitted changes**. For a PR or named branch, use `/review`. |
+| anything else | Reject and stop. This skill only reviews **local uncommitted changes**. |
 
 ## Pipeline
 
-Do not copy the `review` or `commit` skill bodies into this file. Read each
-and follow it.
+Do not copy the `commit` skill body into this file. Read and follow it in
+phase 3.
 
-### 1. Review
+### 1. Review (subagent)
 
-Read and follow the `review` skill in **local mode** (as if the user ran
-`/review --local`).
+Check `git status --porcelain` first. If the working tree is clean: tell the
+user and **stop**. Nothing to review, patch, or commit.
 
-The `review` skill's read-only rule applies **only during this phase**. After
-the reviewer finishes and the review file is on disk, that constraint ends.
+Otherwise spawn the **`reviewer`** subagent (do not pass a model — its
+definition sets `job: review`). Give it:
 
-If the working tree is clean (review empty-diff exit): tell the user and
-**stop**. Nothing to patch or commit.
+- The current worktree root (`git rev-parse --show-toplevel`)
+- The plan file path (`"$(git rev-parse --git-dir)/ai-plan.md"`) if one exists
+- Scope: the uncommitted changes (`git diff HEAD` plus untracked files)
+- Any project check command or constraint not already in the plan or `AGENTS.md`
 
-Keep the path to `<review_file>`. Phase 2 needs it.
+Wait for the `reviewer` subagent's report.
 
 ### 2. Patch
 
-If the review has **zero** issues: skip to phase 3.
+If the reviewer reports **No findings**: skip to phase 3.
 
-Otherwise **you** implement the findings. Do not spawn an implementer
-subagent — this is not `/implement`. Read `<review_file>` and handle every
-issue with `Status: open`, bugs first, then suggestions, then nits.
+Otherwise read the cited `file:line` for every finding before acting — a
+reviewer can be wrong. Handle confirmed findings most severe first:
 
-For each issue:
-
-- **Executable logic** — load and follow the `test-driven-development` skill
-  (red test from an independent expected value, then the fix).
+- **Executable logic** — follow the `test-driven-development` skill (red test
+  from an independent expected value, then the fix).
 - **Non-logic** (copy, comments, formatting, wiring with no control-flow
-  change, declarative desired-state such as dashboards, alerts, charts,
-  and manifests) — smallest edit; no test.
-- **Disagree** — set `Status: wontfix` with a technical reason. Do not
-  implement a finding that would make the code worse.
-- **Already true in the tree** — set `Status: fixed` and note that; do not
-  churn.
+  change, declarative desired-state such as dashboards, alerts, charts, and
+  manifests) — smallest edit; no test.
+- **Disagree / false positive** — skip it and record a concrete technical
+  reason for the recap. Do not implement a change that makes the code worse.
+- **Already true in the tree** — note it; do not churn.
 
-After each issue, update that block in `<review_file>`: `Status: fixed` or
-`wontfix`, plus a `Response:` line.
-
-Smallest change that addresses the finding. Match existing patterns. No extra
-features. No comment slop.
+Smallest change that addresses each confirmed finding. Match existing patterns.
+No extra features. No comment slop.
 
 Do **not** start a second review round. One review, then patch, then commit.
 
@@ -85,9 +78,9 @@ Do not commit. Report what landed and what did not.
 Read and follow the `commit` skill on the resulting tree (original work plus
 patches).
 
-Pass `--no-verify` into that skill only when the user opted out. Otherwise
-the commit skill's verify-before-commit rule stands — reuse a passing run
-from this conversation when it still covers the tree.
+Pass `--no-verify` into that skill only when the user opted out. Otherwise the
+commit skill's verify-before-commit rule stands — reuse a passing run from this
+conversation only when no files changed after it.
 
 Do not push.
 
@@ -95,16 +88,14 @@ Do not push.
 
 After commit, one short recap:
 
-- Review: N issues (bugs / suggestions / nits)
-- Patched: which issues were fixed vs wontfix (one line each)
-- Commits: SHAs and subjects the commit skill created
-- Path to `<review_file>` if it still exists
+- Review: N findings from `reviewer`
+- Patched: what was fixed vs skipped (one line each)
+- Commits: SHAs and subjects the `commit` skill created
 
 ## Do not
 
-- Stop after printing the review
-- Ask whether to implement or commit
-- Post a GitHub PENDING review (`/review --pr` is a different skill)
-- Copy the `review` or `commit` workflows into this file
-- Run the `/implement` review-fix loop
+- Review the diff yourself instead of spawning the `reviewer` subagent
+- Stop after printing the review or ask whether to implement or commit
+- Copy the `commit` workflow into this file
+- Run a second review round
 - Push
