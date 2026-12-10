@@ -1,28 +1,49 @@
-theme = "auto"  # Palette source: "auto" (follow Omarchy), "omarchy", or "ansi"
+# Lumos configuration (~/.config/lumos/config.toml)
+# Uncomment any option to override its default. Environment variables (LUMOS_*)
+# always take precedence over file values.
+
+# theme = "auto"  # Palette source: "auto" (follow Omarchy), "omarchy", or "ansi"
 
 [features]
-highlight = true
-suggest = true
-fuzzy_suggest = true
-frecency = true
-tab_picker = true
-subcommand_tree = true
-history_search = true
-history_picker = true
-sudo_toggle = true
-alias_remind = false
-auto_probe = true  # Background --help probing of typed $PATH commands (opt-in)
+# highlight = true  # Live syntax highlighting
+# suggest = true  # Inline ghost autosuggestions
 # predict_next = true  # History-based next-command prediction on empty prompts
+# fuzzy_suggest = true  # Inline fuzzy command replacements
+# frecency = true  # Directory-scoped frecency ranking
+# tab_picker = true  # Native inline fuzzy picker for multi-candidate Tab completion
+# subcommand_tree = true  # Shift+Tab subcommand-tree picker and cached subcommand hints
+auto_probe = true  # Background --help probing of typed $PATH commands (opt-in)
+# history_search = true  # Prefix-filtered Up/Down history navigation
+# history_picker = true  # Native Ctrl+R fuzzy history/catalog picker
+# sudo_toggle = true  # Alt+S toggle leading sudo
+# alias_remind = true  # Print alias tip when a command matches an existing alias
 # typo_fix = true  # Offline command/subcommand typo suggestions (inline preview, post-failure hint, Alt+X)
 
+[history]
+# enabled = true  # Enable structured history store (lumos.db)
+# max_entries = 100000  # Maximum execution events retained in lumos.db
+# scrub_secrets = true  # Skip storing commands containing secrets or tokens
+# drop_not_found = true  # Automatically remove exit-127 typos from history and stats
+# expand_historical = true  # Expand aliases in imported/historical entries
+dedup_bash_histfile = true  # Automatically deduplicate ~/.bash_history on startup (opt-in)
+# prefer_session = true  # Prefer current-session history before shared history on Up-arrow
+# ignore = []  # Extra glob patterns to exclude from history
+
+[suggest]
+# failure_ranking = true  # Penalize commands with high historical non-zero exit rates
+# gate_destructive = true  # Require higher confidence and target prefix for destructive commands
+# destructive_min_chars = 2  # Minimum target/operand characters required after a destructive trigger
+# destructive_extra = []  # Extra commands or "cmd sub" prefixes treated as destructive
+# destructive_ignore = []  # Commands or "cmd sub" prefixes exempted from destructive gating
+
 [alias_expand]
-enabled = true
-preview = true
-skip_self_wrapping = true
-ignore = ["ls", "la", "ll", "v", "nv", "vim", "assume"]
+# enabled = true  # Expand aliases on Enter / Alt+E
+# preview = true  # Show dim inline expansion preview on expandable aliases
+# skip_self_wrapping = true  # Skip expanding aliases that wrap the same command name
+ignore = ["ls", "la", "ll", "v", "nv", "vim", "assume"]  # Alias names to never auto-expand
 
 [dot_expand]
-enabled = true
+# enabled = true  # Expand ... / .... into ../.. / ../../..
 
 [abbreviations]
 L = "| less"
@@ -30,12 +51,8 @@ J = "| jq"
 Y = "| yq"
 G = "| grep"
 
-[history]
-# enabled = true  # Enable structured history store (history.tsv)
-# max_entries = 25000  # Maximum entries retained in history.tsv
-# scrub_secrets = true  # Skip storing commands containing secrets or tokens
-# drop_not_found = true  # Automatically remove exit-127 typos from history and stats
-# expand_historical = true  # Expand aliases in imported/historical entries
-dedup_bash_histfile = true  # Automatically deduplicate ~/.bash_history on startup (opt-in)
-# ignore = []  # Extra glob patterns to exclude from history
-# prefer_session = true  # Prefer current-session history before shared history on Up-arrow
+# [colors]
+# Override individual token styles (hex "#RRGGBB", named "bold cyan", or SGR "1;36").
+# Unset entries inherit from the active theme (Omarchy colors.toml or ANSI defaults).
+# command = "green"
+# ghost = "gray"
