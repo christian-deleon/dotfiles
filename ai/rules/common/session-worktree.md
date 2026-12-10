@@ -10,10 +10,12 @@ This session is pinned to the worktree you are running in:
 - **Write, commit, checkout, install, and verify only there.** Relative paths
   and tool edits resolve under that root.
 - **Sibling worktrees and the project's primary checkout are off-limits for
-  writes** — even when an absolute path, a search hit, or a past message points
-  at them. Reading another tree for comparison is fine; changing it is not.
-- **Do not `cd` into another worktree and keep working there.** If a command
-  must run elsewhere, return to this root afterward.
+  accidental writes** — even when an absolute path, a search hit, or a past
+  message points at them. Reading another tree for comparison is fine;
+  changing it without explicit user approval is not.
+- **Explicit user permission overrides the pin.** If the user explicitly asks
+  or authorizes you to edit a specific external path or repository, go ahead —
+  and return to this root afterward if a command had to `cd` elsewhere.
 - **Subagents inherit the pin.** Put this worktree root in every brief; do not
   let them invent or prefer sibling paths.
 - **If you discover you wrote elsewhere, stop and tell the user.** Do not
