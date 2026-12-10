@@ -1,15 +1,15 @@
 ---
 name: next-issue
-description: Start a session by picking the next issue to work on from the current repo's tracker (GitHub, Gitea, GitLab): highest priority group first, oldest issue within it, skipping issues another window already has. Use for /next-issue, 'what should I work on', or 'pick an issue'.
+description: Start a session by picking the next issue to work on from the current repo's tracker (GitHub, Gitea, GitLab): highest priority group first, bugs before features, then oldest issue, skipping issues another window already has. Use for /next-issue, 'what should I work on', or 'pick an issue'.
 argument-hint: "[priority label prefix, default: priority]"
 user-invocable: true
 ---
 
-# /next-issue — pick the oldest issue in the highest priority group
+# /next-issue — pick the next issue by priority, type, and age
 
 The user opens a session in a project and wants the tracker to decide what to
 work on: group the open issues by priority, take the highest group, and within
-it take the issue that has been open the longest. The job is to find that one
+it put bugs before features and take the one that has been open the longest. The job is to find that one
 issue, show it, and stop for a go-ahead. Nothing in the tracker changes.
 
 The most common failure is inventing a priority order the repo does not
@@ -89,8 +89,11 @@ Then, with the Bash tool:
 1. Put each issue in the group of its highest-ranked priority label. An issue
    with two priority labels counts in the higher one.
 2. Issues with no priority label form a last group, "unprioritized".
-3. Take the first non-empty group in rank order. Within it, sort by creation
-   timestamp ascending and take the first.
+3. Take the first non-empty group in rank order. Within it, sub-group by type
+   from the issue's labels — bugs first (e.g. `bug`, `type/bug`, `kind/bug`),
+   then features/enhancements (e.g. `feature`, `enhancement`, `type/feature`),
+   then any remaining issues — and sort each sub-group by creation timestamp
+   ascending. Take the first issue.
 
 Prefer issues nobody is assigned to; if the oldest in the group is assigned to
 someone else, mention it and pick the next oldest unassigned one as the
@@ -128,8 +131,8 @@ Report in plain sentences:
 - which group it came from and how many issues that group has
 - the issue's number, title, URL, age, and what it asks for
 - any issues skipped because another window already has them
-- the runner-up (next oldest in the group) in one line, in case the user wants
-  a different one
+- the runner-up (next issue in that sorted order) in one line, in case the user
+  wants a different one
 
 Then ask whether to start on it. Do not assign it, relabel it, comment, or
 start changing files until the user says go. Once they do, the work follows the
