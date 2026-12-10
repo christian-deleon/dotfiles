@@ -1,6 +1,6 @@
 ---
 name: agents-md
-description: Create, structure, audit, or prune a project's `AGENTS.md` (or `CLAUDE.md`) file — both layout and what content earns a spot. Use when asked to write an `AGENTS.md` or `CLAUDE.md`, set up agent instructions for a new project, or review and clean up an existing one. Not for `~/.dotfiles/ai/` global skills/rules (`agent-files`).
+description: Create, structure, audit, or prune a project's `AGENTS.md` file — both layout and what content earns a spot. Always use `AGENTS.md` only (never create `CLAUDE.md`, even if asked — Claude Code reads `AGENTS.md` natively). Use when asked to write, set up, review, or clean up `AGENTS.md` or `CLAUDE.md`. Not for `~/.dotfiles/ai/` (`agent-files`).
 ---
 
 # Structuring and Auditing `AGENTS.md`
@@ -48,7 +48,7 @@ Target **under 200 lines** — shorter is better, and skip the file altogether i
 
 - **Progressive disclosure with plain paths.** When a topic needs more than ~10 lines (architecture deep dive, deployment mechanics, schema reference), put it in `docs/<topic>.md` and add one row to a **Docs index** table in `AGENTS.md` saying when to read it. Use plain file paths, **never `@path` or `@[label](path)` imports** — Claude Code and Antigravity inline imports unconditionally, defeating progressive disclosure and counting toward Antigravity's 24 KB rule-file limit.
 - **Use nested `AGENTS.md` carefully.** Nested files should only *add* rules for their directory and **never contradict the parent** (Claude Code, OpenCode, and Antigravity combine files cumulatively without conflict resolution; only Grok documents deeper-wins). Do not put anything essential *only* in a nested file: Antigravity does not load subfolders below the workspace folder, and Grok documents only root → start folder.
-- **Never add `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` next to `AGENTS.md`.** Claude Code reads `AGENTS.md` natively, and ignores it when any of those files sits in the same or a parent directory.
+- **Use `AGENTS.md` only — never create `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md`.** Claude Code reads `AGENTS.md` natively when those files are absent, and silently ignores `AGENTS.md` if any of them sits in the same or a parent directory. If asked to write a `CLAUDE.md`, write `AGENTS.md` instead.
 - **Enforce exception-free rules with tools, not shouting.** Use direct, imperative prose ("Run X", "Never edit Y"). Stacking `CRITICAL` or `IMPORTANT` does not fix a rule that keeps getting ignored — rules that cannot have exceptions belong in a linter, CI check, or hook, with `AGENTS.md` pointing to the check.
 
 ## Minimal example
