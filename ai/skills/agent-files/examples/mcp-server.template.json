@@ -1,5 +1,5 @@
 {
-  "_comment": "Append entries like these to ~/.dotfiles/ai/mcp-servers.json.tpl (roster shape: command/args/env or type/url/headers); the installer converts them for Grok, OpenCode, and Claude. Enable per machine via the profile's mcp.enable. Secrets via op:// references (1Password CLI).",
+  "_comment": "Append entries like these to ~/.dotfiles/ai/mcp-servers.json.tpl (roster shape: command/args/env or type/url/headers); the installer converts them for Grok, OpenCode, Claude Code, and Antigravity. Enable per machine via the profile's mcp.enable. Secrets via op:// references (1Password CLI).",
 
   "stdio-with-secret": {
     "command": "npx",

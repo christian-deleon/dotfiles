@@ -71,7 +71,7 @@ Look at `~/.dotfiles/ai/skills/bash/SKILL.md` for tight examples.
 
 ## Portability — write the body harness-neutral
 
-Every skill in `~/.dotfiles/ai/skills/` is loaded by Grok, OpenCode, and Claude Code. Write the body for "the agent":
+Every skill in `~/.dotfiles/ai/skills/` is loaded by Grok, OpenCode, Claude Code, and Antigravity CLI. Write the body for "the agent":
 
 | Do this | Not this |
 |---|---|

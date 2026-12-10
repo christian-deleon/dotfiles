@@ -132,7 +132,7 @@ Keys: `read`, `edit`, `glob`, `grep`, `list`, `bash`, `task`, `external_director
 
 ## Portability — system prompts must be tool-agnostic
 
-The markdown body becomes the system prompt in all three harnesses (OpenCode via the generator). Write it for "the agent":
+The markdown body becomes the system prompt in all four harnesses (OpenCode via the generator). Write it for "the agent":
 
 | Do this | Not this |
 |---|---|

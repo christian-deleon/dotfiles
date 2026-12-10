@@ -6,16 +6,17 @@ The most common AI failure mode is putting skill-shaped content into rules. A ru
 
 ## How the harnesses load instructions
 
-| Source path | Grok | OpenCode | Claude Code |
-|---|---|---|---|
-| `~/.grok/AGENTS.md` | yes (user-level; `dot agent env` link) | no | no |
-| `~/.grok/rules/*.md` | yes (flattened from `ai/rules/**`) | no | no |
-| `~/.config/opencode/AGENTS.md` | no | yes (`dot agent env` link) | no |
-| `opencode.json` `instructions: [...]` | no | yes (installer writes `ai/rules/**/*.md` paths) | no |
-| `~/.claude/CLAUDE.md` | no | no | yes (user-level; `dot agent env` link) |
-| `~/.claude/rules/*.md` | no (compat off) | no | yes (flattened from `ai/rules/**`) |
-| Project `AGENTS.md` (walks repo root → cwd) | yes | yes | yes |
-| Project `AGENTS.override.md` | yes (Codex-style, dir-scoped) | no | no |
+| Source path | Grok | OpenCode | Claude Code | Antigravity |
+|---|---|---|---|---|
+| `~/.grok/AGENTS.md` | yes (`dot agent env`) | no | no | no |
+| `~/.grok/rules/*.md` | yes (flattened from `ai/rules/**`) | no | no | no |
+| `~/.config/opencode/AGENTS.md` | no | yes (`dot agent env`) | no | no |
+| `opencode.json` `instructions: [...]` | no | yes (installer writes `ai/rules/**/*.md` paths) | no | no |
+| `~/.claude/CLAUDE.md` | no | no | yes (`dot agent env`) | no |
+| `~/.claude/rules/*.md` | no (compat off) | no | yes (flattened from `ai/rules/**`) | no |
+| `~/.gemini/config/AGENTS.md` | no | no | no | yes (`dot agent env`) |
+| `~/.gemini/config/rules/*.md` | no | no | no | yes (`always_on` `@`-include stubs) |
+| Project `AGENTS.md` | yes (start dir upward) | yes (start dir upward + nested on read/list) | yes (start dir upward + nested on read) | yes (workspace root upward; no subfolders below) |
 
 Claude loads `~/.claude/rules/` files with no `paths:` frontmatter in every session. **Don't author a project `CLAUDE.md`.** If one sits beside `AGENTS.md`, Claude Code reads only the `CLAUDE.md`. Foreign repos may still have them — migrate to `AGENTS.md` (`dot agent` already does this).
 
@@ -76,7 +77,7 @@ This repo's `ai/rules/` is intentionally small — skills do almost everything. 
 
 ## Project-level rules
 
-For one repo (not in dotfiles), write **`AGENTS.md`** at the project root. All four harnesses auto-load it. Nested `AGENTS.md` in subdirs accumulate; deeper files win on conflict.
+For one repo (not in dotfiles), write **`AGENTS.md`** at the project root. All four harnesses auto-load it. Nested `AGENTS.md` files should only add rules for their directory and never contradict the parent (only Grok documents deeper-wins; Claude Code, OpenCode, and Antigravity combine files cumulatively without conflict resolution), and nothing essential should live only in a nested file (Antigravity and Grok do not load subfolders below the start folder).
 
 Don't add a `CLAUDE.md` that `@AGENTS.md`. If a foreign project already has `CLAUDE.md` and no `AGENTS.md`, leave it — Grok still recognizes the filename even with Claude *compat dirs* off (generic top-level `CLAUDE.md` stays recognized). Prefer `AGENTS.md` for anything new.
 
@@ -97,15 +98,20 @@ Globs and remote URLs (5s timeout) work. The installer already injects `ai/rules
 
 ### Grok
 - Home rules: `~/.grok/rules/*.md` then `~/.grok/AGENTS.md`.
-- Project: every directory from repo root to cwd; `AGENTS.md` / `AGENTS.override.md`.
+- Project: loads `AGENTS.md` from the start folder upward; does not load subfolders below the start folder.
 - Flattened install — two source files named `conventions.md` in different categories collide.
 
 ### OpenCode
 - Rules arrive via `instructions: [...]`, not a rules dir.
-- Project `AGENTS.md` walks up from cwd to repo root.
+- Project `AGENTS.md` walks upward from the start folder to home (or project root outside home), and loads nested files when reading or listing in their folder.
 
 ### Claude Code
 - Home rules: `~/.claude/rules/*.md` then `~/.claude/CLAUDE.md`. Same flattening collision as Grok.
+- Project `AGENTS.md` walks upward from the start folder (past repo root) and loads nested files when reading into their folder; ignored if `CLAUDE.md` or `CLAUDE.local.md` exists in the same or a parent folder.
+
+### Antigravity
+- Home rules: `~/.gemini/config/rules/*.md` (`always_on` `@`-include stubs) and `~/.gemini/config/AGENTS.md`.
+- Project `AGENTS.md` loads from the workspace folder upward; does not load subfolders below the workspace folder.
 
 ## Editing rules
 

@@ -11,6 +11,7 @@ The most common AI failure mode here is reaching for a dedicated commands file w
 | **Grok** | User-invocable skill at `ai/skills/<name>/SKILL.md` → `/<name>` |
 | **OpenCode** | Same skill via its skill link; also has a native `commands/` dir we do **not** grow |
 | **Claude Code** | Same skill via `~/.claude/skills/<name>` → `/<name>`; native `commands/` dir not grown either |
+| **Antigravity** | Same skill via `~/.gemini/config/skills/<name>` → `/<name>` |
 
 `ai/commands/` is gone on purpose. Don't recreate it. See [`examples/command.template.md`](examples/command.template.md) only as a **prompt-template** example to paste into a skill body.
 
@@ -66,7 +67,7 @@ For this setup, **normal skills are the default**. User-only is the exception.
 ### Grok
 - No separate commands directory. `/<skill-name>` is the slash command.
 - Collisions with built-ins get a qualified name (`/user:commit`).
-- `user-invocable: false` hides it from the slash menu but the model can still invoke it. That's the opposite of `disable-model-invocation`.
+- `user-invocable: false` hides the skill from both the user and the model (unlike Claude Code, where `user-invocable: false` only hides it from the slash menu).
 
 ### OpenCode
 - Native `command/` / `commands/` dirs exist; we don't install into them.
