@@ -16,3 +16,8 @@ When the change **is** logic, load and follow the `test-driven-development`
 skill: derive expected values from an independent source of truth (never from
 the planned implementation), confirm a real red run before editing production
 code, then implement minimal green code and run the suite.
+
+This starts at the plan, before any code exists. A plan for logic work puts
+each step's failing test, and the red run that proves it fails, ahead of that
+step's implementation. Each test lands in the same commit as the code it
+covers. No trailing test step and no separate test commit.
