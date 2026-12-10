@@ -1,6 +1,6 @@
 ---
 name: kubernetes
-description: Modern Kubernetes — manifest authoring, workloads, networking, security, debugging. Use when editing YAML under `manifests/`, `k8s/`, `kustomize/`, or for prompts about kubectl, RKE2, EKS, Deployment/Service/Ingress/HPA/RBAC/NetworkPolicy, Cilium, Traefik, Kyverno, cert-manager. Defers Helm to `helm`, IaC to `terraform`, GitOps to `flux`, inner-loop to `skaffold`. Routes cluster reads via `kubernetes-mcp`.
+description: Modern Kubernetes — manifests, workloads, networking, security, debugging. Use for YAML under `manifests/`, `k8s/`, `kustomize/`, or prompts about kubectl, RKE2, EKS, Deployment/Service/Ingress/HPA/RBAC/NetworkPolicy, Cilium, Traefik, Kyverno, cert-manager. Defers Helm to `helm`, IaC to `terraform`, GitOps to `flux`, inner-loop to `skaffold`, live reads to `kubernetes-mcp`.
 ---
 
 # Kubernetes
