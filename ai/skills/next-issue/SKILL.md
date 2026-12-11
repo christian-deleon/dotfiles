@@ -1,6 +1,6 @@
 ---
 name: next-issue
-description: Start a session by picking the next issue to work on from the current repo's tracker (GitHub, Gitea, GitLab): highest priority group first, bugs before features, then oldest issue, skipping issues another window already has. Use for /next-issue, 'what should I work on', or 'pick an issue'.
+description: Start a session by picking the next issue to work on from the current repo's tracker (GitHub, Gitea, GitLab): highest priority group first, bugs before features, then oldest issue, skipping issues another window already has; once approved, checks whether it is already fixed and recommends next steps. Use for /next-issue, 'what should I work on', or 'pick an issue'.
 argument-hint: "[priority label prefix, default: priority]"
 user-invocable: true
 ---
@@ -13,9 +13,10 @@ it put bugs before features and take the one that has been open the longest. The
 issue, show it, and stop for a go-ahead. Nothing in the tracker changes, and
 the window is not labeled with the issue until the user approves it.
 
-This skill only recommends. It never works the issue: no reading the repo's
-code, no reproducing, no diagnosing, no proposing a fix or plan. Everything
-you say about the issue comes from its own text.
+Until the user approves an issue, this skill only recommends: no reading the
+repo's code, no reproducing, no diagnosing, no proposing a fix or plan.
+Everything you say about the issue comes from its own text. Once they approve,
+step 6 investigates it, still without changing anything.
 
 The most common failure is inventing a priority order the repo does not
 define. Trackers here express priority in labels, and the order comes from the
@@ -167,5 +168,46 @@ When the user says go on an issue (this one or another they name), claim it:
    wto title "#<n> <few words of the title>"
    ```
 
-From there the work follows the project's normal rules, including branch
-naming for the issue number.
+Then go straight on to step 6. The go covers it; do not ask again.
+
+## 6. Check it is still a problem, then recommend
+
+This step reads and runs; it does not edit files, create the branch, or touch
+the tracker.
+
+1. **Already fixed?** Before digging into the problem, look for a fix that
+   already landed:
+   - the issue's state and comments (closed while you waited, "fixed in …")
+   - pull or merge requests that reference it: `gh issue view <n> --json
+     closedByPullRequestsReferences`; elsewhere, search PRs/MRs in any state
+     for `#<n>`
+   - commits: `git fetch`, then `git log --oneline <remote>/<default> --grep
+     '#<n>'`, and commits since the issue was opened that touch what it names
+     (`--since <created> -- <paths>`)
+   - the current code on the default branch: does what the issue describes
+     still exist?
+2. **Still a problem?** Confirm it on the current code. Reproduce it only when
+   that is cheap and harmless (nothing that changes the system, the tracker,
+   or remote state); otherwise trace it in the code. Make no assumptions:
+   every claim cites evidence (a `file:line`, a command and its output, or a
+   quote from the issue). Say what you could not confirm instead of guessing.
+   Where the issue is unclear about what is wanted, that is a question for the
+   user, not something to decide.
+
+Report:
+
+- **Status:** already fixed, partly fixed, still a problem, or can't tell, with
+  the evidence in a sentence or two.
+- **What I found:** confirmed facts with their evidence, then anything not
+  confirmed, labeled so.
+- **Open questions:** only what the user must decide or the issue leaves
+  unclear. Leave it out when there are none.
+- **Recommendation:** what you would do and why, the files or areas it
+  touches, and how it would be verified. Name an alternative only when it is a
+  real fork.
+
+If it is already fixed, recommend closing it and show a draft comment citing
+the fix; do not close or comment yourself.
+
+Then stop for a go on the recommendation. From there the work follows the
+project's normal rules, including branch naming for the issue number.
