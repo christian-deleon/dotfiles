@@ -190,6 +190,8 @@ Read the three issues you will show fully (body and comments):
 Answer in plain sentences, in two sections separated by a horizontal rule:
 
 ```markdown
+### Next issue · <owner/repo>
+
 **1. #n Title** (recommended) · <URL> · opened <age>
 
 <Two or three sentences on what the issue asks for, from its own text.>
@@ -214,6 +216,10 @@ window, pull request, or branch that has it or that it would collide with, and
 why; any possible conflict you could not settle; any local branch carrying an
 issue number with no window>
 ```
+
+Start with the heading line exactly as shown: no other title, greeting, or
+comment before or after it. Progress notes while you work stay out of the
+answer.
 
 The sorted order is the default, not the final word. Order the issues step 4
 does not skip yourself, keeping the sorted order unless the issues' own text
