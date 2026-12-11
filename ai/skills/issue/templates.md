@@ -33,9 +33,6 @@ What should happen instead.
 ## What we know
 - `path/file.ext:42` — suspected cause or relevant code
 - Approaches already ruled out
-
-## Done when
-- The failing case passes; no regression in …
 ```
 
 ## Feature
@@ -53,9 +50,6 @@ Only what the conversation settled. Alternatives considered and why they lost.
 ## Open questions
 Decisions still to make — don't resolve them here.
 
-## Done when
-- Observable acceptance criteria
-
 ## Out of scope
 - Boundaries the conversation drew
 ```
@@ -71,9 +65,6 @@ What changes, at the level of files, components, or steps.
 
 ## Notes
 - `path/file.ext:42` — relevant code, constraints, gotchas found
-
-## Done when
-- Concrete finish line (old path removed, tests green, docs updated…)
 ```
 
 ## Tracking (parent of a split)
@@ -88,9 +79,6 @@ The overall outcome and why.
 
 ## Open questions
 Things the conversation didn't settle that affect the split.
-
-## Done when
-- All pieces closed, plus any end-to-end check
 ```
 
 Each child of a tracking issue uses the Bug, Feature, or Task template and
