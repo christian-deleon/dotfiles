@@ -238,6 +238,9 @@ number (`**2. \*#89 Title**`): a conflict step 4 could not settle, or overlap
 with another of the shown options. Escape it, or the terminal reads it as
 emphasis. The Reasoning says what each flag is about.
 
+If an issue is thin (no reproduction, no clear scope or done condition), say
+so in its summary; do not fill the gaps yet.
+
 Summarize what each issue says, not what you think is wrong. Do not open source
 files, run commands against the project, or speculate about causes or fixes,
 even when the issue is a bug whose cause looks obvious. Investigation starts
@@ -265,6 +268,18 @@ Then go straight on to step 6. The go covers it; do not ask again.
 This step reads and runs; it does not edit files, create the branch, or touch
 the tracker.
 
+Treat the issue as a lead, not a spec. Issues are often filed in a hurry in the
+middle of other work: the text may be a guess, describe a symptom rather than
+the cause, miss steps or scope, or rest on code that has since changed.
+
+- **Context:** find what was going on when it was filed: commits, branches,
+  and pull requests around its creation time (`git log --since --until`), and
+  any issue, commit, or file it names.
+- **Claims:** check each one against the current code; say which held up,
+  which did not, and which you could not check.
+- **Gaps:** look for what it leaves out: other places with the same problem,
+  how to reproduce it, and what done looks like.
+
 1. **Already fixed?** Before digging into the problem, look for a fix that
    already landed:
    - the issue's state and comments (closed while you waited, "fixed in …")
@@ -288,8 +303,8 @@ Report:
 
 - **Status:** already fixed, partly fixed, still a problem, or can't tell, with
   the evidence in a sentence or two.
-- **What I found:** confirmed facts with their evidence, then anything not
-  confirmed, labeled so.
+- **What I found:** confirmed facts with their evidence; where the issue was
+  wrong or incomplete; then anything not confirmed, labeled so.
 - **Open questions:** only what the user must decide or the issue leaves
   unclear. Leave it out when there are none.
 - **Recommendation:** what you would do and why, the files or areas it
@@ -297,7 +312,8 @@ Report:
   real fork.
 
 If it is already fixed, recommend closing it and show a draft comment citing
-the fix; do not close or comment yourself.
+the fix; do not close or comment yourself. When the issue was thin or wrong,
+also show a draft of an updated issue body with what you found; do not post it.
 
 Then stop for a go on the recommendation. From there the work follows the
 project's normal rules, including branch naming for the issue number.
