@@ -10,7 +10,8 @@ user-invocable: true
 The user opens a session in a project and wants the tracker to decide what to
 work on: group the open issues by priority, take the highest group, and within
 it put bugs before features and take the one that has been open the longest. The job is to find that one
-issue, show it, and stop for a go-ahead. Nothing in the tracker changes.
+issue, show it, and stop for a go-ahead. Nothing in the tracker changes, and
+the window is not labeled with the issue until the user approves it.
 
 This skill only recommends. It never works the issue: no reading the repo's
 code, no reproducing, no diagnosing, no proposing a fix or plan. Everything
@@ -121,18 +122,12 @@ check `git branch --list` for a local branch with that number and no window,
 and mention it rather than treating it as taken.
 
 Walk down the sorted list, then down the groups, and take the first issue that
-is not taken. If every open issue is taken, say so and stop.
+is not taken. If every open issue is taken, say so and stop. Name every issue
+you skipped and the window that has it, so the user can see why the oldest one
+was passed over.
 
-As soon as you settle on one, mark it so the next window skips it:
-
-```bash
-wto title "#<n> <few words of the title>"
-```
-
-Then run `wto ls --json` once more. If another window's label or branch now
-carries the same number (two windows picked at the same moment), give it up:
-move to the next untaken issue and relabel. Name every issue you skipped and the
-window that has it, so the user can see why the oldest one was passed over.
+Do not label this window yet. A recommendation is not a claim: the window
+takes an issue only once the user says go (step 5).
 
 ## 5. Show it and wait
 
@@ -158,8 +153,19 @@ files, run commands against the project, or speculate about causes or fixes,
 even when the issue is a bug whose cause looks obvious. Investigation starts
 only after the user says go.
 
-Then ask whether to start on it. If the user picks a different issue, relabel
-the window with that one; if they want none, run `wto title --clear`. Do not
-assign it, relabel it, comment, or
-start changing files until the user says go. Once they do, the work follows the
-project's normal rules, including branch naming for the issue number.
+Then ask whether to start on it, and stop. Do not label the window, assign
+the issue, relabel it, comment, or change files until the user says go.
+
+When the user says go on an issue (this one or another they name), claim it:
+
+1. Run `wto ls --json` again. If another window's label or branch now carries
+   that number, it was claimed while you waited: say which window has it and
+   offer the next untaken issue instead.
+2. Otherwise label this window so other windows skip it:
+
+   ```bash
+   wto title "#<n> <few words of the title>"
+   ```
+
+From there the work follows the project's normal rules, including branch
+naming for the issue number.
