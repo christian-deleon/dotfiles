@@ -18,6 +18,9 @@ repo's code, no reproducing, no diagnosing, no proposing a fix or plan.
 Everything you say about the issue comes from its own text. Once they approve,
 step 6 investigates it, still without changing anything.
 
+The user reads your answers instead of the issue: they have not opened it and
+will not. Every answer must make sense without it.
+
 The most common failure is inventing a priority order the repo does not
 define. Trackers here express priority in labels, and the order comes from the
 labels' own names. Read them, do not guess.
@@ -277,6 +280,9 @@ the cause, miss steps or scope, or rest on code that has since changed.
   any issue, commit, or file it names.
 - **Claims:** check each one against the current code; say which held up,
   which did not, and which you could not check.
+- **Proposals:** a fix or set of options in the issue is a quick first take,
+  not the menu. Weigh each against what you found, and add a better one when
+  the evidence points to it.
 - **Gaps:** look for what it leaves out: other places with the same problem,
   how to reproduce it, and what done looks like.
 
@@ -307,8 +313,12 @@ Answer in plain sentences, in this layout:
 **Status:** <already fixed, partly fixed, still a problem, or can't tell>.
 <One or two sentences with the key evidence.>
 
-**Recommendation:** <what you would do and why, the files or areas it touches,
-and how it would be verified. An alternative only when it is a real fork.>
+**Options:**
+1. <a plain name, what it does, and what it costs>
+2. <...>
+
+**Recommendation:** <which option or what you would do, and why; the files or
+areas it touches, and how it would be verified.>
 
 **Open questions:**
 1. <only what the user must decide or the issue leaves unclear>
@@ -329,9 +339,12 @@ issue); what it left out; anything not confirmed, labeled so>
 issue was thin or wrong>
 ```
 
-Start with the heading line exactly as shown. Leave out **Open questions** and
-**Draft for the tracker** when there is nothing for them. If it is already
-fixed, recommend closing it. Never post the draft or close the issue yourself.
+Start with the heading line exactly as shown. Leave out **Options** when there
+is only one sensible way forward, and **Open questions** and **Draft for the
+tracker** when there is nothing for them. Never point at the issue by its own
+labels ("option A", "the issue's example") without saying what they are. If it
+is already fixed, recommend closing it. Never post the draft or close the issue
+yourself.
 
 Then stop for a go on the recommendation. From there the work follows the
 project's normal rules, including branch naming for the issue number.
