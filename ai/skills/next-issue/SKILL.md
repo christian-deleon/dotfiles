@@ -177,7 +177,7 @@ takes an issue only once the user says go (step 5).
 
 ## 5. Show it and wait
 
-Read the picked issue fully (body and comments):
+Read the three issues you will show fully (body and comments):
 
 | Tool | Read one |
 |---|---|
@@ -186,22 +186,45 @@ Read the picked issue fully (body and comments):
 | `glab` | `glab issue view <n> -R owner/repo --comments` |
 | `gitea` MCP | the issue read tool |
 
-Report in plain sentences:
+Answer in plain sentences, in two sections separated by a horizontal rule:
 
-- which group it came from and how many issues that group has
-- the issue's number, title, URL, age, and what it asks for
-- any issues skipped because another window, an open pull or merge request,
-  or a pushed branch has them or would collide with them, and any possible
-  conflict you could not settle
-- the runner-up (next issue in that sorted order) in one line, in case the user
-  wants a different one
+```markdown
+**1. #n Title** (recommended) · <URL> · opened <age>
 
-Summarize what the issue says, not what you think is wrong. Do not open source
+<Two or three sentences on what the issue asks for, from its own text.>
+
+**2. #n Title** · <URL> · opened <age>
+
+<Two or three sentences on what the issue asks for.>
+
+**3. #n Title** · <URL> · opened <age>
+
+<Two or three sentences on what the issue asks for.>
+
+<Ask whether to start on 1, or on 2 or 3.>
+
+---
+
+### Reasoning
+
+<the priority group it came from and how many issues that group has; why this
+one leads it (bug before feature, oldest); every issue skipped, with the
+window, pull request, or branch that has it or that it would collide with, and
+why; any possible conflict you could not settle; any local branch carrying an
+issue number with no window>
+```
+
+Items 2 and 3 are the next untaken issues in the sorted order. Show fewer
+items when fewer untaken issues are left. Write the items as bold-numbered
+paragraphs, not a Markdown list: the terminal drops the blank line between list
+items, so each summary runs into the next title.
+
+Summarize what each issue says, not what you think is wrong. Do not open source
 files, run commands against the project, or speculate about causes or fixes,
 even when the issue is a bug whose cause looks obvious. Investigation starts
 only after the user says go.
 
-Then ask whether to start on it, and stop. Do not label the window, assign
+After asking, stop. Do not label the window, assign
 the issue, relabel it, comment, or change files until the user says go.
 
 When the user says go on an issue (this one or another they name), claim it:
