@@ -12,6 +12,10 @@ work on: group the open issues by priority, take the highest group, and within
 it put bugs before features and take the one that has been open the longest. The job is to find that one
 issue, show it, and stop for a go-ahead. Nothing in the tracker changes.
 
+This skill only recommends. It never works the issue: no reading the repo's
+code, no reproducing, no diagnosing, no proposing a fix or plan. Everything
+you say about the issue comes from its own text.
+
 The most common failure is inventing a priority order the repo does not
 define. Trackers here express priority in labels, and the order comes from the
 labels' own names. Read them, do not guess.
@@ -148,6 +152,11 @@ Report in plain sentences:
 - any issues skipped because another window already has them
 - the runner-up (next issue in that sorted order) in one line, in case the user
   wants a different one
+
+Summarize what the issue says, not what you think is wrong. Do not open source
+files, run commands against the project, or speculate about causes or fixes,
+even when the issue is a bug whose cause looks obvious. Investigation starts
+only after the user says go.
 
 Then ask whether to start on it. If the user picks a different issue, relabel
 the window with that one; if they want none, run `wto title --clear`. Do not
