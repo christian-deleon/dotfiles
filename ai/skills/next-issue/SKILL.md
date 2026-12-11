@@ -1,15 +1,15 @@
 ---
 name: next-issue
-description: Start a session by picking the next issue to work on from the current repo's tracker (GitHub, Gitea, GitLab): highest priority group first, bugs before features, then oldest issue, skipping issues already being worked on (another window, an open pull or merge request, a pushed branch) or that would conflict with that work; once approved, checks whether it is already fixed and recommends next steps. Use for /next-issue, 'what should I work on', or 'pick an issue'.
+description: Start a session by picking the next issue to work on from the current repo's tracker (GitHub, Gitea, GitLab): highest priority group first, then judgment within it, skipping issues already being worked on (another window, an open pull or merge request, a pushed branch) or that would conflict with that work; once approved, checks whether it is already fixed and recommends next steps. Use for /next-issue, 'what should I work on', or 'pick an issue'.
 argument-hint: "[priority label prefix, default: priority]"
 user-invocable: true
 ---
 
-# /next-issue — pick the next issue by priority, type, and age
+# /next-issue — pick the next issue by priority, then judgment
 
 The user opens a session in a project and wants the tracker to decide what to
 work on: group the open issues by priority, take the highest group, and within
-it put bugs before features and take the one that has been open the longest. The job is to find that one
+it judge which issue matters most next. The job is to find that one
 issue, show it, and stop for a go-ahead. Nothing in the tracker changes, and
 the window is not labeled with the issue until the user approves it.
 
@@ -93,20 +93,27 @@ Note the JSON field names differ slightly by CLI: `gh` uses `createdAt` (with
 `labels[].name`), `gt` uses `created_at` (with `labels[].name`), and `glab`
 uses `iid`, `created_at`, `web_url`, and string `labels`.
 
-Then, with the Bash tool:
+Then group them with the Bash tool and order the top group yourself:
 
 1. Put each issue in the group of its highest-ranked priority label. An issue
    with two priority labels counts in the higher one.
 2. Issues with no priority label form a last group, "unprioritized".
-3. Take the first non-empty group in rank order. Within it, sub-group by type
-   from the issue's labels — bugs first (e.g. `bug`, `type/bug`, `kind/bug`),
-   then features/enhancements (e.g. `feature`, `enhancement`, `type/feature`),
-   then any remaining issues — and sort each sub-group by creation timestamp
-   ascending. Take the first issue.
+3. Take the first non-empty group in rank order and order it by judgment, not
+   by a fixed type ranking. Projects name types differently (`type/chore`,
+   `kind/cleanup`, `docs`, or none at all), so read the repo's type labels and
+   their descriptions for what each means here. First comes what costs most
+   to leave undone, judged from each issue's title, labels and text:
+   - something broken before new capability or upkeep, whatever the repo
+     calls those
+   - work that unblocks other open issues before work that unblocks nothing
+   - work on the project's core purpose (README, `AGENTS.md`, open milestones)
+     before side work
 
-Prefer issues nobody is assigned to; if the oldest in the group is assigned to
-someone else, mention it and pick the next oldest unassigned one as the
-suggestion.
+   Age breaks ties. You must be able to explain the order in a sentence. Never
+   let a type rank above another just because of its name.
+
+Prefer issues nobody is assigned to; if the first in the order is assigned to
+someone else, mention it and suggest the next unassigned one.
 
 ## 4. Skip issues already in progress or that would conflict
 
@@ -171,12 +178,12 @@ the candidate would touch.
   show it as option 2 or 3 with its flag, or name it in the Reasoning, and say
   which window or pull request it might collide with and why it is unclear.
 
-Walk down the sorted list, then down the groups, and take the first issue that
+Walk down the ordered list, then down the groups, and take the first issue that
 is neither taken nor conflicting. Skipping many issues is fine; recommending
 one that collides with work in progress is not. If none is left, say so and
 stop. Name every issue you skipped, the window, pull request, or branch that
 has it or that it would collide with, and why, so the user can see why the
-oldest one was passed over.
+first one was passed over.
 
 Do not label this window yet. A recommendation is not a claim: the window
 takes an issue only once the user says go (step 5).
@@ -216,7 +223,7 @@ Answer in plain sentences, in two sections separated by a horizontal rule:
 ### Reasoning
 
 <the priority group it came from and how many issues that group has; the
-sorted order, and why yours differs if it does; every issue skipped, with the
+order you judged within that group and what it rests on; every issue skipped, with the
 window, pull request, or branch that has it or that it would collide with, and
 why; any possible conflict you could not settle; any local branch carrying an
 issue number with no window>
@@ -226,14 +233,14 @@ Start with the heading line exactly as shown: no other title, greeting, or
 comment before or after it. Progress notes while you work stay out of the
 answer.
 
-The sorted order is the default, not the final word. Order the issues step 4
-does not skip yourself, keeping the sorted order unless the issues' own text
-gives a concrete reason to change it: one blocks or must land before another,
+Step 3 ordered the issues before you read them in full. Keep that order for
+the issues step 4 does not skip unless their full text gives a concrete reason
+to change it: one blocks or must land before another,
 or one cannot start until the user makes a decision another does not need. An
 issue further down that explicitly blocks a leading one may go first. Item 1 is
 your recommendation and never carries a conflict flag: when the leading issue
 has a possible conflict, recommend the next one that has none. Whenever your
-order differs from the sorted one, the Reasoning says so and why. Show fewer
+order differs from step 3's, the Reasoning says so and why. Show fewer
 items when fewer than three are left. Write the items as bold-numbered
 paragraphs, not a Markdown list: the terminal drops the blank line between list
 items, so each summary runs into the next title.
