@@ -62,7 +62,7 @@
           "id": "arn:aws:bedrock:us-east-1:{env:BEDROCK_AWS_ACCOUNT_ID}:inference-profile/global.anthropic.claude-sonnet-5-5",
           "name": "deleon-claude-sonnet-5.5",
           "cost": { "input": 2, "output": 10, "cache_read": 0.1, "cache_write": 2.5 },
-          "limit": { "context": 200000, "output": 64000 },
+          "limit": { "context": 1000000, "input": 200000, "output": 64000 },
           "variants": {
             "low": {
               "additionalModelRequestFields": {
@@ -125,7 +125,7 @@
           "id": "arn:aws:bedrock:us-east-1:{env:BEDROCK_AWS_ACCOUNT_ID}:inference-profile/us.anthropic.claude-opus-5-5",
           "name": "deleon-claude-opus-5.5",
           "cost": { "input": 4.4, "output": 22, "cache_read": 0.22, "cache_write": 5.5 },
-          "limit": { "context": 200000, "output": 64000 },
+          "limit": { "context": 1000000, "input": 200000, "output": 64000 },
           "variants": {
             "low": {
               "additionalModelRequestFields": {
@@ -237,7 +237,7 @@
           "modelID": "us-gov.xai.grok-4.7",
           "name": "work-grok-4.7",
           "cost": { "input": 2.64, "output": 7.92, "cache": { "read": 0.66 } },
-          "limit": { "context": 200000, "output": 32000 },
+          "limit": { "context": 500000, "input": 200000, "output": 32000 },
           "variants": [
             {
               "id": "low",
@@ -276,7 +276,7 @@
       }
     }
   },
-  "compaction": { "buffer": "1%" },
+  "compaction": { "buffer": "5%" },
   "permissions": [
     { "action": "atlassian_*", "resource": "*", "effect": "ask" },
     { "action": "atlassian_jira_get_*", "resource": "*", "effect": "allow" },
