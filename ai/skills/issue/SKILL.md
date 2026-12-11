@@ -65,6 +65,9 @@ tell the user, don't retry).
 - **Labels:** list existing labels and use only ones that clearly fit. Where
   the project uses scoped labels (`type/`, `area/`, `priority/`), give the issue
   one `type/` and the `area/` it belongs to. Never create labels.
+- **Priority labels:** list them with their descriptions; the descriptions are
+  the repo's definition of each level. Choose one by the rules in
+  [Choosing a priority](#choosing-a-priority).
 - **Assignee:** only when the project profile's `Issues:` line says who takes
   an issue of this kind (for example the owner's own work, assigned to them).
 
@@ -132,6 +135,45 @@ list open questions in the parent instead.
 For an update to an existing issue, draft only the comment: what's new since
 the issue was written, in the same style as its template's "What we know" or "Notes" section.
 
+### Choosing a priority
+
+Priority decides what gets worked on next (`/next-issue` picks by it), so a
+wrong level misdirects real work. It is a judgment to argue from evidence, never
+a default. Skip this only when the repo has no priority labels.
+
+Weigh, in this order:
+
+1. **Severity.** Who is affected and how badly: data loss, security, a broken
+   install or core workflow, or a cosmetic or rare-path problem. Is there a
+   workaround? Use what the session established, not your own adjectives.
+2. **Fit with the project's goals.** Read what the project says it is for
+   (README, `AGENTS.md`, roadmap, open milestones) and what the user said in
+   this conversation. Work on the project's core purpose outranks a side
+   feature of equal severity.
+3. **Place in the backlog.** Priority is relative. Look at a few open issues at
+   each level and set this one where it belongs among them. Recent commits and
+   open milestones show the current focus, which counts as goal evidence. Being
+   recent is not a reason on its own.
+4. **Dependencies.** An issue that blocks another gets at least that issue's
+   priority.
+
+Guard against the usual biases:
+
+- **Salience.** The issue in front of you feels urgent because the session is
+  about it. Compare it with the backlog before you rank it above that backlog.
+- **The middle.** Do not choose medium or normal because it feels safe. It needs
+  the same reasons as any other level.
+- **Inflation.** The top level (critical, P0) is for what the repo's own
+  description says: broken now, needs work now. A bug alone does not qualify.
+
+In the draft, give the level with a one-line reason built from the points above.
+If the evidence does not settle the level (for example, between two levels with
+nothing to choose between them), ask the user one question with your lean,
+even on a direct project. Leaving the issue unlabeled ranks it last, which is
+also a choice. For a split, set each child's level on its own merits. When
+updating an existing issue, do not change its priority. If the new findings
+change its severity, propose the new level in the draft.
+
 ## 6. Show the draft and wait — unless the project says direct
 
 Whether the user reviews drafts depends on the project. Read its project
@@ -150,7 +192,7 @@ When reviewing, present before writing anything to the tracker; this covers
 updates as well as new issues:
 
 - Target: forge, `owner/repo`, tool
-- New issue: title, labels, full body
+- New issue: title, labels (with the priority reason), full body
 - Update: the existing issue's number, title and link, then the comment
 - For a split: the parent plus each child, in order, marking any piece that
   updates an existing issue instead
