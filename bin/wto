@@ -44,7 +44,8 @@ Usage: wto <command> [args]
   title <text...> | --clear    label this session's tmux window; the tab shows the label
                                (cut at 20 characters) in place of the branch name
 
-  claim define [<resource>...]  set (or print) the names claims may use
+  claim define                 print the names claims may use (the profile's
+                               Shared resources line, read from the default branch)
   claim take <resource>... [--note text]   take all of them, or queue (exit 2)
   claim free [<resource>...|--all] [--force]   free and hand over to the next waiter
   claim check <resource>...    exit 0 only if this worktree holds all of them
@@ -779,12 +780,48 @@ claims_write() {
     mv -- "$f.tmp" "$f"
 }
 
+# The names live in the committed profile so a clone or a move keeps them. An
+# in-repo profile is read from the default branch: the ledger is project-wide,
+# so every worktree must see one list, whatever it has checked out.
+claim_profile() {
+    local b path
+    if b=$(default_branch) && git cat-file -e "refs/heads/$b:.agents/profile.md" 2>/dev/null; then
+        git show "refs/heads/$b:.agents/profile.md"
+        return
+    fi
+    path=$(profile_path) || return 1
+    cat -- "$path"
+}
+
+# "- Shared resources: a, b, `c`; gate: ..." -> one name per line. Text after
+# the first ";" is the gate; "none" and prose such as "deploy/<service>" are no
+# names, and the prose is reported so a placeholder line cannot pass for a list.
+claim_names() {
+    { claim_profile 2>/dev/null || true; } | awk '
+        /^[[:space:]]*-[[:space:]]*Shared resources:/ {
+            sub(/^[^:]*:/, ""); sub(/;.*/, ""); gsub(/`/, "")
+            n = split($0, parts, ",")
+            for (i = 1; i <= n; i++) {
+                name = parts[i]
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "", name)
+                if (name == "" || name == "none") continue
+                if (name !~ "^[A-Za-z0-9._/@:+-]+$") {
+                    printf "wto: profile: \"%s\" in Shared resources is not a resource name; ignored\n", name > "/dev/stderr"
+                    continue
+                }
+                print name
+            }
+            exit
+        }' | sort -u
+}
+
 registry_check() {
-    local reg name
-    reg=$(claims_dir)/resources
-    [[ -s $reg ]] || return 0
+    local known name
+    known=$(claim_names)
+    [[ -n $known ]] || return 0
     for name in "$@"; do
-        grep -Fxq -- "$name" "$reg" || die "claim: unknown resource '$name' (known: $(paste -sd' ' "$reg"))"
+        grep -Fxq -- "$name" <<<"$known" \
+            || die "claim: unknown resource '$name' (known: $(paste -sd' ' - <<<"$known")); add it to the profile's Shared resources line"
     done
 }
 
@@ -997,11 +1034,9 @@ cmd_claim() {
 
     case $sub in
         define)
-            if ((${#names[@]} == 0)); then
-                [[ -s $(claims_dir)/resources ]] && cat -- "$(claims_dir)/resources"
-                return 0
-            fi
-            printf '%s\n' "${names[@]}" | sort -u >"$(claims_dir)/resources"
+            ((${#names[@]} == 0)) \
+                || die "claim define: names come from the profile's Shared resources line ($(profile_path || echo 'run /onboard')); edit it there"
+            claim_names
             ;;
         take)
             ((${#names[@]})) || die "claim take: name at least one resource"

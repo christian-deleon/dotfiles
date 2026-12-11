@@ -95,13 +95,20 @@ The profile block:
 - Merge to main: direct [, with push] | review-required (<how: e.g. the merge-request skill>)
 - Issues: <where they live>; priority: <what marks it>[; agents: <label>, <account>][; own work: assigned to <login>, names the branch]
 - Models: <job limits | the wtc skill's table>
-- Shared resources: <names>; gate: <entry point | none>
+- Shared resources: <name>, <name>, ... | none; gate: <entry point | none>
 - Branch naming: <pattern>
 - New work: issue and branch | branch | on request
 - Publish work: ask | auto
 - Deploy: <the skill or recipe that deploys and verifies | none>
 - Onboarded: <date>, dotfiles <short sha of ~/.dotfiles HEAD>
 ```
+
+`Shared resources:` is where `wto claim define` reads the claim names: the
+real names, comma-separated, up to the first `;`, which starts the gate. Each
+name is one word, with no placeholders: `deploy/api, deploy/web`, never
+`deploy/<service>`. Notes about a resource go after the `;`: a note in
+parentheses before it splits at its commas and drops the name with it. An in-repo profile is read from the default branch, so a
+change takes effect once it is merged there.
 
 `New work:` is how a session in a detached `wtc` folder starts a new effort once
 it is clear (the `detached-session-folders` rule): `issue and branch` files the
@@ -120,8 +127,6 @@ tracked, which `wtc` and `issue` then follow.
 
 Then any project-side additions, each with a one-line reason:
 
-- `wto claim define <names>` for the shared resources (stored in the project's
-  `.git`, not committed).
 - A gate in the deploy entry point, for example in a just recipe:
 
   ```bash
@@ -137,7 +142,6 @@ Then any project-side additions, each with a one-line reason:
 On a work project, leave out every addition that changes the project's files
 or its forge (skills, gates, the checks line, labels). List the ones you would
 have suggested, so the user can raise them by the project's own process.
-`wto claim define` stays: it writes only into the local `.git`.
 
 Show the whole draft and wait.
 
@@ -166,7 +170,6 @@ and write nothing.
   leaves the rest of that file as it is.
 - Set the profile's `Onboarded:` line to today and `git -C ~/.dotfiles rev-parse
   --short HEAD`, on a re-run too.
-- Run `wto claim define` if approved.
 - Apply the approved label changes as [labels.md](labels.md) describes.
 - Commit the profile where it was written: in the project like any change to
   it, or in the overlay submodule (always, on a work project).
