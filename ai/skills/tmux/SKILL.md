@@ -33,6 +33,10 @@ following says to. It acts in someone's live session.
 | Window | `@12` | Named after the live branch of its active pane (the folder when detached), so the name changes. A name with a dot (`fix-1.2`) is misread as `window.pane`. |
 | Pane | `%110` | Unique on its server, never reused while it runs. |
 
+To label your own window (what this session is doing), run `wto title <text>`;
+`wto title --clear` removes it. Never `tmux rename-window`: it hits the window in
+focus, not yours, and the name has to keep following the branch.
+
 Target panes and windows by id, never by `session:window` name. Ids come from
 `-P -F '#{pane_id}'` when you create something, or from a listing. Your own pane
 is `$TMUX_PANE`.

@@ -41,6 +41,8 @@ Usage: wto <command> [args]
   send <name> [--force] [-f file | message...]
                                deliver a message to another session, with the origin header
   header                       print the origin header for this session
+  title <text...> | --clear    label this session's tmux window; the label shows after
+                               the branch name, which keeps following the branch
 
   claim define [<resource>...]  set (or print) the names claims may use
   claim take <resource>... [--note text]   take all of them, or queue (exit 2)
@@ -618,6 +620,22 @@ cmd_header() {
         esac
     done
     caller_header
+}
+
+cmd_title() {
+    local clear=0
+    case ${1-} in
+        -h | --help) usage; return ;;
+        --clear) clear=1; shift ;;
+    esac
+    (($#)) && ((clear)) && die "title: --clear takes no text"
+    ((clear)) || (($#)) || die "title: give the text, or --clear"
+    [[ -n ${TMUX_PANE-} ]] || die "title: not inside tmux"
+    if ((clear)); then
+        tmux set-option -wu -t "$TMUX_PANE" @ai_title
+    else
+        tmux set-option -w -t "$TMUX_PANE" @ai_title "$*"
+    fi
 }
 
 # Deliver one message to one roster entry. Returns the documented exit code.
@@ -2823,6 +2841,7 @@ main() {
         profile) require git; cmd_profile "$@" ;;
         send) require jq git tmux; cmd_send "$@" ;;
         header) require jq git; cmd_header "$@" ;;
+        title) require tmux; cmd_title "$@" ;;
         claim) require jq git; cmd_claim "$@" ;;
         close) require jq git tmux; require_git; cmd_close "$@" ;;
         new) require jq git tmux; cmd_new "$@" ;;

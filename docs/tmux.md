@@ -69,6 +69,7 @@ At the top, on one line:
 - **Left:** the current session's windows; the current one is blue. A yellow
   **●** after a window name means an agent there finished its turn and is
   waiting on you. It clears when you go to that window.
+  Text after a **·** is a label an agent set with `wto title`.
 - **Right:** every session, the current one highlighted in blue, then
   `COPY`, `PREFIX` or `ZOOM` when one applies, then the host name.
 
