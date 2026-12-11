@@ -299,21 +299,39 @@ the cause, miss steps or scope, or rest on code that has since changed.
    Where the issue is unclear about what is wanted, that is a question for the
    user, not something to decide.
 
-Report:
+Answer in plain sentences, in this layout:
 
-- **Status:** already fixed, partly fixed, still a problem, or can't tell, with
-  the evidence in a sentence or two.
-- **What I found:** confirmed facts with their evidence; where the issue was
-  wrong or incomplete; then anything not confirmed, labeled so.
-- **Open questions:** only what the user must decide or the issue leaves
-  unclear. Leave it out when there are none.
-- **Recommendation:** what you would do and why, the files or areas it
-  touches, and how it would be verified. Name an alternative only when it is a
-  real fork.
+```markdown
+### #n Title · <owner/repo>
 
-If it is already fixed, recommend closing it and show a draft comment citing
-the fix; do not close or comment yourself. When the issue was thin or wrong,
-also show a draft of an updated issue body with what you found; do not post it.
+**Status:** <already fixed, partly fixed, still a problem, or can't tell>.
+<One or two sentences with the key evidence.>
+
+**Recommendation:** <what you would do and why, the files or areas it touches,
+and how it would be verified. An alternative only when it is a real fork.>
+
+**Open questions:**
+1. <only what the user must decide or the issue leaves unclear>
+
+<Ask whether to go ahead with the recommendation.>
+
+---
+
+### What I found
+
+<the context the issue was filed in; each claim it makes and whether it held
+up, with evidence (a file:line, a command and its output, or a quote from the
+issue); what it left out; anything not confirmed, labeled so>
+
+### Draft for the tracker
+
+<the closing comment if it is already fixed, or the updated issue body if the
+issue was thin or wrong>
+```
+
+Start with the heading line exactly as shown. Leave out **Open questions** and
+**Draft for the tracker** when there is nothing for them. If it is already
+fixed, recommend closing it. Never post the draft or close the issue yourself.
 
 Then stop for a go on the recommendation. From there the work follows the
 project's normal rules, including branch naming for the issue number.
