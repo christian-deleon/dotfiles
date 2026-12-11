@@ -1,6 +1,6 @@
 ---
 name: next-issue
-description: Start a session by picking the next issue to work on from the current repo's tracker (GitHub, Gitea, GitLab): highest priority group first, bugs before features, then oldest issue, skipping issues another window already has or would conflict with; once approved, checks whether it is already fixed and recommends next steps. Use for /next-issue, 'what should I work on', or 'pick an issue'.
+description: Start a session by picking the next issue to work on from the current repo's tracker (GitHub, Gitea, GitLab): highest priority group first, bugs before features, then oldest issue, skipping issues already being worked on (another window, an open pull or merge request, a pushed branch) or that would conflict with that work; once approved, checks whether it is already fixed and recommends next steps. Use for /next-issue, 'what should I work on', or 'pick an issue'.
 argument-hint: "[priority label prefix, default: priority]"
 user-invocable: true
 ---
@@ -105,7 +105,7 @@ Prefer issues nobody is assigned to; if the oldest in the group is assigned to
 someone else, mention it and pick the next oldest unassigned one as the
 suggestion.
 
-## 4. Skip issues another window has or would conflict with
+## 4. Skip issues already in progress or that would conflict
 
 Always run this step; it is the reason the user can open several windows and
 run `/next-issue` in each. Other windows show their issue in two places:
@@ -122,8 +122,27 @@ included. An issue is taken when another worktree's `branch` or
 check `git branch --list` for a local branch with that number and no window,
 and mention it rather than treating it as taken.
 
+Work can also be in progress where `wto` cannot see it: on another machine, or
+in a session that was closed. An issue is also taken when an open pull or merge
+request closes it, mentions `#<n>` in its title or body, or has a branch
+carrying its number, or when a branch on the remote carries its number:
+
+| Tool | Open pull / merge requests |
+|---|---|
+| `gh` | `gh pr list -R [host/]owner/repo --state open --limit 1000 --json number,title,body,headRefName,closingIssuesReferences,files,updatedAt,url` |
+| `gt` | `gt pr list --host <host> -R owner/repo --state open --limit 1000 --json number,title,body,head,updated_at,url`; files with `gt pr diff <n> --name-only` |
+| `glab` | `glab mr list -R owner/repo --per-page 100 --output json` (`iid`, `title`, `description`, `source_branch`, `updated_at`, `web_url`); files from `glab mr diff <iid> --raw` |
+| `gitea` MCP | the pull request list and read tools |
+
+```bash
+git ls-remote --heads <remote>
+```
+
+Name each one skipped this way with its link and when it was last updated, so
+the user can spot abandoned work and take the issue anyway.
+
 Related issues are often filed together, so an untaken issue can still collide
-with another window's work. For each other window holding an issue, read that
+with work in progress. For each other window holding an issue, read that
 issue's title and body, and list the files the window has changed:
 
 ```bash
@@ -131,8 +150,11 @@ git -C <path> diff --name-only <default_branch>...HEAD
 git -C <path> status --porcelain
 ```
 
-A candidate conflicts when it points at the same code as another window's work:
-it names the same files, commands, or component as that window's issue or
+Open pull or merge requests count the same way: their linked issues, title and
+body, and changed files.
+
+A candidate conflicts when it points at the same code as work in progress:
+it names the same files, commands, or component as that work's issue or
 changed files; one issue references the other (`#n`, related to, blocked by,
 same parent); or the two are pieces of one split-up change. Judge from the issue
 text and those file lists only; do not read the repo's source to work out what
@@ -141,13 +163,14 @@ the candidate would touch.
 - **Clearly conflicts:** skip it as if taken.
 - **Clearly separate:** keep it.
 - **Can't tell:** do not guess either way. Keep it as the pick, and in step 5
-  say which window it might collide with and why it is unclear, and ask
+  say which window or pull request it might collide with and why it is
+  unclear, and ask
   whether to take it or move on.
 
 Walk down the sorted list, then down the groups, and take the first issue that
 is neither taken nor conflicting. If none is left, say so and stop. Name every
-issue you skipped, the window that has it or that it would collide with, and
-why, so the user can see why the oldest one was passed over.
+issue you skipped, the window, pull request, or branch that has it or that it
+would collide with, and why, so the user can see why the oldest one was passed over.
 
 Do not label this window yet. A recommendation is not a claim: the window
 takes an issue only once the user says go (step 5).
@@ -167,8 +190,9 @@ Report in plain sentences:
 
 - which group it came from and how many issues that group has
 - the issue's number, title, URL, age, and what it asks for
-- any issues skipped because another window has them or would collide with
-  them, and any possible conflict you could not settle
+- any issues skipped because another window, an open pull or merge request,
+  or a pushed branch has them or would collide with them, and any possible
+  conflict you could not settle
 - the runner-up (next issue in that sorted order) in one line, in case the user
   wants a different one
 
