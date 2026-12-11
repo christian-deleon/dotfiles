@@ -41,8 +41,8 @@ Usage: wto <command> [args]
   send <name> [--force] [-f file | message...]
                                deliver a message to another session, with the origin header
   header                       print the origin header for this session
-  title <text...> | --clear    label this session's tmux window; the label shows after
-                               the branch name, which keeps following the branch
+  title <text...> | --clear    label this session's tmux window; the tab shows the label
+                               (cut at 20 characters) in place of the branch name
 
   claim define [<resource>...]  set (or print) the names claims may use
   claim take <resource>... [--note text]   take all of them, or queue (exit 2)
