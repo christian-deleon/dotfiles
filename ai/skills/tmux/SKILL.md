@@ -1,6 +1,6 @@
 ---
 name: tmux
-description: Find, read, and send input to tmux panes — run a command in another pane or window, read what a pane shows, message an agent session in a pane (`wto send` or native messaging), and test against an isolated tmux server. Use for 'run this in that pane', 'send this to the session in window X', 'what does that window show', send-keys, capture-pane, or before typing into any pane that is not your own.
+description: Find, read, and send input to tmux panes — run a command in another pane or window, read what a pane shows, message an agent session in a pane (`wto send` or native messaging), label your own window (`wto title`), and test against an isolated tmux server. Use for 'run this in that pane', 'send this to the session in window X', 'what does that window show', send-keys, capture-pane, or before typing into any pane that is not your own.
 ---
 
 # tmux — reading and driving panes

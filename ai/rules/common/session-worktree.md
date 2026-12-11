@@ -24,3 +24,10 @@ This session is pinned to the worktree you are running in:
 Outside a linked worktree (a plain single-clone session), the same rule still
 means: stay in the repo root the session started in; do not wander into another
 clone of the same project.
+
+## Label the window
+
+Inside tmux, run `wto title <what you are working on>` once the task is clear,
+and again when it changes; also whenever the user asks. Keep it a few words: the
+tab shows it after the branch name and cuts it at 30 characters. Never use
+`tmux rename-window`.
