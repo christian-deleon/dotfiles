@@ -277,5 +277,17 @@
     }
   },
   "compaction": { "buffer": "1%" },
+  "permissions": [
+    { "action": "atlassian_*", "resource": "*", "effect": "ask" },
+    { "action": "atlassian_jira_get_*", "resource": "*", "effect": "allow" },
+    { "action": "atlassian_jira_search*", "resource": "*", "effect": "allow" },
+    { "action": "atlassian_jira_batch_get_*", "resource": "*", "effect": "allow" },
+    { "action": "atlassian_jira_download_*", "resource": "*", "effect": "allow" },
+    { "action": "atlassian_confluence_get_*", "resource": "*", "effect": "allow" },
+    { "action": "atlassian_confluence_search*", "resource": "*", "effect": "allow" },
+    { "action": "atlassian_confluence_list_*", "resource": "*", "effect": "allow" },
+    { "action": "atlassian_confluence_check_*", "resource": "*", "effect": "allow" },
+    { "action": "atlassian_confluence_download_*", "resource": "*", "effect": "allow" }
+  ],
   "instructions": []
 }
