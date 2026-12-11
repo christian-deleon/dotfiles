@@ -23,7 +23,7 @@ local PENDING_MS = 60000
 
 -- Chrome profiles share one class and their titles omit the profile, so the
 -- work browser is the window this module launched, else any Chrome on DESK.
--- Nautilus is handled the same way so personal file windows stay put.
+-- Folio is handled the same way so personal file windows stay put.
 local APPS = {
   browser = {
     class = "google-chrome",
@@ -32,9 +32,9 @@ local APPS = {
   },
   slack = { class = "slack", launch = o.launch("slack") },
   files = {
-    class = "org.gnome.Nautilus",
+    class = "folio",
     on_desk_only = true,
-    launch = o.launch("nautilus --new-window"),
+    launch = o.launch("folio"),
   },
   vmware = {
     class = "Vmware",
