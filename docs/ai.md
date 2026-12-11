@@ -44,7 +44,7 @@ Harnesses are manifest items (`claude`, `grok`, `opencode`, `antigravity`). With
 | `ai/skills/<name>/` | `~/.claude/skills/<name>` (per-directory symlink; `skills/synced/` is Claude's and is left alone) |
 | `ai/agents/*.md` | `~/.claude/agents/` (symlink, or a rendered file for an agent with a `job:`) |
 | `ai/rules/**/*.md` | `~/.claude/rules/<basename>.md` (flattened) |
-| `ai/hooks/*.sh` (notify toasts, `session_state.sh`) | merged into `~/.claude/settings.json` `hooks`, plus blank commit/PR attribution |
+| `ai/hooks/*.sh` (tmux waiting flag, `session_state.sh`) | merged into `~/.claude/settings.json` `hooks`, plus blank commit/PR attribution |
 
 Do not add a project `CLAUDE.md`. Claude Code reads a repo `AGENTS.md` on its own, and ignores it when a `CLAUDE.md` is also present in that directory or a parent.
 
@@ -114,7 +114,7 @@ Claude models on `amazon-bedrock` declare explicit `low`…`max` variants that s
 
 `~/.gemini/config/` is shared with the Antigravity App and IDE. `agy` silently skips an agent whose `tools:` is Claude's comma string or whose `hooks:` is Claude's shape, so those keys are dropped from its copies; `mode: subagent` is translated to `mainAgent: false` so helper subagents stay out of `/agents`'s primary chat picker. `agy` ignores Claude's `disallowedTools:`, so read-only agents (`planner`, `reviewer`, `scout`, `monitor`) rely on their system prompts under Antigravity. Because rendered rules `@[label](path)`-include `ai/rules/` directly, body edits are live without `dot update` (only adding or removing a rule file needs `dot update`).
 
-Antigravity has no prompt-submit, notification, or session-end hook events. `PreInvocation` stands in for prompt submit, a `PreToolUse` on `ask_question` toasts and marks the session blocked, and `wto` marks the pane exited when `agy` quits. Permission prompts raise no event, so `wto send` cannot see them. Its `Stop` hook blocks with `{"decision": "continue"}`; `issue_close_gate.sh` picks that shape when the payload has `terminationReason`, and `Stop` hooks skip turns with `fullyIdle: false` while background tasks or subagents are still running.
+Antigravity has no prompt-submit, notification, or session-end hook events. `PreInvocation` stands in for prompt submit, a `PreToolUse` on `ask_question` flags the window and marks the session blocked, and `wto` marks the pane exited when `agy` quits. Permission prompts raise no event, so `wto send` cannot see them. Its `Stop` hook blocks with `{"decision": "continue"}`; `issue_close_gate.sh` picks that shape when the payload has `terminationReason`, and `Stop` hooks skip turns with `fullyIdle: false` while background tasks or subagents are still running.
 
 `wto` pre-trusts each worktree in `~/.gemini/antigravity-cli/settings.json` `trustedWorkspaces` (seeding the file when missing) and checks `~/.gemini/antigravity-cli/cache/last_conversations.json` so `wta` resumes existing Antigravity conversations with `ag -c`.
 

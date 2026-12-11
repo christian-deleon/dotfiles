@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stop hook — toast when the assistant finishes a turn.
+# Stop hook — flag the tmux window when the assistant finishes a turn.
 # Registered for Grok by dotfiles.json, for Claude by ensure_claude_settings and
 # for Antigravity by ensure_antigravity_hooks.
 
@@ -14,7 +14,7 @@ notify::collect_context
 
 # Grok also fires Stop at session end (reason channel_closed / shutdown).
 # Antigravity's uppercase reasons all end a turn; an interrupt or an API
-# error gets no toast, as under Claude.
+# error leaves the window unflagged, as under Claude.
 case $hook_reason in
     "" | end_turn) ;;
     USER_CANCELED | ERROR) exit 0 ;;
@@ -22,7 +22,5 @@ case $hook_reason in
     *) exit 0 ;;
 esac
 
-notify-send -a "$tool" -i dialog-information -u low -t 3000 \
-    "${tool} · ${project}${worktree:+ · $worktree}" "Turn complete"
 notify::play_sound
 notify::tmux_set_waiting

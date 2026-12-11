@@ -49,7 +49,7 @@ Grok reads only `*.json` files in `~/.grok/hooks/`; a script there is not a hook
 
 Other tools may drop their own JSON in `~/.grok/hooks/`; leave those alone. Verify with `grok inspect` (Hooks section, source `user`) and the `/hooks` modal.
 
-Grok also fires `Stop` at session end with `reason` `channel_closed` or `shutdown`; `stop_notify.sh` toasts only when `reason` is empty (Claude) or `end_turn`.
+Grok also fires `Stop` at session end with `reason` `channel_closed` or `shutdown`; `stop_notify.sh` flags the window only when `reason` is empty (Claude) or `end_turn`.
 
 ## Events
 
@@ -181,7 +181,7 @@ Read **both** camelCase and snake_case when the script runs under Grok and Claud
 
 ## Claude Code registration
 
-`ensure_claude_settings` (run by `install_ai_claude`) removes every hook whose command points into `ai/hooks/`, then adds the wanted set, so a renamed script leaves nothing behind and other tools' hooks stay. The set: `Stop` → `stop_notify.sh` + `session_state.sh idle` + `issue_close_gate.sh`, `Notification` (matcher `permission_prompt|elicitation_dialog`) → `notification_notify.sh` + `session_state.sh blocked`, `UserPromptSubmit` → `user_prompt_submit_clear.sh` + `session_state.sh working`, `PreToolUse` (matcher `AskUserQuestion`) → `session_state.sh blocked`, `PostToolUse` → `session_state.sh working`, `SessionStart` → `session_state.sh idle`, `SessionEnd` → `session_state.sh exited`. The Notification matcher skips `idle_prompt`, which would repeat the Stop toast about a minute after each turn. To register another script for Claude, add it to the `$wanted` list there.
+`ensure_claude_settings` (run by `install_ai_claude`) removes every hook whose command points into `ai/hooks/`, then adds the wanted set, so a renamed script leaves nothing behind and other tools' hooks stay. The set: `Stop` → `stop_notify.sh` + `session_state.sh idle` + `issue_close_gate.sh`, `Notification` (matcher `permission_prompt|elicitation_dialog`) → `notification_notify.sh` + `session_state.sh blocked`, `UserPromptSubmit` → `user_prompt_submit_clear.sh` + `session_state.sh working`, `PreToolUse` (matcher `AskUserQuestion`) → `session_state.sh blocked`, `PostToolUse` → `session_state.sh working`, `SessionStart` → `session_state.sh idle`, `SessionEnd` → `session_state.sh exited`. The Notification matcher skips `idle_prompt`, which would repeat the Stop flag about a minute after each turn. To register another script for Claude, add it to the `$wanted` list there.
 
 ## OpenCode — plugins, not hooks
 

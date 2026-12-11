@@ -88,7 +88,7 @@ condition = "unfocused"
 idle_threshold_secs = 3
 
 # Events that should trigger notifications
-events = ["turn_complete", "approval_required"]
+events = []
 
 # Prevent the display from sleeping while the agent is working
 sleep_prevention = true
@@ -105,7 +105,7 @@ items = ["action-required", "spinner", "activity", "session-name", "grok"]
 # ---------------------------------------------------------------------------
 # [[ui.notifications.hooks]]
 # command = "notify-send 'Grok' '$GROK_MESSAGE'"
-# events = ["turn_complete", "approval_required"]
+# events = []
 # only_unfocused = true
 # timeout_secs = 10
 
