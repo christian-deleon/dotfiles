@@ -1,6 +1,6 @@
 ---
 name: issue
-description: File an issue in the current repo's own tracker (GitHub, Gitea, GitLab) from the conversation. Use for /issue, 'make an issue for this', 'track this for later', 'this is too big, file it', or 'split this into issues'. Detects the forge from the git remote and uses its CLI. Checks for duplicates; drafts first unless the project profile says direct.
+description: File an issue in the current repo's tracker (GitHub, Gitea, GitLab), or in the user's dotfiles repo from any project, from the conversation. Use for /issue, 'make an issue for this', 'track this for later', 'split this into issues', or 'file this for my dotfiles'. Uses the forge's CLI. Checks for duplicates; drafts first unless the project profile says direct.
 argument-hint: "[what to track | split: <effort>] (empty = from context)"
 user-invocable: true
 ---
@@ -31,6 +31,15 @@ git remote -v
 - Parse host and `owner/repo` (GitLab may nest: `group/subgroup/repo`) from the URL (SSH `git@host:owner/repo.git`,
   `ssh://git@host:port/owner/repo.git`, or HTTPS).
 - No remote → stop and say so. Don't create the repo.
+
+**Dotfiles issues** (global rules, skills, agents, hooks, MCP, shell or desktop
+config — see the always-on `global-agent-context` rule) go to the dotfiles repo, not
+the current one: read the remote with `git -C ~/.dotfiles remote -v` and carry
+on from step 2 with that repo. It is public, so step 6 always shows the draft,
+and the title, body and labels are sanitized and generalized: nothing that
+names or describes the project this session is in, and no code, config, logs
+or text copied from it. Invent a generic example where one helps. The same
+goes for the terms used to search for duplicates.
 
 ## 2. Pick the tool
 
