@@ -101,19 +101,34 @@ suggestion.
 
 ## 4. Skip issues another window already has
 
-The user runs one tmux window per git worktree, and branches carry the issue
-number right after the type (`fix/142-retry-backoff`). Before settling on an
-issue, run `wto ls --json` and collect the `branch` of every worktree other than
-this one, including idle ones. An issue is taken when one of those branches
-carries its number as a whole number token (`142` in `fix/142-…`, not `1420`).
-Match the number after the type, or after a Jira-style key if the project uses
-one. Also check `git branch --list` for a local branch with that number and no
-window, and mention it rather than treating it as taken.
+Always run this step; it is the reason the user can open several windows and
+run `/next-issue` in each. Other windows show their issue in two places:
+
+- **Branch.** Branches carry the issue number right after the type
+  (`fix/142-retry-backoff`), or after a Jira-style key if the project uses one.
+- **Window label.** A window still on a detached HEAD has no branch yet. It
+  marks its pick with `wto title`, which `wto ls --json` reports as
+  `session.title` (`#142 retry backoff`).
+
+Run `wto ls --json` and look at every worktree other than this one, idle ones
+included. An issue is taken when another worktree's `branch` or
+`session.title` carries its number as a whole token (`142`, not `1420`). Also
+check `git branch --list` for a local branch with that number and no window,
+and mention it rather than treating it as taken.
 
 Walk down the sorted list, then down the groups, and take the first issue that
-is not taken. Name every issue you skipped for this reason and the window that
-has it, so the user can see why the oldest one was passed over. If every open
-issue is taken, say so and stop.
+is not taken. If every open issue is taken, say so and stop.
+
+As soon as you settle on one, mark it so the next window skips it:
+
+```bash
+wto title "#<n> <few words of the title>"
+```
+
+Then run `wto ls --json` once more. If another window's label or branch now
+carries the same number (two windows picked at the same moment), give it up:
+move to the next untaken issue and relabel. Name every issue you skipped and the
+window that has it, so the user can see why the oldest one was passed over.
 
 ## 5. Show it and wait
 
@@ -134,6 +149,8 @@ Report in plain sentences:
 - the runner-up (next issue in that sorted order) in one line, in case the user
   wants a different one
 
-Then ask whether to start on it. Do not assign it, relabel it, comment, or
+Then ask whether to start on it. If the user picks a different issue, relabel
+the window with that one; if they want none, run `wto title --clear`. Do not
+assign it, relabel it, comment, or
 start changing files until the user says go. Once they do, the work follows the
 project's normal rules, including branch naming for the issue number.
