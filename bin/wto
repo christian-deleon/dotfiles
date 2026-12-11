@@ -2180,7 +2180,26 @@ rebase_one() {
         printf '%s: rebase failed%s; left as it was\n' "$label" "${files:+, conflicts in $files}"
         return 1
     fi
-    printf '%s: %s\n' "$label" "$REBASE_MOVED"
+    printf '%s: %s (HEAD %s -> %s)\n' "$label" "$REBASE_MOVED" \
+        "$(git rev-parse --short "$head")" "$(git -C "$path" rev-parse --short HEAD)"
+    rebase_incoming "$head" "$base" "$onto"
+}
+
+# List, indented and capped, the commits on $2 that $1 lacked and the files
+# they changed: what a rebase from $1 onto $2 ($3 names it) brought in.
+rebase_incoming() {
+    local head=$1 base=$2 onto=$3 max=10 n
+    n=$(git rev-list --count "$head..$base")
+    ((n)) || return 0
+    printf '  %s new commit(s) from %s:\n' "$n" "$onto"
+    git log --no-decorate --format='    %h %s' -n "$max" "$head..$base"
+    ((n > max)) && printf '    ... and %s more\n' "$((n - max))"
+    n=$(($(git diff --name-only "$head...$base" | wc -l)))
+    ((n)) || return 0
+    printf '  %s file(s) changed by them:\n' "$n"
+    git diff --name-status "$head...$base" | head -n "$max" | sed 's/^/    /'
+    ((n > max)) && printf '    ... and %s more\n' "$((n - max))"
+    return 0
 }
 
 # Tell the agent session of roster entry $1 that its worktree moved ($2 says
