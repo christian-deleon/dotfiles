@@ -54,7 +54,8 @@ tmux list-panes -a -F '#{pane_id} #{session_name}:#{window_name} #{pane_current_
   `@ai_state` is `starting`, `working`, `idle`, `blocked` (waiting on a
   question), or `exited`.
 - In a project with worktrees, `wto ls --json` joins this to them: each
-  entry's `session.pane` is that worktree's agent pane, `window_id` its window.
+  entry's `session.pane` is that worktree's agent pane, `window_id` its window,
+  `session.title` its `wto title` label.
 - `#{alternate_on}` is 1 while a full-screen program (nvim, an agent TUI, less)
   owns the pane; typed text goes to that program, not a shell.
 

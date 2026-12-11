@@ -403,7 +403,7 @@ worktree_facts() {
 # pane option first, then the window's.
 PANE_FMT='#{pane_id}'$'\t''#{pane_pid}'$'\t''#{session_name}:#{window_name}'$'\t''#{@ai_tool}'
 PANE_FMT+=$'\t''#{@ai_wt}'$'\t''#{@ai_state}'$'\t''#{@ai_state_at}'$'\t''#{pane_current_path}'
-PANE_FMT+=$'\t''#{@ai_session}'$'\t''#{window_id}'
+PANE_FMT+=$'\t''#{@ai_session}'$'\t''#{window_id}'$'\t''#{@ai_title}'
 readonly PANE_FMT
 
 # {<worktree path>: <window id>} for windows with a pane tagged for a worktree.
@@ -477,7 +477,7 @@ roster_json() {
         ($procs | rows | map(split("\t") | {key: .[0], value: {tool: .[1], args: .[2]}}) | from_entries) as $by_pid
         | ($panes | rows | map(split("\t")
             | {pane: .[0], pid: .[1], window: .[2], tag_tool: .[3], tag_wt: .[4],
-               state: .[5], state_at: .[6], cwd: .[7], oc_session: (.[8] // ""), window_id: .[9]}
+               state: .[5], state_at: .[6], cwd: .[7], oc_session: (.[8] // ""), window_id: .[9], title: (.[10] // "")}
             | . + {proc: $by_pid[.pid]})) as $all_panes
         | ($all_panes | map(select(.tag_wt != ""))
             | reduce .[] as $r ({}; if has($r.tag_wt) then . else . + {($r.tag_wt): $r.window_id} end)) as $windows
@@ -514,7 +514,8 @@ roster_json() {
                   auto_approve: auto($pane.proc.args),
                   running: ($pane.proc != null),
                   opencode_session: (if $pane.oc_session != "" then $pane.oc_session else null end),
-                  tagged: ($pane.tag_tool != "")
+                  tagged: ($pane.tag_tool != ""),
+                  title: ($pane.title | nul)
               } end)
             })' <<<"$facts"
 }
