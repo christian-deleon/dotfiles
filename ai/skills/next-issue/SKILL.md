@@ -214,10 +214,15 @@ why; any possible conflict you could not settle; any local branch carrying an
 issue number with no window>
 ```
 
-Items 2 and 3 are the next untaken issues in the sorted order. Show fewer
-items when fewer untaken issues are left. Write the items as bold-numbered
+Items 2 and 3 are the next issues in the sorted order that step 4 does not
+skip. Show fewer items when fewer are left. Write the items as bold-numbered
 paragraphs, not a Markdown list: the terminal drops the blank line between list
 items, so each summary runs into the next title.
+
+Flag any option with a possible conflict by putting `\*` right before its
+number (`**2. \*#89 Title**`): a conflict step 4 could not settle, or overlap
+with another of the shown options. Escape it, or the terminal reads it as
+emphasis. The Reasoning says what each flag is about.
 
 Summarize what each issue says, not what you think is wrong. Do not open source
 files, run commands against the project, or speculate about causes or fixes,
