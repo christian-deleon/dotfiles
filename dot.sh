@@ -163,6 +163,7 @@ update_dotfiles() {
             local after
             after=$(git -C "$DOTFILES_DIR" rev-parse HEAD)
             if [[ "$after" != "$before" ]]; then
+                dotfiles_report_pull "$before"
                 note_change "pulled dotfiles ${before:0:7}..${after:0:7}"
                 phase_end
                 _info "Dotfiles changed; finishing the update with the new version..."

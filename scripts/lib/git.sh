@@ -202,6 +202,24 @@ dotfiles_pull() {
         pull --rebase --autostash --no-recurse-submodules 2>&1
 }
 
+# Print, capped, the upstream commits a pull from $1 brought into the dotfiles
+# and the files they changed. Ranges use @{u}, not the new HEAD: a rebasing
+# pull rewrites local commits, which did not come from upstream.
+dotfiles_report_pull() {
+    local before=$1 max=10 n
+    n=$(git -C "$DOTFILES_DIR" rev-list --count "$before..@{u}" 2>/dev/null) || return 0
+    ((n)) || return 0
+    _info "$n new commit(s) from upstream:"
+    git -C "$DOTFILES_DIR" log --no-decorate --format='    %h %s' -n "$max" "$before..@{u}"
+    ((n > max)) && printf '    ... and %s more\n' "$((n - max))"
+    n=$(($(git -C "$DOTFILES_DIR" diff --name-only "$before...@{u}" | wc -l)))
+    ((n)) || return 0
+    _info "$n file(s) changed by them:"
+    git -C "$DOTFILES_DIR" diff --name-status "$before...@{u}" | head -n "$max" | sed 's/^/    /'
+    ((n > max)) && printf '    ... and %s more\n' "$((n - max))"
+    return 0
+}
+
 # ─── Submodule updates ────────────────────────────────────────────────────────
 
 _dot_ssh_cleanup() {
