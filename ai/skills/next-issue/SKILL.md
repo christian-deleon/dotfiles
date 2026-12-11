@@ -159,7 +159,9 @@ body, and changed files.
 A candidate conflicts when it points at the same code as work in progress:
 it names the same files, commands, or component as that work's issue or
 changed files; one issue references the other (`#n`, related to, blocked by,
-same parent); or the two are pieces of one split-up change. Judge from the issue
+same parent), or the forge's dependency links show it blocked by an
+open issue (on Gitea, `issue_read` `get_blocked_by`; a blocked issue is
+not ready to take); or the two are pieces of one split-up change. Judge from the issue
 text and those file lists only; do not read the repo's source to work out what
 the candidate would touch.
 

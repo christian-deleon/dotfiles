@@ -125,7 +125,7 @@ treated as private in the conversation.
 
 **Splitting a large effort:** draft one parent (tracking) issue with the goal
 and a checklist, plus one child issue per piece. Each child must stand alone
-and say what it depends on. Cut along real seams (separately shippable or
+and have its dependencies recorded as links (step 7). Cut along real seams (separately shippable or
 reviewable), not by file. Don't invent pieces the conversation didn't support —
 list open questions in the parent instead.
 
@@ -184,8 +184,22 @@ Reopening a closed issue is a separate action — do it only if the user chose
 
 For a split: create the parent first, then each child with `Part of #<parent>`
 in its body, then update the parent's checklist to link the children
-(`- [ ] #12 …`). On GitHub, `gh issue create --blocked-by` can record
-dependencies between children.
+(`- [ ] #12 …`).
+
+**Dependencies are a forge feature, not prose.** When one issue must be done
+before another, record it with the forge's dependency link — and mention it in
+the body only as an addition, never instead of it. A "depends on #12" sentence
+alone is a failure: the forge can't show or enforce it.
+
+| Tool | Record "A is blocked by B" |
+|---|---|
+| `gitea` MCP | issue write tool, `add_dependency` with `dependency_type: blocked_by`, `issue_number` A, `related_issue_number` B (`related_owner`/`related_repo` for another repo) |
+| `gh` | `gh issue create --blocked-by <n>` at creation; for existing issues, check `gh issue edit --help` |
+| `github` MCP | its issue and sub-issue write tools |
+| `glab`, `gt` | check `--help` for a link or dependency command; if there is none, use the prose reference and say so in the report |
+
+Do it for every dependency the draft names, in a split or not, and list them in
+the draft you show in step 6.
 
 Check each CLI's `--help` if a flag is rejected; versions drift.
 
