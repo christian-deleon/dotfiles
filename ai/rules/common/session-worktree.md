@@ -29,5 +29,5 @@ clone of the same project.
 
 Inside tmux, run `wto title <what you are working on>` once the task is clear,
 and again when it changes; also whenever the user asks. Keep it a few words: the
-tab shows it instead of the branch name and cuts it at 20 characters. Never use
+tab shows it instead of the branch name and cuts it at 40 characters. Never use
 `tmux rename-window`.
