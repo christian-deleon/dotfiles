@@ -61,7 +61,10 @@ user approves.
   `.grok/`): which push main, which open merge requests.
 - **Shared resources:** what two worktrees could collide on: deploy targets and
   dev clusters, databases, fixed ports, emulators, external accounts. Look at
-  deploy recipes, compose files, skaffold, scripts.
+  deploy recipes, compose files, skaffold, scripts. Also list every claim name
+  the code already uses: `git grep -nE 'hold_claim|require_claim|wto claim
+  (take|check)'`. A name the code uses but the profile lacks turns that lock
+  off without a word.
 - **Tracker:** priority and severity labels, milestones. Once the kind is known
   (step 3), and unless it is `work`, compare the forge's labels with
   [the label convention](labels.md). On a work project, leave labels alone.
