@@ -162,15 +162,16 @@ the candidate would touch.
 
 - **Clearly conflicts:** skip it as if taken.
 - **Clearly separate:** keep it.
-- **Can't tell:** do not guess either way. Keep it as the pick, and in step 5
-  say which window or pull request it might collide with and why it is
-  unclear, and ask
-  whether to take it or move on.
+- **Can't tell:** do not guess either way. Never recommend it first (step 5);
+  show it as option 2 or 3 with its flag, or name it in the Reasoning, and say
+  which window or pull request it might collide with and why it is unclear.
 
 Walk down the sorted list, then down the groups, and take the first issue that
-is neither taken nor conflicting. If none is left, say so and stop. Name every
-issue you skipped, the window, pull request, or branch that has it or that it
-would collide with, and why, so the user can see why the oldest one was passed over.
+is neither taken nor conflicting. Skipping many issues is fine; recommending
+one that collides with work in progress is not. If none is left, say so and
+stop. Name every issue you skipped, the window, pull request, or branch that
+has it or that it would collide with, and why, so the user can see why the
+oldest one was passed over.
 
 Do not label this window yet. A recommendation is not a claim: the window
 takes an issue only once the user says go (step 5).
@@ -207,15 +208,22 @@ Answer in plain sentences, in two sections separated by a horizontal rule:
 
 ### Reasoning
 
-<the priority group it came from and how many issues that group has; why this
-one leads it (bug before feature, oldest); every issue skipped, with the
+<the priority group it came from and how many issues that group has; the
+sorted order, and why yours differs if it does; every issue skipped, with the
 window, pull request, or branch that has it or that it would collide with, and
 why; any possible conflict you could not settle; any local branch carrying an
 issue number with no window>
 ```
 
-Items 2 and 3 are the next issues in the sorted order that step 4 does not
-skip. Show fewer items when fewer are left. Write the items as bold-numbered
+The sorted order is the default, not the final word. Order the issues step 4
+does not skip yourself, keeping the sorted order unless the issues' own text
+gives a concrete reason to change it: one blocks or must land before another,
+or one cannot start until the user makes a decision another does not need. An
+issue further down that explicitly blocks a leading one may go first. Item 1 is
+your recommendation and never carries a conflict flag: when the leading issue
+has a possible conflict, recommend the next one that has none. Whenever your
+order differs from the sorted one, the Reasoning says so and why. Show fewer
+items when fewer than three are left. Write the items as bold-numbered
 paragraphs, not a Markdown list: the terminal drops the blank line between list
 items, so each summary runs into the next title.
 
