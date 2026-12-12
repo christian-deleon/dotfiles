@@ -110,17 +110,24 @@ nothing; just tell the user it's already tracked and give the link.
 
 ## 5. Draft
 
-Write for a reader with no access to this conversation. Pull concrete facts
-from the session; don't pad with what wasn't established.
+An issue records what this conversation established: what the user said, and
+what was checked (a `file:line`, a command and what it showed). Nothing else.
+The usual failure is filling a layout: open questions, limits, approaches,
+causes or steps that nobody raised, written because a template had a place for
+them. Leave that section out instead. Write for a reader with no access to
+this conversation, so every fact the issue states stands on its own.
+
+Length follows the evidence, with no minimum and no maximum: a few lines for a
+problem just noticed, the full evidence for one the session dug into.
 
 Issues aren't only problems. Decide the type first — **bug**, **feature**,
 **task** (refactor, cleanup, upgrade, docs), or **tracking** (parent of a
-split) — then read [templates.md](templates.md) for that type's sections,
-title shape, and label. A repo's own template from step 3 wins. Ask only if
-the type is genuinely unclear and would change the shape of the issue.
+split) — then read [templates.md](templates.md) for its title shape, label,
+and the sections it may use. A repo's own template from step 3 wins. Ask the
+user only when the issue would be unclear without the answer, never to
+complete a section.
 
-Drop sections that would be empty. Titles are specific, never "Auth issue" or
-"Improvements".
+Titles are specific, never "Auth issue" or "Improvements".
 
 Never include secrets, tokens, internal hostnames from other projects, or
 pasted chat transcript. On a public repo, also leave out anything the user
@@ -129,11 +136,10 @@ treated as private in the conversation.
 **Splitting a large effort:** draft one parent (tracking) issue with the goal
 and a checklist, plus one child issue per piece. Each child must stand alone
 and have its dependencies recorded as links (step 7). Cut along real seams (separately shippable or
-reviewable), not by file. Don't invent pieces the conversation didn't support —
-list open questions in the parent instead.
+reviewable), not by file. Don't invent pieces the conversation didn't support.
 
 For an update to an existing issue, draft only the comment: what's new since
-the issue was written, in the same style as its template's "What we know" or "Notes" section.
+the issue was written, in the style of a "What we know" section.
 
 ### Choosing a priority
 
