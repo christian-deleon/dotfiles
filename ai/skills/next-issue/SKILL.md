@@ -59,7 +59,12 @@ List the repo's labels with a high limit so nothing silently truncates at 30:
 | `gh` | `gh label list -R [host/]owner/repo --limit 1000 --json name` |
 | `gt` | `gt label list --host <host> -R owner/repo --limit 1000` |
 | `glab` | `glab label list -R owner/repo --per-page 100 --output json` (page with `--page` if 100 returned) |
-| `gitea` MCP | the label read tool |
+| `gitea` MCP | the label read tool, paged (below) |
+
+Gitea caps every page at its server limit (often 50) whatever `per_page` asks
+for, and its MCP list tools give no total or next-page link. Request page 1,
+2, 3 … until one comes back empty; never stop because a page was shorter than
+requested. This applies to every Gitea MCP list in this skill.
 
 Priority labels are those scoped under the prefix given as the argument,
 default `priority` (`priority/high`, `priority: high`, `P1`).
@@ -87,11 +92,14 @@ default of 30 silently truncates.
 | `gh` | `gh issue list -R [host/]owner/repo --state open --limit 1000 --json number,title,createdAt,labels,assignees,url` |
 | `gt` | `gt issue list --host <host> -R owner/repo --state open --kind issues --limit 1000 --json number,title,created_at,labels,assignees,url` |
 | `glab` | `glab issue list -R owner/repo --per-page 100 --output json` (page with `--page` if 100 returned) |
-| `gitea` MCP | the issue list/search tool (`state: open`, issues only) |
+| `gitea` MCP | the issue list tool (`state: open`, `type: issues`), paged until empty |
 
 Note the JSON field names differ slightly by CLI: `gh` uses `createdAt` (with
 `labels[].name`), `gt` uses `created_at` (with `labels[].name`), and `glab`
 uses `iid`, `created_at`, `web_url`, and string `labels`.
+
+Before grouping, note how many issues you collected and the lowest and highest
+issue numbers; the Reasoning states them so a cut-off list is visible.
 
 Then group them with the Bash tool and order the top group yourself:
 
@@ -142,7 +150,7 @@ carrying its number, or when a branch on the remote carries its number:
 | `gh` | `gh pr list -R [host/]owner/repo --state open --limit 1000 --json number,title,body,headRefName,closingIssuesReferences,files,updatedAt,url` |
 | `gt` | `gt pr list --host <host> -R owner/repo --state open --limit 1000 --json number,title,body,head,updated_at,url`; files with `gt pr diff <n> --name-only` |
 | `glab` | `glab mr list -R owner/repo --per-page 100 --output json` (`iid`, `title`, `description`, `source_branch`, `updated_at`, `web_url`); files from `glab mr diff <iid> --raw` |
-| `gitea` MCP | the pull request list and read tools |
+| `gitea` MCP | the pull request list tool (`state: open`), paged until empty; the read tool for one |
 
 ```bash
 git ls-remote --heads <remote>
@@ -222,7 +230,7 @@ Answer in plain sentences, in two sections separated by a horizontal rule:
 
 ### Reasoning
 
-<the priority group it came from and how many issues that group has; the
+<how many open issues were listed, from #lowest to #highest; the priority group it came from and how many issues that group has; the
 order you judged within that group and what it rests on; every issue skipped, with the
 window, pull request, or branch that has it or that it would collide with, and
 why; any possible conflict you could not settle; any local branch carrying an
