@@ -1,6 +1,6 @@
 ---
 name: merge-request
-description: Open a merge request (pull request) for the current branch with a Conventional Commits title and a fixed Intent / Changes / Verification / Notes body. Use for /merge-request, 'open a merge request', 'open a PR', 'publish this branch'. Detects the forge (GitHub, Gitea, GitLab) from the git remote.
+description: Open a merge request (pull request) for the current branch with a Conventional Commits title and a plain-language Intent / Changes body that records only what was done. Use for /merge-request, 'open a merge request', 'open a PR', 'publish this branch'. Detects the forge (GitHub, Gitea, GitLab) from the git remote.
 argument-hint: "[issue number | base branch] (empty = from context)"
 user-invocable: true
 ---
@@ -12,8 +12,9 @@ request. It does not authorize merging, force pushing, or touching any other
 branch.
 
 The most common failures are a title that is not a Conventional Commit, a body
-that retells the diff line by line instead of saying why, claiming verification
-that was never run, and a `Closes` line for an issue nobody named.
+that retells the diff line by line instead of saying why, sections filled
+because the layout had them (verification nobody asked for, invented risks and
+follow-ups), and a `Closes` line for an issue nobody named.
 
 ## 1. Find the branch, base and forge
 
@@ -72,7 +73,8 @@ A Conventional Commits 1.0.0 header, one line, for the branch as a whole:
 
 ## 4. Body
 
-Use exactly these sections, in this order, as Markdown `##` headings:
+Intent and Changes are required. Verification and Notes appear only when the
+condition below is met. Keep this order, with Markdown `##` headings:
 
 ```markdown
 ## Intent
@@ -84,11 +86,14 @@ Closes #<n>
 - <What changed, one bullet per logical change>
 
 ## Verification
-<What was actually run or observed, and where.>
+<What was checked and what it showed, in words.>
 
 ## Notes
-<Risk, rollback, follow-ups, deliberate limits. Omit if there is nothing.>
+<A risk, rollback step, or follow-up the conversation raised.>
 ```
+
+Write for a reviewer who has not seen the code: plain sentences, no function
+names, test names, or command output.
 
 - **`Closes #<n>`** only when an issue is tied to this work: the user named
   it, the branch name carries its number, or a commit footer references it.
@@ -99,12 +104,13 @@ Closes #<n>
 - **Intent** states the why, so a reviewer who has not seen the conversation
   understands the change.
 - **Changes** is behavior-level bullets, not file names or a diff narration.
-- **Verification** lists only what really ran in this session or was observed:
-  commands with their outcome, manual checks, environments. Nothing run means
-  say so plainly ("Not run: …"); do not invent results.
-- **Notes** covers risk level, how to roll back, and known follow-ups. Drop the
-  heading when it would be empty. Same for any other empty section other than
-  Intent, Changes, and Verification.
+- **Verification** only when the project calls for verification before a merge
+  request (its `AGENTS.md`, contributing guide, or merge request template).
+  Never add it because the layout or an issue mentions it. Then say in words
+  what was checked and what it showed, or "Not run" and why; never invent a
+  result.
+- **Notes** only for a risk, rollback step, or follow-up the conversation
+  actually raised. Nothing raised means no Notes section.
 - No secrets, internal hostnames from other projects, or chat transcript. On a
   public repo, leave out anything the user treated as private.
 
