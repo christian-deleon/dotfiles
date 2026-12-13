@@ -15,6 +15,11 @@ is not permission.**
   leave a comment?" or "should we update the ticket?" is a discussion — answer
   it (and optionally show a draft), then wait for an explicit yes before calling
   any write tool.
+- **Throwaway local containers need no ask.** Starting a short-lived container
+  on this machine for a test or build (a scratch database, a test service) and
+  removing it afterwards is not a live-system change. This covers only
+  containers you start yourself; existing containers, images you did not pull,
+  volumes and the Docker daemon's settings still follow this rule.
 - When unsure whether something mutates, treat it as a mutation and ask first.
 - Do not bypass this by shelling out to the equivalent CLI when an MCP tool
   would have required authorization for the same change.
