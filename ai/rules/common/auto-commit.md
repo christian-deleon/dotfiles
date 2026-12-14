@@ -17,6 +17,11 @@ No ask is needed.
 - **One onboarded exception.** When the project profile (`wto profile`) says
   `Publish work: auto`, push your own work branch and open its merge request
   without asking. With `ask`, no such line, or no profile, ask first.
+- **Name the next step the profile gives.** When you tell the user what comes
+  after your commits, read `Merge to main:` in the profile first. With
+  `review-required`, that step is the branch's merge request, offered or
+  opened as `Publish work:` says, not a merge into the default branch.
+  Merging directly is only ever the `closeout` skill's call.
 
 ## Correcting your own commit
 
