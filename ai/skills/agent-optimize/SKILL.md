@@ -56,7 +56,7 @@ Prefer the project's established pattern:
 | Shared agents / MCP | `~/.dotfiles/ai/agents/`, `~/.dotfiles/ai/mcp-servers.json.tpl` | Generated or symlinked tool configs |
 | Env-level AGENTS | `dot agent env` → `~/.dotfiles/agent-files/env/<name>/AGENTS.md` | Unmanaged copies at tool entrypoints if they are symlinks into that tree |
 
-If the session is **inside** `~/.dotfiles` itself, project and global can overlap — still classify each finding: repo architecture docs vs shared AI skills vs personal env context.
+If the session is **inside** a dotfiles worktree, project and global can overlap — still classify each finding: repo architecture docs vs shared AI skills vs personal env context.
 
 ### Related skills (by name, not path)
 
@@ -160,7 +160,7 @@ Empty table → "Nothing durable to capture" and stop. That is success.
 | Class | How |
 |---|---|
 | Project instructions / rules / skills | Edit the project's canonical path; preserve symlink targets for `dot agent`-managed files |
-| Global skill fix | Follow `skill-review` (minimal edit, source under `~/.dotfiles/ai/skills/` only) |
+| Global skill fix | Follow `skill-review` (minimal edit, `ai/skills/` in a dotfiles worktree only) |
 | New global skill / rule / agent / MCP | Follow `agent-files` |
 | Env / private project overlay | Update canonical overlay; use `dot agent link` / `dot agent env link` when setup is missing |
 | Model error / skip | Report only |

@@ -9,7 +9,7 @@ The most common AI failure mode is making subagents too generic — "an agent th
 Source of truth in this repo:
 
 ```
-~/.dotfiles/ai/agents/<name>.md     # single-file format
+ai/agents/<name>.md     # single-file format
 ```
 
 | Harness | Path | Format |
@@ -201,7 +201,7 @@ output a short markdown report with file:line refs.
 
 ## Editing an existing agent
 
-1. Save `~/.dotfiles/ai/agents/<name>.md`.
+1. Save `ai/agents/<name>.md`.
 2. Body edits are live in Grok and Claude for symlinked agents; a `job:` agent and OpenCode pick them up on `dot update`, which also links new agents everywhere.
 3. Verify with `grok inspect` / Claude `/agents`.
 

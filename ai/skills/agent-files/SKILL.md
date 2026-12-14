@@ -1,11 +1,11 @@
 ---
 name: agent-files
-description: Author skills/agents/hooks/rules/MCP under ~/.dotfiles/ai/ for Grok, OpenCode, Claude Code, and Antigravity. Use for 'add a skill', 'new subagent', 'add a rule', 'add an MCP server', 'update the bash skill'. Not for `dot agent` project/env AGENTS overlays (see docs/dot-agent.md).
+description: Author skills/agents/hooks/rules/MCP in the dotfiles repo's ai/ for Grok, OpenCode, Claude Code, and Antigravity. Use for 'add a skill', 'new subagent', 'add a rule', 'add an MCP server', 'update the bash skill'. Not for `dot agent` project/env AGENTS overlays (see docs/dot-agent.md).
 ---
 
 # Authoring AI Agent Files
 
-> **Not `dot agent`.** This skill authors content under `~/.dotfiles/ai/`.
+> **Not `dot agent`.** This skill authors content under the dotfiles repo's `ai/`.
 > Per-project / per-env AGENTS.md overlays are a different system — see
 > [docs/dot-agent.md](../../../docs/dot-agent.md) and `dot agent`.
 
@@ -18,7 +18,7 @@ This repo is the **single source of truth** for four peer harnesses: Grok Build,
 | **Antigravity CLI** | `~/.gemini/config/{skills,agents,rules}/`, `AGENTS.md`, `hooks.json`, `mcp_config.json`; `~/.gemini/antigravity-cli/settings.json` | `install_ai_antigravity` |
 | **Claude Code** | `~/.claude/{skills,agents,rules}/`, `CLAUDE.md`; `settings.json` hooks; `~/.claude.json` `mcpServers` | `install_ai_claude` |
 
-MCP roster: `~/.dotfiles/ai/mcp-servers.json.tpl`; the profile's `mcp:` block picks the servers and `generate_mcp_configs` writes that set to every enabled harness. Do not hand-edit `~/.claude.json`, `opencode.json` `mcp`, or Grok's `[mcp_servers.*]`.
+MCP roster: `ai/mcp-servers.json.tpl`; the profile's `mcp:` block picks the servers and `generate_mcp_configs` writes that set to every enabled harness. Do not hand-edit `~/.claude.json`, `opencode.json` `mcp`, or Grok's `[mcp_servers.*]`.
 
 ## Decision tree
 
@@ -26,12 +26,12 @@ Pick the reference file that matches the artifact, read it first, then act:
 
 | User wants to… | Read | Source dir |
 |---|---|---|
-| Create or update a skill | [skills.md](skills.md) | `~/.dotfiles/ai/skills/<name>/SKILL.md` |
-| Create or update a subagent | [agents.md](agents.md) | `~/.dotfiles/ai/agents/<name>.md` |
+| Create or update a skill | [skills.md](skills.md) | `ai/skills/<name>/SKILL.md` |
+| Create or update a subagent | [agents.md](agents.md) | `ai/agents/<name>.md` |
 | Create a slash command | [commands.md](commands.md) | Author as a skill — user-invocable skills **are** slash commands |
-| Wire up a hook | [hooks.md](hooks.md) | `~/.dotfiles/ai/hooks/` |
-| Add a rule / always-loaded instruction | [rules.md](rules.md) | `~/.dotfiles/ai/rules/<category>/<name>.md` |
-| Add or edit an MCP server entry | [mcp.md](mcp.md) | `~/.dotfiles/ai/mcp-servers.json.tpl` |
+| Wire up a hook | [hooks.md](hooks.md) | `ai/hooks/` |
+| Add a rule / always-loaded instruction | [rules.md](rules.md) | `ai/rules/<category>/<name>.md` |
+| Add or edit an MCP server entry | [mcp.md](mcp.md) | `ai/mcp-servers.json.tpl` |
 | Apply changes to live config | [workflow.md](workflow.md) | body edits live; new items: `dot update`; MCP: `dot mcp-regen` |
 | Mine this chat and optimize project and/or global agent context | `agent-optimize` skill | orchestrator → project files + this skill + `skill-review` |
 
@@ -39,9 +39,9 @@ Templates live in [`examples/`](examples/) — copy and edit, don't write from s
 
 ## Universal rules
 
-1. **Source of truth is always `~/.dotfiles/ai/`.** Never write to `~/.grok/skills` (etc.), `~/.config/opencode/`, or `~/.claude/` directly — those are install targets. If you're not in `~/.dotfiles/`, `cd` there first.
+1. **Source of truth is the dotfiles repo's `ai/`, edited in a dotfiles worktree.** Never in production `~/.dotfiles` (see the `global-agent-context` rule), and never in `~/.grok/skills` (etc.), `~/.config/opencode/`, or `~/.claude/` — those are install targets.
 
-2. **After authoring, reconcile with the normal project path.** Existing skill/rule/agent files are already symlinked — body edits are live (restart the session if you changed a skill *description* so catalogs reload). **New** skills/agents/hooks/rules need a re-link; `dot update` does that (pull + `install_ai_<h>` for each enabled harness). For MCP roster or profile `mcp:` changes only: `dot mcp-regen`.
+2. **Nothing in a worktree is live.** Once the change lands on `origin/main`, `dot update` pulls it into `~/.dotfiles` and re-links new skills/agents/hooks/rules (`install_ai_<h>` for each enabled harness). Restart the session if a skill *description* changed so catalogs reload. `dot mcp-regen` forces an MCP regen after roster or profile `mcp:` changes.
 
 3. **Author for every harness.** The body of any skill/agent/rule must read naturally in Grok, OpenCode, Claude Code, and Antigravity. Specifically:
    - Don't reference tools by brand. Say "the Read tool" or "the Bash tool", not "Grok's Read" or "OpenCode's bash".

@@ -105,6 +105,14 @@ On [Omarchy](https://omarchy.org/) (Arch Linux + Hyprland):
 - 1Password SSH agent path: `/opt/1Password/op-ssh-sign` (Linux) vs `/Applications/1Password.app/Contents/MacOS/op-ssh-sign` (macOS)
 - 1Password SSH socket: `~/.1password/agent.sock` (Linux) vs `~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock` (macOS)
 
+## Production checkout and worktrees
+
+`~/.dotfiles` is production: the checkout every symlink, shell and harness reads. Nothing is edited or committed there. Changes are made in `wto` worktrees of a separate bare clone in the projects folder, one branch per change, and go live when they land on `origin/main` and `dot update` pulls them into `~/.dotfiles`. The two clones share nothing but the remote, so a half-finished worktree can never leak into the live config.
+
+`dot.sh` and `install.sh` default `DOTFILES_DIR` to `~/.dotfiles`, and `require_dotfiles_root` (`scripts/lib/fs.sh`) stops them when they are started from any other copy: otherwise they would load the live library and change the live tree while you meant to run the worktree's code. To run a worktree's copy on purpose, set `DOTFILES_DIR` to it and use a scratch `HOME`, because the installer links `$HOME` into whatever `DOTFILES_DIR` names. `scripts/check.sh` works from any checkout.
+
+Worktrees start without submodules. The private `agent-files` overlay is therefore still written in production, by `dot agent` and `/onboard`.
+
 ## Git submodules
 
 | Submodule | Path | Branch | Purpose |

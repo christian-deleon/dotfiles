@@ -9,7 +9,7 @@ The most common AI failure mode is treating `SKILL.md` as a single-file manual. 
 Source of truth in this repo:
 
 ```
-~/.dotfiles/ai/skills/<name>/
+ai/skills/<name>/
 ├── SKILL.md          # required entry point
 ├── <topic>.md        # optional reference files
 ├── examples/         # optional templates / examples
@@ -134,7 +134,7 @@ Drop helper scripts in `<skill>/scripts/` (or wherever — there's no enforced l
 1. Add `allowed-tools: Bash` (or a tighter glob) to the frontmatter.
 2. Reference the script in the body by path: `` Run `~/.dotfiles/ai/skills/<name>/scripts/foo.sh $ARGUMENTS` ``.
 
-Keep scripts focused — a skill should be a self-contained capsule, not a Trojan horse for a full CLI tool. If a script grows complex, move it to `~/.dotfiles/scripts/` and have the skill just call it by name.
+Keep scripts focused — a skill should be a self-contained capsule, not a Trojan horse for a full CLI tool. If a script grows complex, move it to `scripts/` and have the skill just call it by name.
 
 ## Minimal example
 
