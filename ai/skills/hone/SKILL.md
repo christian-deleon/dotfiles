@@ -8,7 +8,7 @@ user-invocable: true
 
 # Hone
 
-Hone chains the two prompt skills on one task. [`reframe`](../reframe/SKILL.md) finds the expert words for what the user is building; [`sharpen`](../sharpen/SKILL.md) asks what a top professional would do with it. In that order, sharpen's answers come out in the field's own vocabulary, and the user gets one prompt instead of two rewrites to reconcile.
+Hone chains the two prompt skills on one task. [`reframe`](../reframe/SKILL.md) finds the expert words for the user's prompt; [`sharpen`](../sharpen/SKILL.md) asks what a top professional would do with it. In that order, sharpen's answers come out in the field's own vocabulary, and the user gets one prompt instead of two rewrites to reconcile.
 
 The most common failure is running the two skills back to back as written: two rewritten prompts, the second ignoring the words the first one taught.
 
