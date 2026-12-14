@@ -1,28 +1,28 @@
 ---
 name: bro
-description: Restate the last message in plain human language, with no jargon. Use when the user says /bro, 'say that simply', 'explain that in plain English', or 'what did you just say without the jargon'. Also use when they ask for a quick short high-level overview, a concise high-level overview, or concise reasoning — answer that way first.
+description: Restate your last message in plain human language - the same facts in everyday words, shorter, with no jargon. Use for /bro when a reply came out too dense.
+disable-model-invocation: true
 user-invocable: true
 ---
 
 # Bro
 
-Default replies are already supposed to sound like this. Use this skill to rewrite a reply that still came out dense, and to answer a short-overview ask the first time.
+Bro rewrites your previous reply so a person can follow it on one read: the same facts in everyday words and short sentences, like one person telling another. Replies are already supposed to sound like this; bro is the fix for one that didn't.
 
-When they ask for a short overview, a high-level overview, or concise reasoning, answer that way first: a few sentences, no design dump. Do not wait for /bro.
-
-Restate **your last message** only when they invoke /bro or ask what you just said. Drop jargon, acronyms-without-expansion, and hedging. Speak like one person talking to another — short sentences, everyday words, same facts.
+The most common failure is answering again instead of restating: new advice, new caveats, a fresh plan. Bro changes how the last message said it, not what it said.
 
 ## Rules
 
-- **Rewrite the previous assistant turn**, not the whole conversation and not a new answer.
-- **Same meaning.** Don't add advice, caveats, or next steps that weren't there.
-- **Shorter if possible.** Cut filler; keep what mattered.
-- **No "as an AI…" throat-clearing.** Just say it.
-- **If the last message was already plain**, say so in one line and give a slightly tighter version.
+- **Rewrite only your last reply**, not the whole conversation and not a new answer.
+- **Same facts.** Add no advice, caveats or next steps that weren't there, and drop none that mattered.
+- **Plain words.** Say what the jargon means, spell out acronyms or drop them, and cut the hedging.
+- **Shorter where possible.** Cut the filler.
+- **Just say it.** No "put simply" or "in plain English" lead-in.
+- **If the last reply was already plain**, say so in one line and give a slightly tighter version.
 
 ## Example
 
-Last message was dense:
+Last message:
 
 > The reconciliation loop failed because the HelmRelease drifted — the controller couldn't apply the desired state due to a Conflict on the Deployment's generation field.
 
