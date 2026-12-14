@@ -29,7 +29,7 @@ context, and do not rely on the harness having reloaded it:
 
 | Where the skill lives | Path |
 |---|---|
-| Shared skills | `~/.dotfiles/ai/skills/<name>/SKILL.md` |
+| Shared skills | `ai/skills/<name>/SKILL.md` in the dotfiles worktree it was edited in (ask which if unclear); `~/.dotfiles/ai/skills/<name>/SKILL.md` once it has landed |
 | Machine-only skills | `~/.dotfiles/agent-files/env/*/skills/<name>/SKILL.md` |
 | The project's own skills | the project's skills folder, such as `.claude/skills/<name>/` |
 

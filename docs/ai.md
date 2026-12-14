@@ -178,7 +178,7 @@ The `gitea` entry reads host and token from one 1Password item and is for the pe
 
 ## Adding Content
 
-> **Use the `agent-files` skill.** Source of truth is always `~/.dotfiles/ai/`.
+> **Use the `agent-files` skill.** Source of truth is the repo's `ai/`, edited in a worktree and never in production `~/.dotfiles` (see [architecture.md](architecture.md#production-checkout-and-worktrees)).
 
 **Agent** — `ai/agents/<name>.md` with frontmatter `name`, `description`, optional `job` / `tools` / `disallowedTools`. Pin a model through `job:`, not `model:`.
 

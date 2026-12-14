@@ -4,7 +4,7 @@ Guidelines for AI coding agents working in this personal dotfiles repo. Manages 
 
 ## Repository Overview
 
-**Location:** `~/.dotfiles/`. **Primary languages:** Bash, YAML (`manifest.yaml`, `profiles/*.yaml`), configuration files.
+**Location:** production checkout at `~/.dotfiles/`; changes are made in worktrees (rule 10). **Primary languages:** Bash, YAML (`manifest.yaml`, `profiles/*.yaml`), configuration files.
 
 **Key components:**
 - Shell configs: `.commonrc` (cross-platform Bash 5+ with `lumos`), `.bashrc` (reference only — never symlinked). Whenever a conversation touches `lumos` (even for design discussion), locate the local `christian-deleon/lumos` checkout, **read its `AGENTS.md` first** before answering or planning, and work directly there (running `just check && just install-local`) rather than asking the user to open a separate session.
@@ -25,7 +25,7 @@ Guidelines for AI coding agents working in this personal dotfiles repo. Manages 
 7. **bash 3.2.** `install.sh`, `dot.sh`, `scripts/lib*`, `scripts/handlers/*` and `scripts/dot/*` run under macOS `/bin/bash`: no `mapfile`, `declare -A`, `local -n`, `${x,,}`, `[[ -v`, `wait -n`; jq 1.6 features only.
 8. **No TDD.** Do not add tests, a test runner, or a red/green cycle. Prove changes by running the real command (`bash -n`, `dot`, `claude mcp list` / `grok mcp doctor`, a new shell). Leave existing `ai/scripts/test_*.py` files alone unless asked.
 9. **Public repo: private submodule bumps get vague messages.** This repo is public; `agent-files` is private (work-specific). When you commit a bump of that pointer, use exactly `chore(agent-files): bump overlay`. No body, and never what the overlay change was about: no tools, services, employer or project names, or workflows. Applies to any commit message touching a private submodule, and to PR titles and descriptions.
-10. **No feature branches or worktrees.** Work directly on `main` in `~/.dotfiles`. Do not create `wtc`/`wto` worktrees, side branches, or offer branch names for changes here.
+10. **`~/.dotfiles` is production; work in worktrees.** Never edit, commit or switch branches in `~/.dotfiles`. Make every change in a `wto` worktree of this repo's clone in the projects folder, on its own branch, like any other project. It goes live once it lands on `origin/main` and `dot update` pulls it into `~/.dotfiles`. `dot.sh` and `install.sh` refuse to run from a worktree: check work there with `bash scripts/check.sh`, or try it with `DOTFILES_DIR=<worktree>` and a scratch `HOME`. Exception: `dot agent` and `/onboard` write the private `agent-files` submodule in production; worktrees don't check out submodules.
 
 ## Files symlinked to $HOME
 
@@ -125,11 +125,11 @@ Do **not** `omadot put hypr` or `omadot put omarchy`. Do **not** commit files ju
 
 When asked to add or update a config for any **other** tool:
 
-1. **Create the file in the dotfiles repo** at `~/.dotfiles/<tool>/.config/<tool>/<file>`
+1. **Create the file in your worktree** at `<tool>/.config/<tool>/<file>`
 2. **Add a manifest entry** to `manifest.yaml` with `config.type: stow` (see [docs/manifest.md](docs/manifest.md))
-3. **Stow it** with `omadot put <tool>` to create the symlink `~/.config/<tool>` → `~/.dotfiles/<tool>/.config/<tool>/`
-4. **Add to relevant profiles** (`profiles/*.yaml` → `items:` list) for machines that should install it
-5. **Commit** the new/updated files: `~/.dotfiles/<tool>/`, `manifest.yaml`, modified profiles
+3. **Add to relevant profiles** (`profiles/*.yaml` → `items:` list) for machines that should install it
+4. **Commit** the new/updated files: `<tool>/`, `manifest.yaml`, modified profiles
+5. **Stow it** once it lands: `dot update` (or `omadot put <tool>`) creates the symlink `~/.config/<tool>` → `~/.dotfiles/<tool>/.config/<tool>/`
 
 Structure for stow packages:
 ```
@@ -141,7 +141,7 @@ profiles/*.yaml                      ← profiles that include the item
 
 **Do NOT:**
 - Write files directly to a **stowed** `~/.config/<tool>/` — they won't be tracked
-- Use `omadot get` for a brand-new config that doesn't yet exist in `~/.config/`; only use it to *import* an existing config
+- Use `omadot get` at all: it writes into production `~/.dotfiles`. To import an existing config, copy it into your worktree (see [docs/common-operations.md](docs/common-operations.md))
 - Use `omadot put --all`
 - Skip the manifest entry — the installer does not auto-discover stow packages from the filesystem
 

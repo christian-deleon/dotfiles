@@ -72,7 +72,7 @@ Keep edits **minimal**. Prefer 1–5 line additions or replacements over rewriti
 
 ### 5. Confirm and apply
 
-After the user accepts, use the Edit tool against the file in `~/.dotfiles/ai/skills/<name>/`. **Never edit the symlinked targets** under `~/.grok/skills/`, `~/.config/opencode/skills/`, or `~/.claude/skills/` — the installer will overwrite them.
+After the user accepts, edit `ai/skills/<name>/` in a dotfiles worktree, never production `~/.dotfiles` (see the `global-agent-context` rule). From another project, hand the accepted edit off as a dotfiles issue instead. **Never edit the symlinked targets** under `~/.grok/skills/`, `~/.config/opencode/skills/`, or `~/.claude/skills/` — the installer will overwrite them.
 
 Validation checks before writing:
 
@@ -82,11 +82,11 @@ Validation checks before writing:
 
 ### 6. Reconcile note
 
-If you only edited an existing skill body, no install step is needed (symlink). If you added a new companion file or skill, remind: `dot update`. Restart the session if the skill *description* changed so catalogs reload.
+Nothing is live until the change lands and `dot update` pulls it into `~/.dotfiles` (which also links new skills and companion files). Restart the session if the skill *description* changed so catalogs reload.
 
 ## Rules
 
-- **Edit at the source.** Always write to `~/.dotfiles/ai/skills/`, never the symlinked tool dirs.
+- **Edit at the source.** Always write to `ai/skills/` in a dotfiles worktree, never production `~/.dotfiles` or the symlinked tool dirs.
 - **Smallest diff that fixes it.** Don't rewrite sections when a sentence change will do.
 - **Preserve voice.** Match the skill's existing tone — most use the "Use when…" or "ALWAYS use when…" idiom, terse tables, fenced examples.
 - **Don't invent frontmatter fields.** Every harness ignores unknown keys, so an invented one silently does nothing. See the `agent-files` skill for the schema.

@@ -83,32 +83,32 @@ Do not commit stock templates, hook samples, `current/`, or `*omarchy-upgrade*` 
 
 **For a brand-new tool config (most common case):**
 
-1. **Create files in the dotfiles repo:**
+1. **Create files in your worktree:**
    ```bash
-   mkdir -p ~/.dotfiles/<pkg>/.config/<pkg>/
+   mkdir -p <pkg>/.config/<pkg>/
    # Write config files there, e.g.:
-   # ~/.dotfiles/<pkg>/.config/<pkg>/config.toml
+   # <pkg>/.config/<pkg>/config.toml
    ```
 2. **Add a manifest entry** with `config.type: stow` (and `description:` plus any `requires:` predicates). See [manifest.md](manifest.md).
-3. **Stow it** — creates the `~/.config/<pkg>` symlink:
+3. **Add to profiles** that should include the new config (`profiles/<name>.yaml` → `items:` list).
+4. **Commit:**
+   ```bash
+   git add <pkg>/ manifest.yaml profiles/
+   git commit
+   ```
+5. **Stow it** once the change has landed and `dot update` has pulled it into `~/.dotfiles` — creates the `~/.config/<pkg>` symlink:
    ```bash
    omadot put <pkg>
-   ```
-4. **Add to profiles** that should include the new config (`profiles/<name>.yaml` → `items:` list).
-5. **Commit:**
-   ```bash
-   git add ~/.dotfiles/<pkg>/ manifest.yaml profiles/
-   git commit
    ```
 
 **To import an existing `~/.config/<pkg>/` into the dotfiles repo** (only if it already exists and isn't stowed):
 
-1. `omadot get <pkg>` — captures from `~/.config/` into `~/.dotfiles/<pkg>/`
+1. Copy it into your worktree: `mkdir -p <pkg>/.config && cp -r ~/.config/<pkg> <pkg>/.config/`. Not `omadot get`: it writes into production `~/.dotfiles`, and those untracked files would block the `dot update` pull once the same files land.
 2. Follow steps 2–5 above
 
 **Do NOT:**
 - Write files directly to `~/.config/<pkg>/` — they won't be tracked by git
-- Use `omadot get` for a brand-new config that doesn't exist in `~/.config/` yet
+- Use `omadot get`: it writes into production `~/.dotfiles` (copy into your worktree instead)
 - Use `omadot put --all`
 
 ## Modifying `install.sh`, `dot.sh` and `scripts/lib/`

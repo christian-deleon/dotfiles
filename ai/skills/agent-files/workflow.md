@@ -2,33 +2,33 @@
 
 Authoring an AI agent file in this repo follows the same shape regardless of artifact type:
 
-1. Edit the source under `~/.dotfiles/ai/`.
+1. Edit the source under `ai/` in a dotfiles worktree.
 2. Validate locally (syntax check, frontmatter check).
-3. Body edits to already-linked files need nothing (symlinks). New skills/agents/hooks/rules, or after a pull on another machine: `dot update`.
+3. Land it on `origin/main`; `dot update` then makes it live (pull, plus re-links for new skills/agents/hooks/rules).
 4. Test in each harness the machine has (restart the session if you changed a skill description so catalogs reload).
 5. Commit (the user does this; don't commit without being asked).
 
 This file covers the mechanics. The topic files (`skills.md`, `agents.md`, etc.) cover what to write.
 
-## Editing — always in `~/.dotfiles/ai/`
+## Editing — always the `ai/` source, in a worktree
 
 Hard rule: source of truth is the dotfiles repo. Never edit the live targets:
 
 | Don't edit | Edit instead |
 |---|---|
-| `~/.grok/skills/<name>/SKILL.md` | `~/.dotfiles/ai/skills/<name>/SKILL.md` |
-| `~/.grok/agents/<name>.md` | `~/.dotfiles/ai/agents/<name>.md` |
-| `~/.grok/hooks/<script>` | `~/.dotfiles/ai/hooks/<script>` |
-| `~/.grok/rules/<name>.md` | `~/.dotfiles/ai/rules/<category>/<name>.md` |
-| MCP servers in any harness | `~/.dotfiles/ai/mcp-servers.json.tpl` (roster) or the profile's `mcp:` block, then `dot mcp-regen` |
-| `~/.grok/config.toml` setting for every machine | `~/.dotfiles/grok/.grok/base.toml` then `dot update` |
-| `~/.grok/config.toml` work Bedrock model | `~/.dotfiles/grok/.grok/overlays/<profile>.toml` then `dot update` |
+| `~/.grok/skills/<name>/SKILL.md` | `ai/skills/<name>/SKILL.md` |
+| `~/.grok/agents/<name>.md` | `ai/agents/<name>.md` |
+| `~/.grok/hooks/<script>` | `ai/hooks/<script>` |
+| `~/.grok/rules/<name>.md` | `ai/rules/<category>/<name>.md` |
+| MCP servers in any harness | `ai/mcp-servers.json.tpl` (roster) or the profile's `mcp:` block, then `dot mcp-regen` |
+| `~/.grok/config.toml` setting for every machine | `grok/.grok/base.toml` then `dot update` |
+| `~/.grok/config.toml` work Bedrock model | `grok/.grok/overlays/<profile>.toml` then `dot update` |
 | `~/.config/opencode/skills/<name>/SKILL.md` | same `ai/skills/` source (per-skill symlink) |
 | `~/.config/opencode/opencode.json` (`agent.*` / `instructions`) | the `ai/` source, then `dot update` |
 | `~/.config/opencode/opencode.json` `.provider` and `.providers` | `opencode/.config/opencode/opencode.json.tpl` (`BEDROCK_AWS_ACCOUNT_ID` for personal ARNs; `WORK_BEDROCK_API_KEY` or `/connect amazon-bedrock-gov` for work, Responses adapter) |
 | `~/.claude/skills/`, `agents/`, `rules/`, `settings.json` hooks | the `ai/` source (hooks: `ensure_claude_settings`), then `dot update` |
 
-When the session is running outside `~/.dotfiles/`, `cd` there first or use absolute paths.
+Paths here are relative to the worktree root. Never edit production `~/.dotfiles`; see the `global-agent-context` rule.
 
 ## Validate before installing
 
@@ -45,20 +45,20 @@ Or, since most edits are skill descriptions, eyeball the trailing `---` and chec
 ### MCP template
 
 ```bash
-jq . ~/.dotfiles/ai/mcp-servers.json.tpl
+jq . ai/mcp-servers.json.tpl
 ```
 
 ### Hooks
 
 ```bash
-bash -n ~/.dotfiles/ai/hooks/<script>.sh
-shellcheck ~/.dotfiles/ai/hooks/<script>.sh    # if installed
+bash -n ai/hooks/<script>.sh
+shellcheck ai/hooks/<script>.sh    # if installed
 ```
 
 If you added inline TOML to the **seed** (rare — live `config.toml` is Grok-owned):
 
 ```bash
-python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' ~/.dotfiles/grok/.grok/config.toml
+python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' grok/.grok/config.toml
 ```
 
 ## Reconcile (`dot update`)
@@ -77,7 +77,7 @@ MCP roster or profile `mcp:` changes:
 dot mcp-regen
 ```
 
-Handlers in `~/.dotfiles/scripts/handlers/ai*.sh` (each is a no-op for a harness the profile doesn't enable):
+Handlers in `scripts/handlers/ai*.sh` (each is a no-op for a harness the profile doesn't enable):
 
 | Handler | Does |
 |---|---|
@@ -107,7 +107,7 @@ Missing symlink → `dot update`. Still missing → the harness isn't in the act
 
 ### Add a new skill
 
-1. `mkdir ~/.dotfiles/ai/skills/<name>`
+1. `mkdir ai/skills/<name>`
 2. Write `SKILL.md` (see [skills.md](skills.md))
 3. Frontmatter must have `name:` and `description:`
 4. Commit (when asked), then `dot update`
@@ -115,14 +115,14 @@ Missing symlink → `dot update`. Still missing → the harness isn't in the act
 
 ### Add a new subagent
 
-1. Write `~/.dotfiles/ai/agents/<name>.md` (see [agents.md](agents.md))
+1. Write `ai/agents/<name>.md` (see [agents.md](agents.md))
 2. Frontmatter: `name:`, `description:`; `job:` to give it a model per harness from `ai/models.yaml`, or neither to inherit
 3. `dot update` — links (or, with a `job:`, renders) it for Grok and Claude, regenerates OpenCode agent JSON
 4. `grok inspect` / Claude `/agents`
 
 ### Add a new MCP server
 
-1. Edit `~/.dotfiles/ai/mcp-servers.json.tpl`
+1. Edit `ai/mcp-servers.json.tpl`
 2. `jq .` to validate
 3. Add the name to `mcp.enable` in each profile that should run it
 4. `dot mcp-regen`
@@ -130,7 +130,7 @@ Missing symlink → `dot update`. Still missing → the harness isn't in the act
 
 ### Add a new hook
 
-1. Write `~/.dotfiles/ai/hooks/<event>_<purpose>.sh` (see [hooks.md](hooks.md))
+1. Write `ai/hooks/<event>_<purpose>.sh` (see [hooks.md](hooks.md))
 2. `bash -n` / `shellcheck`
 3. Register it for Grok (`ai/hooks/dotfiles.json`), Claude (`ensure_claude_settings`) and OpenCode (plugin) as needed
 4. `dot update`

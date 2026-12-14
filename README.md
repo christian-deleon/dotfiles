@@ -100,29 +100,35 @@ git clone https://github.com/christian-deleon/dotfiles.git ~/.dotfiles
 cd ~/.dotfiles && ./install.sh
 ```
 
+## Working on this repo
+
+`~/.dotfiles` is the production copy that everything links to, so nothing is edited there. Changes are made in [`wto`](bin/wto) worktrees of a second clone in your projects folder, one branch each, and go live when they land on `main` and `dot update` pulls them in. `dot` and `install.sh` refuse to run from a worktree; `bash scripts/check.sh` runs anywhere. Details in [docs/architecture.md](docs/architecture.md#production-checkout-and-worktrees).
+
 ## App Configs
 
 App configs (`~/.config/`) are mostly managed via [GNU Stow](https://www.gnu.org/software/stow/) + [omadot](https://github.com/tomhayes/omadot). Stow packages must be **declared in `manifest.yaml`** (`config.type: stow`) — the installer does not auto-discover them from the filesystem. Profiles (or `dot install <name>`) select which items to install.
 
 `hypr` and `omarchy` are the exception: Omarchy owns `~/.config/hypr` and `~/.config/omarchy`. This repo only copies personal overlays in (see [docs/architecture.md](docs/architecture.md)). Do not `omadot put hypr` or `omadot put omarchy`.
 
-**New config from scratch** — write files into the repo, add a manifest entry, then stow:
+**New config from scratch** — in a worktree, write the files, add a manifest entry and commit; stow once it lands:
 
 ```bash
 mkdir -p <package>/.config/<package>/
 # ...edit files in <package>/.config/<package>/...
 # add <package> to manifest.yaml with config.type: stow (and to profiles as needed)
-omadot put <package>     # creates symlink ~/.config/<package> -> ~/.dotfiles/<package>/.config/<package>
 git add <package> manifest.yaml profiles/ && git commit
+# after it lands on main and `dot update` pulls it:
+omadot put <package>     # creates symlink ~/.config/<package> -> ~/.dotfiles/<package>/.config/<package>
 ```
 
 **Importing an existing `~/.config/<package>/`** into the repo:
 
 ```bash
-omadot get <package>     # copy ~/.config/<package> into the repo
-omadot put <package>     # replace original with symlink to dotfiles
+mkdir -p <package>/.config && cp -r ~/.config/<package> <package>/.config/   # in a worktree
 # add manifest + profile entries if this is a new item
 git add <package> manifest.yaml profiles/ && git commit
+# after it lands on main and `dot update` pulls it:
+omadot put <package>     # replace original with symlink to dotfiles
 ```
 
 Stale `~/.config/<pkg>` symlinks from packages that have since been dropped are cleaned automatically on every `./install.sh` and `dot update`. Non-stow residue (script installs, XDG data/cache, home files) is declared in `tombstones.yaml` and removed by the same entry points.

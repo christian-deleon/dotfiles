@@ -4,7 +4,7 @@
 
 Two inputs decide what runs:
 
-- **Roster** — `~/.dotfiles/ai/mcp-servers.json.tpl`: every server this repo knows how to launch.
+- **Roster** — `ai/mcp-servers.json.tpl`: every server this repo knows how to launch.
 - **Active profile's `mcp:` block** — `mcp.enable: [...]` picks servers; `mcp.override.<server>` patches launch fields. With no profile or no block, the roster's `"default": true` servers (context7, firecrawl) run.
 
 `generate_mcp_configs()` applies overrides, resolves `op://` secrets (1Password) for the enabled servers only, and writes exactly that set to every enabled harness:
@@ -21,7 +21,7 @@ The most common AI failure mode is editing `~/.grok/config.toml` MCP tables, `op
 ## Source of truth
 
 ```
-~/.dotfiles/ai/mcp-servers.json.tpl
+ai/mcp-servers.json.tpl
 ```
 
 Format: a JSON object, one key per server. Author `command` / `args` / `env` / `url` / `headers` — the installer converts to Grok TOML, OpenCode JSON, and Claude JSON. `"default": true` marks a server enabled when no profile `mcp:` block exists.
@@ -159,9 +159,9 @@ Servers not enabled are not written. Author the template in the roster shape —
 
 ## Adding a new MCP server
 
-1. Open `~/.dotfiles/ai/mcp-servers.json.tpl`.
+1. Open `ai/mcp-servers.json.tpl`.
 2. Add the entry (roster shape, `op://` for secrets).
-3. `jq . ~/.dotfiles/ai/mcp-servers.json.tpl`.
+3. `jq . ai/mcp-servers.json.tpl`.
 4. Add the name to `mcp.enable` in each profile that should run it (or `"default": true` for profile-less machines).
 5. `dot mcp-regen`.
 6. Restart the harnesses. `grok inspect` — source should be `config`; `claude mcp list`.
@@ -260,7 +260,7 @@ Use absolute mise shims when the server needs a specific Python/uv. Bare `uvx` w
 
 ## After authoring
 
-1. `jq . ~/.dotfiles/ai/mcp-servers.json.tpl`
+1. `jq . ai/mcp-servers.json.tpl`
 2. `dot mcp-regen`
 3. Restart the harnesses. `grok inspect` / `claude mcp list` to confirm registration.
 4. If 1Password isn't signed in: `op signin`, then `dot mcp-regen` again.

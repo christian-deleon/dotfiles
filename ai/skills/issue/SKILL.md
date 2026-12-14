@@ -205,8 +205,9 @@ updates as well as new issues:
 - For a split: the parent plus each child, in order, marking any piece that
   updates an existing issue instead
 
-Write nothing until the user approves. Apply their edits and re-show if the
-change is substantive. Their approval authorizes exactly what was shown. On a
+Write nothing until the user explicitly approves the draft as shown. A
+requested change is not approval, however small: apply it, show the revised
+draft, and wait again. Their approval authorizes exactly what was shown. On a
 direct project, filing authorizes exactly the issue you drafted; a split still
 gets shown first.
 

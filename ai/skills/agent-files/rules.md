@@ -25,7 +25,7 @@ Claude loads `~/.claude/rules/` files with no `paths:` frontmatter in every sess
 `install_ai_grok` and `install_ai_claude` flatten `ai/rules/**/*.md` into `~/.grok/rules/<basename>.md` and `~/.claude/rules/<basename>.md` (Grok scans one level, not `rules/common/`). Basenames must be unique. `install_ai_opencode` lists the same files in `opencode.json` `instructions: [...]` via `generate-opencode-config.sh`. `install_ai_antigravity` writes `trigger: always_on` stubs in `~/.gemini/config/rules/<basename>.md` that `@[label](path)`-include the canonical files in `ai/rules/` (Antigravity skips a rule without a trigger), so body edits are live across all four harnesses and only new or removed files need `dot update`.
 
 ```
-~/.dotfiles/ai/rules/
+ai/rules/
 ├── common/
 │   ├── prefer-mcp.md
 │   └── auto-commit.md
@@ -115,12 +115,12 @@ Globs and remote URLs (5s timeout) work. The installer already injects `ai/rules
 
 ## Editing rules
 
-Edit `~/.dotfiles/ai/rules/<category>/<name>.md`. Body edits are live via the flattened symlinks / `instructions` paths. New files need `dot update` (re-flatten + regenerate OpenCode `instructions`).
+Edit `ai/rules/<category>/<name>.md` in a dotfiles worktree. Once it lands, `dot update` makes it live (re-flatten + regenerate OpenCode `instructions` for new files).
 
 ## Minimal example
 
 ```markdown
-# ~/.dotfiles/ai/rules/common/conventions.md
+# ai/rules/common/conventions.md
 
 Always use `rg` instead of `grep` for code search.
 Prefer `fd` over `find`.
