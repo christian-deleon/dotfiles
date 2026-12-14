@@ -633,11 +633,27 @@ cmd_title() {
     (($#)) && ((clear)) && die "title: --clear takes no text"
     ((clear)) || (($#)) || die "title: give the text, or --clear"
     [[ -n ${TMUX_PANE-} ]] || die "title: not inside tmux"
+    local wt file=""
+    # Saved in a worktree window's git dir as well, since tmux forgets window
+    # options on a restart; ensure_window puts the label back.
+    wt=$(tmux show-options -wqv -t "$TMUX_PANE" @ai_wt) || wt=""
+    [[ -n $wt ]] && { file=$(worktree_file "$wt" ai-title) || file=""; }
     if ((clear)); then
         tmux set-option -wu -t "$TMUX_PANE" @ai_title
+        [[ -z $file ]] || rm -f -- "$file"
     else
         tmux set-option -w -t "$TMUX_PANE" @ai_title "$*"
+        [[ -z $file ]] || printf '%s\n' "$*" >"$file"
     fi
+}
+
+# Give the window of pane $1 the `wto title` label saved for worktree $2.
+restore_title() {
+    local file title
+    file=$(worktree_file "$2" ai-title) || return 0
+    [[ -s $file ]] || return 0
+    title=$(<"$file")
+    tmux set-option -w -t "$1" @ai_title "$title"
 }
 
 # Deliver one message to one roster entry. Returns the documented exit code.
@@ -1838,6 +1854,7 @@ ensure_window() {
         pane=$TMUX_PANE
         tmux set-option -w -t "$pane" @ai_wt "$wt_path" \; \
             set-option -wu -t "$pane" automatic-rename 2>/dev/null || true
+        restore_title "$pane" "$wt_path"
         printf '  here    %s:%s  (%s)\n' "$session" "$label" "$tool"
         layout "$pane" "$wt_path" "$tool" "$pf" ""
         exit 0
@@ -1856,6 +1873,7 @@ ensure_window() {
         tmux set-option -w -u -t "$pane" window-size 2>/dev/null || true
     fi
     tmux set-option -w -t "$pane" @ai_wt "$wt_path"
+    restore_title "$pane" "$wt_path"
     WTO_WINDOW=$(tmux display-message -p -t "$pane" '#{window_id}')
     layout "$pane" "$wt_path" "$tool" "$pf" ""
     printf '  create  %s:%s  (%s)\n' "$session" "$label" "$tool"
