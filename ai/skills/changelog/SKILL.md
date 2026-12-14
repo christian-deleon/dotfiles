@@ -1,7 +1,7 @@
 ---
 name: changelog
-description: Show the last few releases of this project as a Keep a Changelog 2.0.0 changelog, from its CHANGELOG.md or, when there is none, written from git history and tags. Use for /changelog, optionally with a count.
-argument-hint: "[number of releases, default 3]"
+description: Show the last few releases of this project as a Keep a Changelog 2.0.0 changelog, from its CHANGELOG.md or, when there is none, written from git history and tags. Use for /changelog, optionally with a count or one version.
+argument-hint: "[count | version]"
 disable-model-invocation: true
 user-invocable: true
 ---
@@ -12,7 +12,17 @@ This prints a short, readable changelog for the user in the format of [Keep a Ch
 
 The most common failure is dumping a git log. The spec says a commit is not a changelog entry: many commits do not matter to readers, and one change often spans several commits. Curate and rewrite, do not reword each commit.
 
-`$ARGUMENTS` is how many releases to show; default 3. Never show the whole history.
+`$ARGUMENTS` is one of:
+
+| Argument | Shows |
+|---|---|
+| none | the newest 3 releases |
+| a bare integer (`5`) | the newest that many releases |
+| a version (`1.2.0`, `v1.2.0`) | only that release |
+
+A leading `v` is ignored when matching. Anything with a dot, or any non-integer, is a version. Never show the whole history.
+
+For a single version, show just its section and its reference link, with no `Unreleased` and no preamble unless it was built from git. If the version is not in the changelog or the tags, say so in one line and list the nearest few versions that do exist. Do not guess.
 
 ## Format to output
 
@@ -27,15 +37,15 @@ The most common failure is dumping a git log. The spec says a commit is not a ch
 
 ## Source 1: the project has a changelog
 
-Look for `CHANGELOG.md` in the repo root, then `HISTORY`, `NEWS`, `RELEASES` (any extension). Take `## [Unreleased]` if it has entries, then the newest N version sections as written. Show them as they are. Do not rewrite wording, and do not pad it from git. Use the version headings to find sections, since the file may be in either order.
+Look for `CHANGELOG.md` in the repo root, then `HISTORY`, `NEWS`, `RELEASES` (any extension). For a count, take `## [Unreleased]` if it has entries, then the newest N version sections as written. For a version, take that section only. Show them as they are. Do not rewrite wording, and do not pad it from git. Use the version headings to find sections, since the file may be in either order.
 
 If the file departs from the format (no brackets, other headings, no dates), show the entries anyway and add one line saying how it differs. Do not silently reformat someone else's file. If the file is empty or clearly stale next to newer tags, say so in one line and offer the history-built version.
 
 ## Source 2: no changelog
 
-1. Run `git tag --sort=-creatordate` (or `-v:refname` for SemVer tags) and take the newest N tags. Date each with `git log -1 --format=%cs <tag>`.
+1. Run `git tag --sort=-creatordate` (or `-v:refname` for SemVer tags) and take the newest N tags, or the one tag matching the requested version (try it with and without a leading `v`). Date each with `git log -1 --format=%cs <tag>`.
 2. For each, read the changes between it and the tag before it: `git log --no-merges --format='%h %s%n%b' <prev>..<tag>`. Look at the diff or changed files when a message is unclear. Group commits into the user-facing changes they make up, then sort each into one of the six types.
-3. Anything after the newest tag goes under `Unreleased`.
+3. For a count, anything after the newest tag goes under `Unreleased`. For a single version, skip it.
 4. With no tags at all, show only `Unreleased` from the last 20 or so non-merge commits, and say there are no tagged releases.
 5. Conventional Commit types are a hint, not the answer: `feat` usually means Added, `fix` Fixed, a `!` or `BREAKING CHANGE` means a breaking entry. `chore`, `ci`, `test`, `docs` and `refactor` are usually left out.
 
