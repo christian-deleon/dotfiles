@@ -13,10 +13,11 @@
 
 set -e
 
-DOTFILES_DIR="$HOME/.dotfiles"
+DOTFILES_DIR="${DOTFILES_DIR:-$HOME/.dotfiles}"
 
 # shellcheck disable=SC1091
 source "$DOTFILES_DIR/scripts/lib.sh"
+require_dotfiles_root "${BASH_SOURCE[0]}"
 
 run_core_config() {
     echo

@@ -60,6 +60,22 @@ resolve_path() {
     fi
 }
 
+# dot.sh and install.sh act on $DOTFILES_DIR (the live checkout by default).
+# Started from another copy, such as a worktree of the projects clone, they
+# would silently change the live tree instead of the code being run. Pointing
+# DOTFILES_DIR at that copy is the deliberate opt-in; it links $HOME into it,
+# so pair it with a scratch HOME.
+# Usage: require_dotfiles_root "${BASH_SOURCE[0]}"
+require_dotfiles_root() {
+    local script_dir root
+    script_dir="$(cd "$(dirname "$(resolve_path "$1")")" && pwd -P)"
+    root="$(cd "$DOTFILES_DIR" 2>/dev/null && pwd -P)" || root="$DOTFILES_DIR"
+    [[ "$script_dir" == "$root" ]] && return 0
+    _error "$script_dir is not the live dotfiles checkout ($DOTFILES_DIR)."
+    _info "Run dot from $DOTFILES_DIR, or test this copy with DOTFILES_DIR=$script_dir and a scratch HOME."
+    exit 1
+}
+
 # Resolve an XDG/home root kind, as used by tombstones.yaml paths.
 # Usage: xdg_root <xdg_config|xdg_data|xdg_state|xdg_cache|home>
 xdg_root() {
