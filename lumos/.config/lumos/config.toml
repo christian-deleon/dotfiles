@@ -56,3 +56,16 @@ G = "| grep"
 # Unset entries inherit from the active theme (Omarchy colors.toml or ANSI defaults).
 # command = "green"
 # ghost = "gray"
+
+[keybindings]
+# accept_suggestion = ["Right", "End", "Ctrl+F"]  # Accept full ghost suggestion or inline fuzzy match
+# accept_word = ["Alt+Right", "Ctrl+Right", "Alt+F"]  # Accept next word of ghost suggestion
+# fuzzy_next = "Alt+N"  # Cycle to next inline fuzzy suggestion
+# fuzzy_prev = "Alt+P"  # Cycle to previous inline fuzzy suggestion
+# history_up = "Up"  # Prefix-filtered backward history navigation
+# history_down = "Down"  # Prefix-filtered forward history navigation
+# history_picker = "Ctrl+R"  # Open fuzzy history and command catalog picker
+# subcommand_tree = "Shift+Tab"  # Open subcommand-tree picker
+# toggle_sudo = "Alt+S"  # Toggle leading sudo on the current command
+# expand_line = "Alt+E"  # Expand aliases, dot-paths, and abbreviations in place
+# typo_fix = "Alt+X"  # Accept offline command or subcommand typo fix
