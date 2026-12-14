@@ -1274,12 +1274,12 @@ legacy_model_ok() {
     esac
 }
 
-# The harness, model and effort saved for a worktree, in its own git dir so
-# that git worktree remove deletes them.
-launch_file() {
+# File $2 in worktree $1's own git dir, where state saved for that worktree
+# lives so that git worktree remove deletes it.
+worktree_file() {
     local gitdir
     git_dir_of gitdir "$1" || return 1
-    printf '%s/ai-launch\n' "$gitdir"
+    printf '%s/%s\n' "$gitdir" "$2"
 }
 
 # The saved settings of worktree $2 as harness|model|effort into variable $1;
@@ -1308,7 +1308,7 @@ launch_settings() {
 launch_save() {
     local dir=$1 harness=$2 model=${3-} effort=${4-} file saved
     local old_harness="" old_model="" old_effort=""
-    file=$(launch_file "$dir") || return 1
+    file=$(worktree_file "$dir" ai-launch) || return 1
     if saved=$(launch_settings "$dir"); then
         IFS='|' read -r old_harness old_model old_effort <<<"$saved"
     fi
