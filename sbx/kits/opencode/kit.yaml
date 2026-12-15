@@ -1,0 +1,28 @@
+# syntax=docker/sandbox-kit:3
+# OpenCode, without Docker's opencode-mixin: that kit claims the Anthropic,
+# Google, xAI and GitHub credentials, which the Claude, Antigravity and Grok
+# kits own. Ours runs on Bedrock, whose key wto stores as a proxy secret.
+schemaVersion: "3"
+kind: mixin
+displayName: OpenCode on Bedrock
+description: OpenCode with no provider credential of its own; the Bedrock key is a proxy secret.
+version: "1.0.0"
+provides: ["opencode"]
+capabilities:
+  - type: com.docker.sandbox/network-policy@2
+    config:
+      install:
+        allow: ["opencode.ai:443", "github.com:443", "release-assets.githubusercontent.com:443", "objects.githubusercontent.com:443"]
+      runtime:
+        allow: ["opencode.ai:443", "models.dev:443", "bedrock-runtime.*.amazonaws.com:443"]
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: OpenCode 2, the version the hosts run
+          user: "1000"
+          command: |
+            set -e
+            curl -fsSL https://opencode.ai/v2/install | bash -s -- --version 2.5.1 --no-modify-path
+        - description: OpenCode on PATH
+          user: "0"
+          command: ln -sf /home/agent/.opencode/bin/opencode /usr/local/bin/opencode
