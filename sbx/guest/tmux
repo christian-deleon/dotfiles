@@ -1,0 +1,8 @@
+#!/bin/sh
+# tmux inside a wto sandbox. The dotfiles hooks' tmux calls go to the host
+# bridge, which runs only those forms, on this session's own pane.
+[ -n "${WTO_BRIDGE:-}" ] && [ -n "${TMUX_PANE:-}" ] || exit 0
+printf '%s\0' "$@" | curl -fsS -m 3 --data-binary @- \
+    -H "X-Wto-Token: ${WTO_BRIDGE_TOKEN:-}" -H "X-Wto-Pane: $TMUX_PANE" \
+    "$WTO_BRIDGE/tmux" 2>/dev/null
+exit 0

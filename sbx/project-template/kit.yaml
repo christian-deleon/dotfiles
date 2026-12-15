@@ -1,0 +1,42 @@
+# syntax=docker/sandbox-kit:3
+# This project's sandbox kit, written by `wto sandbox init`. wto reads it only
+# from the default branch on origin, so changes take effect once merged, with
+# `wto sandbox recreate`. See docs/sandbox.md in the dotfiles.
+#
+# A kit layers onto the sandbox when it is made. It can install tools, open
+# network hosts, and run steps each time the sandbox starts. It cannot mount
+# host files or reach your credentials.
+schemaVersion: "3"
+kind: mixin
+displayName: __NAME__
+description: The tools and network access the __NAME__ project needs in its sandbox.
+version: "0.1.0"
+provides: ["__NAME__-project"]
+capabilities:
+  - type: com.docker.sandbox/network-policy@2
+    config:
+      install:
+        # Hosts the install steps below download from.
+        allow: ["github.com:443", "release-assets.githubusercontent.com:443"]
+      runtime:
+        # Hosts the agents may reach in the project and open tiers, on top of
+        # the model APIs and your forge. `sbx policy log <sandbox>` on the host
+        # lists what was blocked; add what your builds need, for example
+        # index.crates.io:443, registry.npmjs.org:443 or registry-1.docker.io:443.
+        allow: []
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        # Runs once, when the sandbox is made: user "1000" is the agent.
+        - description: just, for the project's recipes
+          user: "1000"
+          command: |
+            set -e
+            mkdir -p "$HOME/.local/bin"
+            curl -fsSL https://github.com/casey/just/releases/download/1.59.0/just-1.59.0-x86_64-unknown-linux-musl.tar.gz \
+              | tar -xz -C "$HOME/.local/bin" just
+      # Runs as root each time the sandbox starts. k3s and kind need this one:
+      # startup:
+      #   - description: /dev/kmsg for k3s
+      #     user: "0"
+      #     command: "[ -e /dev/kmsg ] || mknod /dev/kmsg c 1 11"

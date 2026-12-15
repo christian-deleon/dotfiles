@@ -27,6 +27,7 @@ items:
   - cloc
   - delta
   - docker
+  - sbx
   - fd
   - flux
   - flux-operator-mcp

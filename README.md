@@ -148,6 +148,8 @@ Skills, agents, rules, hooks, and the MCP roster live once in `ai/` and feed fou
 
 **Coordinating worktree sessions.** `wtc` starts an agent session in a new worktree folder with a generated name, on the latest default branch; the session names its branch once the work is clear, and the tmux window shows that branch. `wto ls` lists every worktree with its git state, whether its agent is working, idle or blocked, and the model it runs; `wto claim` hands out shared resources. Sessions finish with `/closeout`; `/onboard` records a project's own rules. See [docs/ai.md](docs/ai.md#worktree-sessions).
 
+**Sandboxed sessions.** A project can opt in to running its agents inside one Docker Sandbox per project: a microVM that sees only the project folder, reaches only the hosts its tier allows, and commits as a bot that cannot merge. See [docs/sandbox.md](docs/sandbox.md).
+
 ## Manifest and Profiles
 
 Every item the repo knows about — tools, configs, bundles, handlers — is declared in `manifest.yaml`. Profiles in `profiles/*.yaml` curate which items run on which machine context. See [docs/manifest.md](docs/manifest.md) and [docs/profiles.md](docs/profiles.md).
