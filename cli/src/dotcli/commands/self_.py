@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import json
 import os
 import shlex
 from importlib.metadata import version as package_version
@@ -313,29 +312,13 @@ def doctor() -> None:
         report("1Password", True, "signed in" if session else "no session (secrets skipped)")
 
     if proc.which("sbx"):
-        report("sbx policy", *_sbx_policy())
+        from dotcli.sb import sbx
+
+        report("sbx policy", *sbx.policy_check())
 
     ui.out(ui.table(rows))
     if bad:
         raise Exit(FAILURE)
-
-
-def _sbx_policy() -> tuple[bool, str]:
-    """Whether the sandbox daemon answers a global network policy check."""
-    result = proc.capture(
-        ["sbx", "policy", "check", "network", "--json", "dot-doctor.invalid"],
-        check=False,
-        stderr=True,
-    )
-    if result.returncode != 0:
-        return False, (result.stderr.strip().splitlines() or ["sbx policy check failed"])[-1]
-    try:
-        answer = json.loads(result.stdout)
-    except ValueError:
-        return False, "unreadable sbx policy check"
-    if answer.get("allowed"):
-        return False, "global policy allows unknown hosts"
-    return True, f"global policy denies unknown hosts ({answer.get('reason', '')})"
 
 
 @group.command()
