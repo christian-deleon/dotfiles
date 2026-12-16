@@ -149,3 +149,106 @@ def test_binary_of_a_name(word: str, expected: str) -> None:
 )
 def test_auto_approve_reads_the_command_line(args: str, expected: bool) -> None:
     assert harness.auto_approve(args) is expected
+
+
+@pytest.mark.parametrize(
+    ("tool", "expected"),
+    [
+        ("cl", "claude"),
+        ("cca -c", "claude --permission-mode bypassPermissions -c"),
+        ("gr", "grok --trust"),
+        ("gra -r x", "grok --always-approve --trust -r x"),
+        ("oca", "opencode --auto"),
+        ("aga", "agy --dangerously-skip-permissions"),
+        ("claude --x", "claude --x"),
+        ("vim .", "vim ."),
+    ],
+)
+def test_expand_spells_out_the_shortcuts(tool: str, expected: str) -> None:
+    assert harness.expand(tool) == expected
+
+
+@pytest.mark.parametrize(
+    ("tool", "expected"),
+    [
+        ("claude --x", "cca --x"),
+        ("cl", "cca"),
+        ("oc", "oca"),
+        ("opencode -s x", "oca -s x"),
+        ("gr -c", "gra -c"),
+        ("agy", "aga"),
+        ("cca", "cca"),
+        ("/usr/bin/claude", "/usr/bin/claude"),
+        ("vim", "vim"),
+    ],
+)
+def test_auto_swaps_in_the_auto_approve_alias(tool: str, expected: str) -> None:
+    assert harness.auto(tool) == expected
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("gra -c", "grok"),
+        ("/usr/lib/node_modules/bin/opencode.exe -s x", "opencode"),
+        ("claude --model opus", "claude"),
+        ("agy", "antigravity"),
+        ("claude.exe", None),
+        ("vim", None),
+    ],
+)
+def test_of_command_names_the_harness(command: str, expected: str | None) -> None:
+    assert harness.of_command(command) == expected
+
+
+@pytest.mark.parametrize(
+    ("binary", "command", "expected"),
+    [
+        ("claude", "claude", ["--model", "opus", "--effort", "high"]),
+        ("agy", "agy", ["--model", "opus", "--effort", "high"]),
+        ("claude", "claude --model x", ["--effort", "high"]),
+        ("grok", "grok --trust", ["-m", "opus", "--reasoning-effort", "high"]),
+        ("grok", "grok -m x --effort y", []),
+        ("opencode", "opencode", []),
+    ],
+)
+def test_model_args_per_harness(binary: str, command: str, expected: list[str]) -> None:
+    assert harness.model_args(binary, "opus", "high", command.split()) == expected
+
+
+def test_model_args_skip_what_is_unset() -> None:
+    assert harness.model_args("claude", None, "low", ["claude"]) == ["--effort", "low"]
+    assert harness.model_args("grok", "g", None, ["grok"]) == ["-m", "g"]
+
+
+@pytest.mark.parametrize(
+    ("binary", "expected"),
+    [
+        ("opencode", '--prompt="$P"'),
+        ("agy", '-i "$P"'),
+        ("claude", '"$P"'),
+        ("grok", '"$P"'),
+    ],
+)
+def test_prompt_arg_per_harness(binary: str, expected: str) -> None:
+    assert harness.prompt_arg(binary, "P") == expected
+
+
+def test_resume_args() -> None:
+    assert harness.resume_args("grok", "abc") == ["-r", "abc"]
+    assert harness.resume_args("opencode", "ses_1") == ["-s", "ses_1"]
+    assert harness.resume_args("claude", "x") is None
+
+
+@pytest.mark.parametrize(
+    ("model", "name", "expected"),
+    [
+        ("opus", "claude", True),
+        ("sonnet", "grok", False),
+        ("grok-4", "grok", True),
+        ("grok-4", "claude", False),
+        ("gpt-5", "claude", True),
+    ],
+)
+def test_model_fits_a_harness_without_a_saved_one(model: str, name: str, expected: bool) -> None:
+    assert harness.model_fits(model, name) is expected

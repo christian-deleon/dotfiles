@@ -136,3 +136,18 @@ def test_apply_default_ignores_a_default_outside_the_items(
         "Profile ai.default 'claude' is not one of its harness items — ignoring"
         in capsys.readouterr().err
     )
+
+
+def test_current_prefers_localrc_over_the_environment(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AI_TOOL", "oca")
+    monkeypatch.setenv("AI_TOOL_RESUME", "oca -c")
+    assert tool.current() == ("oca", "oca -c")
+    (home / ".localrc").write_text(BLOCK.format("gra") + 'export AI_TOOL="cca"\n')
+    assert tool.current() == ("cca", "gra -c")
+
+
+def test_current_without_a_tool(home: Path) -> None:
+    with pytest.raises(DotError, match="run dot ai tool"):
+        tool.current()

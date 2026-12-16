@@ -2,13 +2,28 @@
 
 from __future__ import annotations
 
+import os
+
 from dotcli.ai import harness
 from dotcli.ai.target import Target
-from dotcli.core import fs, localrc, proc, ui
+from dotcli.core import fs, localrc, paths, proc, ui
 from dotcli.core.errors import USAGE, DotError
 from dotcli.engine.model import HARNESSES
 
 _NAMES = "cca|gra|oca|aga"
+
+
+def current() -> tuple[str, str]:
+    """AI_TOOL and AI_TOOL_RESUME. ~/.localrc wins over the environment, so switching with
+    ``dot ai tool`` takes effect at once in open shells and panes."""
+    file = paths.localrc()
+    found = (
+        localrc.assigned("AI_TOOL", file) or os.environ.get("AI_TOOL"),
+        localrc.assigned("AI_TOOL_RESUME", file) or os.environ.get("AI_TOOL_RESUME"),
+    )
+    if not (found[0] and found[1]):
+        raise DotError("AI_TOOL / AI_TOOL_RESUME unset; run dot ai tool")
+    return found[0], found[1]
 
 
 def set_tool(target: Target, name: str) -> None:

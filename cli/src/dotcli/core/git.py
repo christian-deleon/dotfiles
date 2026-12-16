@@ -106,6 +106,7 @@ class Worktree:
     path: Path
     head: str
     branch: str | None
+    locked: bool = False
 
 
 def worktrees(cwd: Where = None) -> list[Worktree]:
@@ -125,6 +126,7 @@ def worktrees(cwd: Where = None) -> list[Worktree]:
                     Path(fields["worktree"]),
                     fields.get("HEAD", ""),
                     branch.removeprefix("refs/heads/") if branch else None,
+                    "locked" in fields,
                 )
             )
         fields = {}

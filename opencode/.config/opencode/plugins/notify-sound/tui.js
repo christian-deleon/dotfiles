@@ -15,7 +15,7 @@ function shownHere(context, sessionID) {
   return context.ui.tabs.enabled() && context.ui.tabs.list().some((tab) => tab.sessionID === sessionID)
 }
 
-// `wto send` posts into an OpenCode session through the server, so it needs
+// `dot agent send` posts into an OpenCode session through the server, so it needs
 // the session this pane shows now. Events also fire for background tabs, and
 // the router has no change event, so read the route on a short timer.
 let lastSession

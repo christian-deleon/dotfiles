@@ -55,6 +55,15 @@ def test_worktrees_report_a_detached_head_and_spaces(tmp_path: Path) -> None:
     assert [(t.path, t.branch) for t in trees] == [(clone, "main"), (tmp_path / "a b", None)]
 
 
+def test_worktrees_report_a_lock(tmp_path: Path) -> None:
+    root = make_bare_project(tmp_path)
+    run_git("worktree", "lock", "--reason", "x", root / "amber", cwd=root)
+    assert [(t.path.name, t.locked) for t in git.worktrees(root)] == [
+        ("amber", True),
+        ("main", False),
+    ]
+
+
 def test_git_path_is_absolute_and_shared(tmp_path: Path) -> None:
     root = make_bare_project(tmp_path)
     assert git.git_path("info/exclude", root / "amber") == root / ".git/info/exclude"

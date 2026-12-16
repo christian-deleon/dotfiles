@@ -55,7 +55,7 @@ voxtype:
   xdg_data: [voxtype]
 
 worktrunk:
-  description: Retired worktrunk — wto runs sessions on plain git worktrees
+  description: Retired worktrunk — dot wt runs sessions on plain git worktrees
   xdg_config: [worktrunk]
 
 lumen:

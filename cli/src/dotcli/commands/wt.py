@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import click
 
 from dotcli.core.errors import USAGE, DotError
@@ -81,3 +83,163 @@ def rebase(names: tuple[str, ...], all_: bool, notify: bool) -> None:
 
     git.require_merge_tree()
     run_rebase(Project.detect(), names, all_=all_, notify=notify)
+
+
+_PROMPT = click.option("-p", "--prompt", "text", metavar="TEXT", help="The agent's first prompt.")
+_PROMPT_FILE = click.option(
+    "-f",
+    "--prompt-file",
+    "file",
+    type=click.Path(dir_okay=False, path_type=Path),
+    help="Read the first prompt from FILE (wins over -p).",
+)
+_SWITCH = click.option("--switch", is_flag=True, help="Go to the window (default: stay put).")
+_NO_SANDBOX = click.option(
+    "--no-sandbox", is_flag=True, help="Run this window's agent on the host, not in a sandbox."
+)
+
+
+@group.command()
+@click.argument("branch", required=False)
+@click.argument("base", required=False)
+@click.option("-j", "--job", help="Take the model and effort from ai/models.yaml's JOB.")
+@click.option("-m", "--model", help="The model (overrides -j).")
+@click.option("-e", "--effort", help="The effort (overrides -j).")
+@_PROMPT
+@_PROMPT_FILE
+@_SWITCH
+@_NO_SANDBOX
+@click.option("--no-window", is_flag=True, help="Create only the worktree; print its path.")
+def new(
+    branch: str | None,
+    base: str | None,
+    job: str | None,
+    model: str | None,
+    effort: str | None,
+    text: str | None,
+    file: Path | None,
+    switch: bool,
+    no_sandbox: bool,
+    no_window: bool,
+) -> None:
+    """Open a session in a new codename folder beside the others (a bare project only).
+
+    BRANCH is checked out (fast-forwarded to origin's), tracked from origin, or created
+    from BASE or the latest default branch; without it the folder starts detached there.
+    A BRANCH checked out elsewhere opens that worktree instead. The harness comes from
+    AI_TOOL (dot ai tool); it, the model and the effort are saved for later launches.
+    DOT_NO_FETCH skips the fetch; DOT_WT_CODENAME_ADJ / _NOUN replace the name lists.
+    """
+    from dotcli.wt.start import Prompt
+    from dotcli.wt.start import new as start_new
+
+    start_new(
+        branch,
+        base,
+        job=job,
+        model=model,
+        effort=effort,
+        prompt=Prompt(text, file),
+        switch=switch,
+        sandbox=not no_sandbox,
+        with_window=not no_window,
+    )
+
+
+@group.command("open")
+@click.argument("name", required=False)
+@click.option("--all", "all_", is_flag=True, help="Every worktree; skip one whose folder is gone.")
+@_PROMPT
+@_PROMPT_FILE
+@_SWITCH
+@_NO_SANDBOX
+def open_(
+    name: str | None,
+    all_: bool,
+    text: str | None,
+    file: Path | None,
+    switch: bool,
+    no_sandbox: bool,
+) -> None:
+    """Open a worktree's window, continuing its conversation with its saved harness.
+
+    Without NAME: the only worktree, or a picker. A worktree that has a window keeps it,
+    and the prompt is not sent.
+    """
+    from dotcli.wt.start import Prompt
+    from dotcli.wt.start import open_ as start_open
+
+    start_open(name, all_=all_, prompt=Prompt(text, file), switch=switch, sandbox=not no_sandbox)
+
+
+@group.command()
+@click.argument("names", nargs=-1)
+@click.option("-y", "--yes", is_flag=True, help="Do not ask (--discard always asks).")
+@click.option("--merged", is_flag=True, help="Only work that is in the default branch.")
+@click.option("--park", is_flag=True, help="Push the branch to origin first.")
+@click.option("--discard", is_flag=True, help="Drop commits found nowhere else; always asks.")
+@click.option("--here", is_flag=True, help="Close the worktree this shell is in.")
+@click.option("--detached", nargs=2, type=click.Path(path_type=Path), hidden=True)
+@click.option("--window", hidden=True)
+def close(
+    names: tuple[str, ...],
+    yes: bool,
+    merged: bool,
+    park: bool,
+    discard: bool,
+    here: bool,
+    detached: tuple[Path, Path] | None,
+    window: str | None,
+) -> None:
+    """Close finished sessions: kill the window, remove the worktree, delete the branch,
+    and hand its claims on. Without NAMEs, a picker; a report and one confirmation first.
+
+    Allowed when the commits also live on another branch, on origin, or in a merged pull
+    request. --here closes the session this shell is in: the checks run now, the removal
+    from a detached job that logs to the project's state dir (close-<folder>.log).
+    """
+    from dotcli.core import git
+    from dotcli.projects.project import Project
+    from dotcli.wt import close as closing
+
+    modes = [m for m, on in (("merged", merged), ("park", park), ("discard", discard)) if on]
+    if len(modes) > 1:
+        raise DotError("close: use one of --merged, --park and --discard", USAGE)
+    mode = modes[0] if modes else None
+    git.require_merge_tree()
+    project = Project.detect()
+    if detached:
+        closing.detached(project, detached[0], detached[1], mode=mode, window=window)
+    elif here:
+        if names:
+            raise DotError("close: --here takes no name", USAGE)
+        closing.here(project, mode=mode, yes=yes)
+    else:
+        closing.close(project, names, mode=mode, yes=yes)
+
+
+@group.command(context_settings=_ARGS)
+@click.argument("words", nargs=-1)
+@click.option("--k9s", is_flag=True, help="Add k9s below the editor.")
+@click.option("-t", "--tool", help="The agent command (default: AI_TOOL).")
+@_PROMPT
+@_PROMPT_FILE
+def layout(
+    words: tuple[str, ...], k9s: bool, tool: str | None, text: str | None, file: Path | None
+) -> None:
+    """Lay out the calling tmux pane: the agent, a shell below it, and nvim with LazyGit
+    on the right. WORDS are the prompt."""
+    from dotcli.wt.start import Prompt
+    from dotcli.wt.start import layout as start_layout
+
+    start_layout(tool, Prompt(" ".join(words) if words else text, file), k9s=k9s)
+
+
+@group.command("session-name", hidden=True)
+@click.argument("folder", type=click.Path(file_okay=False, path_type=Path))
+def session_name(folder: Path) -> None:
+    """The tmux session name a project folder's windows go in."""
+    from dotcli.core import ui
+    from dotcli.wt import window
+
+    ui.out(window.project_session(folder))

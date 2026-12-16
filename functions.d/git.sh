@@ -117,7 +117,7 @@ function gcb() {
     local repo_url="$1"
     local repo_name="$(basename "$repo_url" .git)"
 
-    # Bare repo in <repo>/.git; wto puts the worktrees beside it
+    # Bare repo in <repo>/.git; dot wt puts the worktrees beside it
     git clone --bare "$repo_url" "${repo_name}/.git" || return 1
 
     # Configure remote to fetch all branches (bare repos need this)

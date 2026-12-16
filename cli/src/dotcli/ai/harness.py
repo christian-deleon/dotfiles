@@ -1,10 +1,12 @@
-"""The harness registry: names, where each keeps its config, and which are enabled."""
+"""The harness registry: names, where each keeps its config, which are enabled, and the
+command-line flags launches use."""
 
 from __future__ import annotations
 
 import os
 import re
 import shutil
+from collections.abc import Sequence
 from pathlib import Path
 
 from dotcli.engine.model import HARNESSES, Profile
@@ -34,6 +36,27 @@ _INSTRUCTIONS = {
     "antigravity": "AGENTS.md",
 }
 _BINARIES = {"claude": "claude", "grok": "grok", "opencode": "opencode", "antigravity": "agy"}
+_SHORTCUTS = {
+    "cl": "claude",
+    "cca": "claude --permission-mode bypassPermissions",
+    "gr": "grok --trust",
+    "gra": "grok --always-approve --trust",
+    "oc": "opencode",
+    "oca": "opencode --auto",
+    "ag": "agy",
+    "aga": "agy --dangerously-skip-permissions",
+}
+"""What the shortcuts in .aliases run. Launches run outside an interactive shell, where
+aliases do not expand."""
+_MODEL_FLAGS = {
+    "claude": (("--model",), "--model", ("--effort",), "--effort"),
+    "agy": (("--model",), "--model", ("--effort",), "--effort"),
+    "grok": (("--model", "-m"), "-m", ("--reasoning-effort", "--effort"), "--reasoning-effort"),
+}
+"""Per binary: the words that already set a model, the flag to add, the same for effort.
+OpenCode takes no per-session model or effort."""
+_RESUME = {"grok": "-r", "opencode": "-s"}
+_MODEL_HOMES = {"opus": "claude", "sonnet": "claude", "haiku": "claude"}
 
 
 _PROCESS = re.compile(r"(claude|grok|opencode|agy)(\.exe)?")
@@ -67,6 +90,68 @@ def normalize(name: str) -> str | None:
         if name in aliases:
             return harness
     return None
+
+
+def of_command(command: str) -> str | None:
+    """The harness a command line's first word (a shortcut, binary or path) runs."""
+    word = command.split(" ", 1)[0].rpartition("/")[2]
+    if word == "opencode.exe":
+        word = "opencode"
+    return normalize(word)
+
+
+def expand(tool: str) -> str:
+    """The command with a shortcut as its first word spelled out."""
+    first, sep, rest = tool.partition(" ")
+    return _SHORTCUTS.get(first, first) + sep + rest
+
+
+def auto(tool: str) -> str:
+    """The command with a harness name or shortcut as its first word swapped for that
+    harness's auto-approve alias, which skips permission prompts."""
+    first, sep, rest = tool.partition(" ")
+    found = normalize(first)
+    return (cli(found)[0] if found else first) + sep + rest
+
+
+def model_args(
+    binary: str, model: str | None, effort: str | None, words: Sequence[str]
+) -> list[str]:
+    """The flags that start ``binary`` on ``model`` and ``effort``, leaving out what the
+    command's ``words`` already set."""
+    flags = _MODEL_FLAGS.get(binary)
+    if flags is None:
+        return []
+    model_words, model_flag, effort_words, effort_flag = flags
+    out: list[str] = []
+    if model and not any(w in words for w in model_words):
+        out += [model_flag, model]
+    if effort and not any(w in words for w in effort_words):
+        out += [effort_flag, effort]
+    return out
+
+
+def model_fits(model: str, harness: str) -> bool:
+    """Whether a model saved before launches recorded their harness can be passed to
+    ``harness``: another harness's shorthand would fail there."""
+    home = "grok" if model.startswith("grok-") else _MODEL_HOMES.get(model)
+    return home is None or home == harness
+
+
+def prompt_arg(binary: str, var: str) -> str:
+    """The shell words that pass the prompt held in variable ``var``. OpenCode's
+    positional argument is a directory, and Antigravity's prompt is a flag."""
+    if binary == "opencode":
+        return f'--prompt="${var}"'
+    if binary == "agy":
+        return f'-i "${var}"'
+    return f'"${var}"'
+
+
+def resume_args(harness: str, session: str) -> list[str] | None:
+    """The flags that resume one session by id; None for harnesses that cannot."""
+    flag = _RESUME.get(harness)
+    return [flag, session] if flag else None
 
 
 def cli(harness: str) -> tuple[str, str]:

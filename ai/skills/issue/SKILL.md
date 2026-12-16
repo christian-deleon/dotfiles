@@ -162,7 +162,7 @@ change its severity, propose the new level in the draft.
 ## 6. Show the draft and wait — unless the project says direct
 
 Whether the user reviews drafts depends on the project. Read its project
-profile with `wto profile` (exit 1 means there is none):
+profile with `dot project profile` (exit 1 means there is none):
 
 | Profile | Do |
 |---|---|

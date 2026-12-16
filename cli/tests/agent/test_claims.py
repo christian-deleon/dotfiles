@@ -279,7 +279,7 @@ def test_names_come_from_the_default_branch(proj: Path, capsys: pytest.CaptureFi
     commit_profile(
         proj,
         "# Profile\n- Kind: x\n  -  Shared resources: `web`, db,none, deploy/<service>, web ;"
-        " gate: wto claim check\n- Shared resources: other\n",
+        " gate: dot agent claim check\n- Shared resources: other\n",
     )
     (proj / "amber/.agents").mkdir()
     (proj / "amber/.agents/profile.md").write_text("- Shared resources: local\n")

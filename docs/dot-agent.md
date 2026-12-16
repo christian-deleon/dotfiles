@@ -22,7 +22,7 @@ agent-files/
 
 **Commits are automatic, pushes are manual** (`cd ~/.dotfiles/agent-files && git push`). Once you bump the pointer, `git push` in `~/.dotfiles` pushes the submodule commits first (`push.recurseSubmodules=on-demand`, set repo-locally by the installer and `dot self update`). If the parent still reaches origin ahead of the submodule, `dot self update` elsewhere warns "recorded commit … is not on origin/main" instead of silently missing the overlay.
 
-**Lazy init.** Neither the installer nor `dot self update` clones `agent-files`; the first command that needs it does, and `dot self update` refreshes it only once it exists. Locked-down machines without SSH access to the private repo keep working. The implicit `dot project link` that `wto new` runs clones with `GIT_TERMINAL_PROMPT=0` and SSH in batch mode, so it never prompts.
+**Lazy init.** Neither the installer nor `dot self update` clones `agent-files`; the first command that needs it does, and `dot self update` refreshes it only once it exists. Locked-down machines without SSH access to the private repo keep working. The implicit `dot project link` that `dot wt new` runs clones with `GIT_TERMINAL_PROMPT=0` and SSH in batch mode, so it never prompts.
 
 ## Per-project links
 

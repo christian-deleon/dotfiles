@@ -2,19 +2,19 @@
 
 # Open tmux 3-pane layout with an AI tool and LazyVim
 function tav() {
-    # Usage: tav [-t <ai_cmd>] [-f <prompt file>] [prompt...]. See `wto layout`.
-    command wto layout "$@"
+    # Usage: tav [-t <ai_cmd>] [-f <prompt file>] [prompt...]. See `dot wt layout --help`.
+    command dot wt layout "$@"
 }
 
 # Open tmux 4-pane layout with an AI tool, LazyVim, and k9s
 function tavk() {
-    command wto layout --k9s "$@"
+    command dot wt layout --k9s "$@"
 }
 
 # Start an agent session in a new worktree window
 function wtc() {
     # Usage: wtc [-p <prompt>] [-n|--no-switch] [-j <job>] [-m <model>] [-e <effort>] [branch [base]]
-    # Jumps to the new window unless -n. The work happens in `wto new`.
+    # Jumps to the new window unless -n. The work happens in `dot wt new`.
     local switch=--switch
     local -a args=()
     while (($#)); do
@@ -25,18 +25,18 @@ function wtc() {
         esac
         (($#)) && shift
     done
-    command wto new ${switch:+"$switch"} "${args[@]}"
+    command dot wt new ${switch:+"$switch"} "${args[@]}"
 }
 
 # Go back to a session by branch or folder (fzf if none)
 function wta() {
-    # Usage: wta [-p <prompt>] [branch|folder]. The work happens in `wto open`.
-    command wto open --switch "$@"
+    # Usage: wta [-p <prompt>] [branch|folder]. The work happens in `dot wt open`.
+    command dot wt open --switch "$@"
 }
 
 # Open a window for every session in the project
 function wtaa() {
-    command wto open --all --switch "$@"
+    command dot wt open --all --switch "$@"
 }
 
 # Close the session you are in, or pick sessions to close
@@ -45,12 +45,12 @@ function wtx() {
     # In a session folder with no names, closes it.
     local arg
     for arg in "$@"; do
-        [[ $arg == -* ]] || { command wto close "$@"; return; }
+        [[ $arg == -* ]] || { command dot wt close "$@"; return; }
     done
     if [[ -n ${TMUX-} ]] && git rev-parse --show-toplevel &>/dev/null; then
-        command wto close --here "$@"
+        command dot wt close --here "$@"
     else
-        command wto close "$@"
+        command dot wt close "$@"
     fi
 }
 

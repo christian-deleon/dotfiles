@@ -246,6 +246,26 @@ def _panes() -> list[_Pane]:
     return [_Pane(*row[:10], "\t".join(row[10:]), procs.get(row[1])) for row in rows]
 
 
+def runs_harness(pane_pid: str) -> bool:
+    """Whether a harness runs under the pane whose process is ``pane_pid``."""
+    return bool(_harness_procs({pane_pid}))
+
+
+def _first_windows(rows: list[tuple[str, str]]) -> dict[str, str]:
+    """{worktree path: window id} from (``@ai_wt``, window id) rows; the first wins."""
+    out: dict[str, str] = {}
+    for wt, window in rows:
+        if wt:
+            out.setdefault(wt, window)
+    return out
+
+
+def windows() -> dict[str, str]:
+    """{worktree path: window id} for the windows with a pane tagged for a worktree."""
+    rows = tmux.panes(("#{window_id}", "#{@ai_wt}")) or []
+    return _first_windows([(row[1], row[0]) for row in rows if len(row) == 2])
+
+
 def _under(cwd: str, path: str) -> bool:
     return cwd == path or cwd.startswith(path + "/")
 
@@ -287,10 +307,7 @@ def load(project: Project, *, fast: bool = False) -> list[Entry]:
     else:
         all_facts = [_facts(w, default_ref, cwd) for w in trees]
     panes = _panes()
-    windows: dict[str, str] = {}
-    for pane in panes:
-        if pane.tag_wt:
-            windows.setdefault(pane.tag_wt, pane.window_id)
+    tagged = _first_windows([(p.tag_wt, p.window_id) for p in panes])
     agents = [p for p in panes if p.tag_tool or p.proc]
     claims = ledger.read(project)
     holders: dict[str, dict[str, Any]] = claims.get("holders") or {}
@@ -326,7 +343,7 @@ def load(project: Project, *, fast: bool = False) -> list[Entry]:
                 ],
                 queued=[r for e in queue if e.get("wt") == key for r in e.get("res", [])],
                 launch=launch.read(f.path),
-                window_id=windows.get(key),
+                window_id=tagged.get(key),
                 session=_session(pane, now) if pane else None,
             )
         )

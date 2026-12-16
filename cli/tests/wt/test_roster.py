@@ -304,3 +304,31 @@ def test_a_tagged_pane_without_a_harness_has_exited(project: Path, tmux_server: 
 def test_plain_shells_are_no_sessions(project: Path, tmux_server: TmuxServer) -> None:
     tmux_server.pane("sleep 600", project / "amber")
     assert by_name(roster.load(Project.detect(project)))["amber"].session is None
+
+
+def test_windows_maps_tagged_worktrees_to_their_first_window(
+    project: Path, tmux_server: TmuxServer
+) -> None:
+    amber = str(project / "amber")
+    first = tmux_server.pane("sleep 600", project / "amber", ai_wt=amber)
+    tmux_server.pane("sleep 600", project / "amber", ai_wt=amber)
+    tmux_server.pane("sleep 600", project / "main")
+    window = tmux_server("display-message", "-p", "-t", first, "#{window_id}")
+    assert roster.windows() == {amber: window}
+
+
+def test_windows_without_tmux(tmux_absent: Path) -> None:
+    assert roster.windows() == {}
+
+
+def test_runs_harness_looks_under_the_pane(
+    project: Path, tmux_server: TmuxServer, stubs: Path
+) -> None:
+    shell = tmux_server.pane("sleep 600", project / "main")
+    agent = tmux_server.pane(f"sh -c '{stubs}/grok; true'", project / "main")
+    pid = tmux_server("display-message", "-p", "-t", agent, "#{pane_pid}")
+    deadline = time.monotonic() + 10
+    while not roster.runs_harness(pid):
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
+    assert not roster.runs_harness(tmux_server("display-message", "-p", "-t", shell, "#{pane_pid}"))

@@ -35,7 +35,7 @@ branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null) || exit 0
 [[ ${branch##*/} =~ ^([0-9]+)(-|$) ]] || exit 0
 issue=${BASH_REMATCH[1]}
 
-# Same directory `wto dir` prints. A saved draft means the owner is reviewing
+# Same directory `dot project dir` prints. A saved draft means the owner is reviewing
 # the closing comment, so the session may wait. The closed stamp keeps a
 # merged branch from asking the tracker again on every later turn.
 common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0

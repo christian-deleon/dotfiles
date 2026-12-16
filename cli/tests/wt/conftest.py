@@ -10,8 +10,11 @@ from pathlib import Path
 
 import pytest
 
+from dotcli.ai import history
 from tests.conftest import TmuxServer
 from tests.git_fixtures import git, make_bare_project, write_gitconfig
+
+REAL_OPENCODE_DIRS = history.opencode_dirs
 
 
 @pytest.fixture(autouse=True)
@@ -20,6 +23,18 @@ def gitconfig(monkeypatch: pytest.MonkeyPatch) -> None:
     for var in ("GIT_DIR", "GIT_WORK_TREE"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("DOT_NO_FETCH", "1")
+
+
+@pytest.fixture(autouse=True)
+def no_opencode_history(monkeypatch: pytest.MonkeyPatch) -> None:
+    """OpenCode keeps its sessions behind its server; the guard would fail a test that
+    asked it."""
+    monkeypatch.setattr(history, "opencode_dirs", set)
+
+    def no_session(path: Path) -> None:
+        return None
+
+    monkeypatch.setattr(history, "opencode_resume_id", no_session)
 
 
 def wait_for_command(server: TmuxServer, pane: str, name: str) -> None:

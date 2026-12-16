@@ -107,7 +107,7 @@ cd ~/.dotfiles && ./install.sh
 
 ## Working on this repo
 
-`~/.dotfiles` is the production copy that everything links to, so nothing is edited there. Changes are made in [`wto`](bin/wto) worktrees of a second clone in your projects folder, one branch each, and go live when they land on `main` and `dot self update` pulls them in. `install.sh` refuses to run from a worktree, and a worktree's `bin/dot` acts on that worktree (try it with a scratch `HOME`); `bash scripts/check.sh` runs anywhere. Details in [docs/architecture.md](docs/architecture.md#production-checkout-and-worktrees).
+`~/.dotfiles` is the production copy that everything links to, so nothing is edited there. Changes are made in `dot wt` worktrees of a second clone in your projects folder, one branch each, and go live when they land on `main` and `dot self update` pulls them in. `install.sh` refuses to run from a worktree, and a worktree's `bin/dot` acts on that worktree (try it with a scratch `HOME`); `bash scripts/check.sh` runs anywhere. Details in [docs/architecture.md](docs/architecture.md#production-checkout-and-worktrees).
 
 ## App Configs
 
@@ -151,7 +151,7 @@ Skills, agents, rules, hooks, and the MCP roster live once in `ai/` and feed fou
 
 `dot self update` re-links every harness on the profile. See [docs/ai.md](docs/ai.md).
 
-**Coordinating worktree sessions.** `wtc` starts an agent session in a new worktree folder with a generated name, on the latest default branch; the session names its branch once the work is clear, and the tmux window shows that branch. `wto ls` lists every worktree with its git state, whether its agent is working, idle or blocked, and the model it runs; `wto claim` hands out shared resources. Sessions finish with `/closeout`; `/onboard` records a project's own rules. See [docs/ai.md](docs/ai.md#worktree-sessions).
+**Coordinating worktree sessions.** `wtc` starts an agent session in a new worktree folder with a generated name, on the latest default branch; the session names its branch once the work is clear, and the tmux window shows that branch. `dot wt ls` lists every worktree with its git state, whether its agent is working, idle or blocked, and the model it runs; `dot agent claim` hands out shared resources. Sessions finish with `/closeout`; `/onboard` records a project's own rules. See [docs/ai.md](docs/ai.md#worktree-sessions).
 
 ## Manifest and Profiles
 
