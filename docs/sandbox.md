@@ -72,5 +72,5 @@ These change live systems, so they are yours to do:
 
 ## Limits
 
-- The worktree is shared, `.git` included. Tools you run on the host in a sandboxed worktree trust files the agent wrote: LazyGit and git in Neovim, `just` recipes, test runs, scripts, and git itself, which runs hooks, filters and drivers its config names. dot's own git calls ignore those settings and refuse a worktree whose git links were redirected; nothing else does.
+- The worktree is shared, `.git` included. Tools you run on the host in a sandboxed worktree trust files the agent wrote: LazyGit and git in Neovim, `just` recipes, test runs, scripts, and git itself, which runs hooks, filters and drivers its config names. dot's own git calls ignore those settings and refuse a worktree whose git links were redirected; nothing else does. When dot refuses one, run no git inside it: `git -C <project> worktree repair <worktree>` from the project restores the links.
 - `git push -u` cannot record the upstream, since `.git/config` is read-only; name the branch on each push.

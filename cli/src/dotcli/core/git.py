@@ -86,7 +86,8 @@ def check_links(folder: Path, root: Path) -> None:
     def refuse(why: str) -> NoReturn:
         raise DotError(
             f"{where}: its git links {why}, not {common}; a sandboxed agent may have "
-            "rewritten them, so dot runs no git there (git worktree repair restores them)"
+            "rewritten them, so dot runs no git there. Run no git in that folder; from "
+            f"the project, git -C {top} worktree repair {where} restores them"
         )
 
     if where == top:
