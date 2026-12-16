@@ -5,14 +5,15 @@ tables are spliced: ``[mcp_servers.*]`` is replaced with the wanted set (whose n
 leave ``[tools] disabled_mcp_servers``), ``[compat.claude]`` is forced off (the Claude
 adapter fills ~/.claude, so scanning it would load everything twice) and
 ``[folder_trust]`` is forced off. An overlay upserts Grok-only settings: ``model.*``
-tables replace wholesale, other keys upsert, and MCP tables are ignored because the
-profile owns MCP.
+tables are replaced where they stand, other keys upsert, and MCP tables are ignored
+because the profile owns MCP.
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Collection, Mapping
+from itertools import dropwhile
 from typing import cast
 
 import tomlkit
@@ -67,12 +68,25 @@ def _under(header: str, name: str) -> bool:
     return header == name or header.startswith(f"{name}.")
 
 
-def _keep(header: str | None, *, strip_mcp: bool) -> bool:
-    if header is None:
-        return True
-    if strip_mcp and _under(header, "mcp_servers"):
-        return False
-    return not (_under(header, "compat.claude") or _under(header, "folder_trust"))
+def _forced(header: str | None) -> bool:
+    """Tables merge_config writes at the end of the file, in a fixed order."""
+    return header is not None and any(
+        _under(header, name) for name in ("compat.claude", "folder_trust", "mcp_servers")
+    )
+
+
+def _blank(line: str) -> bool:
+    return line.strip() == ""
+
+
+def _in_place(live: list[str], new: list[str]) -> list[str]:
+    """``new`` where ``live`` was, keeping the blank lines that separated ``live`` from
+    the next table."""
+    gap = len(live) - len(list(dropwhile(_blank, reversed(live))))
+    core = list(reversed(list(dropwhile(_blank, reversed(new)))))
+    if core:
+        core[-1] = _ends_line(core[-1])
+    return core + live[len(live) - gap :]
 
 
 def toml_value(value: object) -> str:
@@ -190,30 +204,32 @@ def overlay_config(original: str, overlay: str, source: str = "overlay") -> str:
         ui.warn(f"ignoring [mcp_servers.*] in {source} — MCP comes from the profile's mcp: block")
         overlay_tables = [t for t in overlay_tables if not (t[0] and _under(t[0], "mcp_servers"))]
 
-    replaced = {h for h, _ in overlay_tables if h is not None and h.startswith("model.")}
     by_header = {h: lines for h, lines in overlay_tables if h is not None}
-    kept: list[list[str]] = []
+    kept: list[Table] = []
     seen: set[str] = set()
     for header, lines in live_tables:
-        if header in replaced:
+        if header is not None and header in seen and header.startswith("model."):
             continue
-        if header in by_header and not (header or "").startswith("model."):
-            kept.append(_upsert_table(lines, by_header[header]))
-        else:
-            kept.append(lines)
+        if header is not None and header in by_header:
+            new = by_header[header]
+            replace = header.startswith("model.")
+            lines = _in_place(lines, new) if replace else _upsert_table(lines, new)
+        kept.append((header, lines))
         if header is not None:
             seen.add(header)
     extras = [
-        lines
-        for header, lines in overlay_tables
-        if header is not None and (header.startswith("model.") or header not in seen)
+        lines for header, lines in overlay_tables if header is not None and header not in seen
     ]
 
-    body = _ends_line("".join(preamble) + "".join("".join(lines) for lines in kept))
-    if extras:
+    # New tables go before the tables merge_config keeps at the end.
+    split = len(kept)
+    while split and _forced(kept[split - 1][0]):
+        split -= 1
+    body = "".join(preamble) + "".join("".join(lines) for _, lines in kept[:split])
+    for lines in [*extras, *(lines for _, lines in kept[split:])]:
         if body and not body.endswith("\n\n"):
-            body += "\n"
-        body += "".join(_ends_line("".join(lines)) for lines in extras)
+            body = _ends_line(body) + "\n"
+        body += "".join(lines)
     return _ends_line(body)
 
 
@@ -247,17 +263,26 @@ def merge_config(
     enabled: Collection[str] = (),
 ) -> str:
     """``original`` with compat and folder trust forced off and, given ``servers``,
-    every MCP table replaced by them (``enabled`` ones switched on)."""
+    every MCP table replaced by them (``enabled`` ones switched on).
+
+    Those tables always end the file, compat first and MCP last, so a run that leaves
+    MCP alone does not reorder what the last MCP merge wrote.
+    """
     preamble, tables = parse_tables(original)
     kept = [
         _drop_from_disabled(lines, enabled) if header == "tools" else lines
         for header, lines in tables
-        if _keep(header, strip_mcp=servers is not None)
+        if not _forced(header)
     ]
     body = _ends_line("".join(preamble) + "".join("".join(lines) for lines in kept))
     if body and not body.endswith("\n\n"):
         body += "\n"
     extras = [COMPAT_CLAUDE, FOLDER_TRUST_OFF]
-    if servers is not None and (block := _mcp_tables(servers, enabled)):
+    if servers is not None:
+        block = _mcp_tables(servers, enabled)
+    else:
+        mcp = [lines for h, lines in tables if h is not None and _under(h, "mcp_servers")]
+        block = "".join("".join(lines) for lines in mcp).rstrip("\n")
+    if block:
         extras.append(block)
     return _ends_line(body + "\n".join(_ends_line(block) for block in extras))

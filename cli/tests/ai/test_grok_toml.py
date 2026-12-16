@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from dotcli.ai import grok_toml
 
 COMPAT = (
@@ -160,3 +162,22 @@ def test_values() -> None:
     assert grok_toml.toml_value(3) == "3"
     assert grok_toml.toml_value(1.5) == "1.5"
     assert grok_toml.toml_value(["a", 1]) == '[ "a", 1 ]'
+
+
+def _config_pass(text: str, overlays: tuple[str, ...]) -> str:
+    """What grok.ensure_config does to the live file on every run."""
+    text = grok_toml.merge_config(text)
+    for i, overlay in enumerate(overlays):
+        if i:
+            text = grok_toml.merge_config(text)
+        text = grok_toml.overlay_config(text, overlay)
+    return text
+
+
+@pytest.mark.parametrize("overlays", [(OVERLAY,), (OVERLAY, '[ui]\ntheme = "work"\n')])
+def test_a_run_that_skips_mcp_leaves_the_last_full_run_alone(overlays: tuple[str, ...]) -> None:
+    seed = SEED + f"\n{TRUST_OFF}\n{COMPAT}\n[plugins]\nenabled = true\n"
+    servers = {"context7": {"command": "npx", "args": ["-y", "c7"]}, "web": {"url": "https://w"}}
+    full = grok_toml.merge_config(_config_pass(seed, overlays), servers, {"context7"})
+    assert _config_pass(full, overlays) == full
+    assert grok_toml.merge_config(_config_pass(full, overlays), servers, {"context7"}) == full
