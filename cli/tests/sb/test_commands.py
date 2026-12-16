@@ -249,7 +249,7 @@ def test_stop_restart_rebuild_and_rm(
     assert run(cli, ["sb", "rm"]) == 64
     assert run(cli, ["sb", "rm", "-y"]) == 0
     assert fake_sbx.argv()[-1][:2] == ["env", "rm"]
-    assert state.names() == []
+    assert state.token("my-proj") is None
     assert state.pane("%1") is None
 
 

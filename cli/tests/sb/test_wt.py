@@ -73,10 +73,24 @@ def test_the_worktree_cannot_move_its_agent_to_the_host(recorded: Path, tmp_path
 
 
 def test_placed_without_a_sandbox(proj: Path, configured: Path, agent_files: Path) -> None:
-    assert window.placed("cca", CLAUDE, proj / "amber", prompt=False) == CLAUDE
     state.ensure("my-proj", proj)
     configured.unlink()
     assert window.placed("cca", CLAUDE, proj / "amber", prompt=False) == CLAUDE
+
+
+def test_a_configured_project_first_seen_here_runs_in_its_sandbox(
+    proj: Path, configured: Path
+) -> None:
+    """No dot sb init or up ran on this machine, so no sandbox of it can have written
+    to the folder yet: git may name the project, and its root is recorded from then on."""
+    assert window.placed("cca", CLAUDE, proj / "amber", prompt=False) != CLAUDE
+    assert state.covering(proj / "amber") == proj
+
+
+def test_removing_the_sandbox_keeps_its_windows_out_of_the_host(recorded: Path) -> None:
+    state.forget("my-proj")
+    assert state.token("my-proj") is None
+    assert window.placed("cca", CLAUDE, recorded / "amber", prompt=False) != CLAUDE
 
 
 def test_the_flags_set_and_clear_the_hosts_record(

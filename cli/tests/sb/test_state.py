@@ -42,12 +42,14 @@ def test_panes_belong_to_a_sandbox_while_their_process_lives() -> None:
     assert state.pane("%../x") is None
 
 
-def test_forget_drops_the_sandbox_and_its_panes() -> None:
+def test_forget_drops_the_token_and_panes_but_keeps_the_root() -> None:
     state.ensure("proj", Path("/p"))
     state.ensure("keep", Path("/k"))
     state.register_pane("%1", "proj", tmux="", pid=os.getpid())
     state.register_pane("%2", "keep", tmux="", pid=os.getpid())
     state.forget("proj")
-    assert state.names() == ["keep"]
+    assert state.token("proj") is None
+    assert state.root("proj") == Path("/p")
+    assert state.token("keep") is not None
     assert state.pane("%1") is None
     assert state.pane("%2") is not None

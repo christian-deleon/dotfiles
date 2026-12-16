@@ -58,7 +58,7 @@ Everything else is refused with exit 77, and so is a request from a folder whose
 
 ## Worktree windows
 
-Once `dot sb init` or `dot sb up` has recorded a project's root, `dot wt new`, `open` and `layout` (and `wtc`, `wta`) start its agents in the sandbox, creating the sandbox first when it does not exist yet. `--no-sandbox` keeps a worktree's agents on the host until `--sandbox`. dot decides from its own state on the host, never from the worktree or its git files, which the sandbox can write.
+In a project with a sandbox config, `dot wt new`, `open` and `layout` (and `wtc`, `wta`) start its agents in the sandbox, creating the sandbox first when it does not exist yet, also after `dot sb rm`. `--no-sandbox` keeps a worktree's agents on the host until `--sandbox`. dot decides from its own state on the host, never from the worktree or its git files, which the sandbox can write: it records the project's root the first time it sees the project, and from then on goes by that folder.
 
 ## One-time setup
 

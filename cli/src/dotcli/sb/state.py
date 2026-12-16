@@ -39,11 +39,17 @@ def sandbox_dir(name: str) -> Path:
     return home() / "sandboxes" / name
 
 
-def ensure(name: str, root: Path) -> str:
-    """Record ``root`` as the sandbox's project; its token, made on first use."""
+def remember(name: str, root: Path) -> None:
+    """Record ``root`` as the sandbox's project: its folders' agents run in the sandbox."""
     folder = sandbox_dir(name)
     folder.mkdir(parents=True, exist_ok=True)
     fs.atomic_write(folder / "root", f"{root}\n")
+
+
+def ensure(name: str, root: Path) -> str:
+    """Record ``root`` as the sandbox's project; its token, made on first use."""
+    remember(name, root)
+    folder = sandbox_dir(name)
     found = token(name)
     if found:
         return found
@@ -131,7 +137,16 @@ def by_token(given: str) -> str | None:
 
 
 def forget(name: str) -> None:
-    shutil.rmtree(sandbox_dir(name), ignore_errors=True)
+    """Drop a removed sandbox's token and panes. Its root stays, so the project's windows
+    keep running their agents in a sandbox (made again on first use), never the host."""
+    folder = _home() / "sandboxes" / name
+    for path in list(folder.iterdir()) if folder.is_dir() else []:
+        if path.name == "root":
+            continue
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            path.unlink(missing_ok=True)
     for file in _panes_dir().glob("*.json"):
         if _load(file).get("sandbox") == name:
             file.unlink(missing_ok=True)

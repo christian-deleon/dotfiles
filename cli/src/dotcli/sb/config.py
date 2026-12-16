@@ -121,11 +121,24 @@ def require(project: Project) -> Config:
 
 
 def sandboxed(folder: Path) -> bool:
-    """Whether agents for ``folder`` run in a sandbox: it lies under a project root dot
-    recorded for one (dot sb init and up do), that project still has its sandbox file,
-    and no --no-sandbox keeps the folder on the host. Only host state decides, never
-    git or anything else the sandbox can write."""
+    """Whether agents for ``folder`` run in a sandbox: its project has a sandbox file and
+    no --no-sandbox keeps the folder on the host.
+
+    The project is the recorded root holding the folder (dot sb init and up record it),
+    never what git says, since a sandbox can rewrite the git links in its folders. A
+    folder under no recorded root has had no sandbox of this machine write to it, so
+    there git names the project, and a configured one's root is recorded from then on.
+    """
     from dotcli.sb import state
 
     top = state.covering(folder)
-    return top is not None and _file_of(top.name).is_file() and not state.on_host(folder)
+    if top is None:
+        try:
+            project = Project.detect(folder)
+        except DotError:
+            return False
+        if not project_file(project).is_file():
+            return False
+        state.remember(name_for(project.name), project.root)
+        top = project.root
+    return _file_of(top.name).is_file() and not state.on_host(folder)
