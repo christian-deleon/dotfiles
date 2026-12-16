@@ -1,7 +1,6 @@
 ---
 name: bro
-description: Restate your last message in plain human language - the same facts in everyday words, shorter, with no jargon. Use for /bro when a reply came out too dense.
-disable-model-invocation: true
+description: "Restate your last reply in plain everyday words, shorter, same facts, no jargon. Use when the user says it was confusing or too dense ('you're confusing me', 'say that like a human'), or /bro."
 user-invocable: true
 ---
 

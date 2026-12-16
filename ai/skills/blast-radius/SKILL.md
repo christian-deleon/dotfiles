@@ -1,8 +1,7 @@
 ---
 name: blast-radius
-description: Find what a change could break outside its diff before it ships, and prove the one fact it is safe because of by running real code. Use for /blast-radius, before merging a change you don't fully trust, or to check what a small diff could break.
+description: "Find what a change could break outside its diff, and prove the one fact it is safe because of by running real code. Use before merging a change that isn't fully trusted, when the user asks what a change could break, or /blast-radius."
 argument-hint: "[diff, branch, commit or PR] (empty = the current change)"
-disable-model-invocation: true
 user-invocable: true
 ---
 

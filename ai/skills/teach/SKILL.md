@@ -1,8 +1,7 @@
 ---
 name: teach
-description: Explain a body of work plainly so the user understands it - what it is, how it works, and why it is built that way. Runs the how and why skills and weaves what they find into one account at the user's pace. Use for /teach.
+description: "Explain a piece of work plainly when the user wants to understand it ('explain this', 'walk me through', 'I'm confused about', 'teach me'): what it is, how it works, why it is built that way, at their pace. Runs how and why. Also /teach."
 argument-hint: "[what to teach] (empty = what the conversation is about)"
-disable-model-invocation: true
 user-invocable: true
 ---
 

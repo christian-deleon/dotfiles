@@ -1,8 +1,7 @@
 ---
 name: why
-description: Explain why code or a design is the way it is, from the record (commits, pull or merge request discussions, issues), with citations. For design rationale, regressions, and "why did we pick X". Use for /why.
+description: "Explain why code or a design is the way it is, from the record (commits, pull or merge request discussions, issues), with citations. Use when the user asks why something was built, changed or chosen, or for a regression's origin, or /why."
 argument-hint: "[what to explain] (empty = what the conversation is about)"
-disable-model-invocation: true
 user-invocable: true
 ---
 

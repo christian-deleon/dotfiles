@@ -1,8 +1,7 @@
 ---
 name: how
-description: Explain how a part of the codebase works, from the code itself, as a walkthrough a senior engineer new to the area could start working from. Also answers where something should live and which layer owns it. Use for /how.
+description: "Explain how a part of the codebase works, from the code itself, as a walkthrough a senior engineer new to the area could start from; also where something should live. Use when the user asks how something works or where it belongs, or /how."
 argument-hint: "[what to explain] (empty = what the conversation is about)"
-disable-model-invocation: true
 user-invocable: true
 ---
 

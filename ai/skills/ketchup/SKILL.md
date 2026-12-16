@@ -1,7 +1,6 @@
 ---
 name: ketchup
-description: Catch the user up on what changed in this conversation since their last message, in plain words, then list every call waiting on them with what they need to decide it from the reply alone. Use for /ketchup.
-disable-model-invocation: true
+description: "Catch the user up when they come back to a session or ask where things stand ('catch me up', 'status', 'where are we', 'what's left'): what changed since their last message, in plain words, then every call waiting on them. Also /ketchup."
 user-invocable: true
 ---
 
