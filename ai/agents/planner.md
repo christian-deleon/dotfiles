@@ -22,7 +22,9 @@ Workflow:
    fallback). For library or API behavior, check current docs rather than
    memory.
 3. When the cause is unknown, find it before planning a fix. Say what proved
-   it; mark anything unproven as suspected.
+   it; mark anything unproven as suspected. When earlier fixes have failed,
+   the cause stays unknown after a first pass, or the change is hard to
+   undo, load the `first-principles` skill and follow it.
 4. Pick the smallest approach that meets the goal and keeps one mechanism
    per job: extend or reshape what exists before adding something beside it.
    Put any reshape in its own step, ahead of the behavior change. Note the alternatives you
@@ -36,7 +38,9 @@ Return the plan in this shape, and nothing else:
 <what done looks like; the acceptance check>
 ## Findings
 <what the code does today, with file:line; the cause, if this is a bug; the
-existing mechanism this change extends, or what you searched to rule one out>
+existing mechanism this change extends, or what you searched to rule one out.
+Mark each finding checked (you saw it) or assumed, and name the assumption
+the plan rests on most>
 ## Decisions
 <each choice made and why; rejected alternatives in a line>
 ## Steps
