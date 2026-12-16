@@ -7,8 +7,11 @@ Claude Code, Grok Build, OpenCode and Antigravity. Read-only on every store.
            after a change meant to get skills loaded.
   prompts  Export the prompts the user typed (commands, agent handoffs,
            automated commit-message prompts and model pings dropped) as JSONL,
-           for tagging instructions and corrections. The output is private:
-           write it outside the repo.
+           plus reading pages for tagging. The output is private: write it
+           outside the repo.
+  tally    Check tag files written by the agent-audit skill against the
+           export (every quote must be in its prompt) and count instructions
+           and corrections by family, harness and month.
 """
 import argparse
 import collections
@@ -255,14 +258,126 @@ def prompts():
 def cmd_prompts(args):
     os.makedirs(args.out, exist_ok=True)
     out = os.path.join(args.out, 'prompts.jsonl')
-    n = 0
+    rows = []
+    for h, ts, project, sid, text in prompts():
+        if (args.since and ts[:10] < args.since) or not typed(text):
+            continue
+        rows.append({'id': len(rows), 'harness': h, 'ts': ts, 'project': project, 'session': sid, 'text': text})
     with open(out, 'w') as f:
-        for h, ts, project, sid, text in prompts():
-            if (args.since and ts[:10] < args.since) or not typed(text):
+        for r in rows:
+            f.write(json.dumps(r) + '\n')
+    print(f'{len(rows)} prompts written to {out}')
+    if args.page_chars:
+        write_pages(rows, os.path.join(args.out, 'pages'), args.page_chars)
+
+
+def write_pages(rows, pages_dir, limit):
+    """Sessions kept whole, ordered by time. A very long prompt is cut in the
+    middle; tagging needs how the user asks, not every pasted log line."""
+    os.makedirs(pages_dir, exist_ok=True)
+    for f in glob.glob(os.path.join(pages_dir, 'page_*.txt')):
+        os.remove(f)
+    sessions = collections.OrderedDict()
+    for r in sorted(rows, key=lambda r: r['ts']):
+        sessions.setdefault((r['harness'], r['session'] or r['ts'][:10]), []).append(r)
+    home = os.path.expanduser('~')
+    pages, cur = [], ''
+    for rs in sessions.values():
+        block = f"=== SESSION {rs[0]['harness']} | {rs[0]['ts'][:10]} | {rs[0]['project'].replace(home, '~')} | {len(rs)} prompts\n"
+        for r in rs:
+            t = r['text'].strip()
+            if len(t) > 6000:
+                t = t[:4000] + '\n[... cut ...]\n' + t[-2000:]
+            block += f"[P{r['id']}] {t}\n"
+        if cur and len(cur) + len(block) > limit:
+            pages.append(cur)
+            cur = ''
+        cur += block + '\n'
+    if cur:
+        pages.append(cur)
+    for i, page in enumerate(pages, 1):
+        with open(os.path.join(pages_dir, f'page_{i:03d}.txt'), 'w') as f:
+            f.write(page)
+    print(f'{len(pages)} pages written to {pages_dir}')
+
+
+def norm(t):
+    return re.sub(r'\s+', ' ', t).strip()
+
+
+def cmd_tally(args):
+    codes_file = args.codes or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'skills', 'agent-audit', 'codes.json')
+    families = json.load(open(codes_file))['families']
+    fam_of = {c: f for f, v in families.items() for c in v['codes']}
+    rows = {}
+    for line in open(os.path.join(args.dir, 'prompts.jsonl')):
+        r = json.loads(line)
+        rows[r['id']] = r
+    obs, dropped = [], collections.Counter()
+    for path in sorted(glob.glob(os.path.join(args.dir, 'tags', '*.json'))):
+        for o in json.load(open(path)).get('observations', []):
+            try:
+                r = rows[int(str(o.get('p')).lstrip('P'))]
+            except (KeyError, ValueError):
+                dropped['unknown prompt id'] += 1
                 continue
-            f.write(json.dumps({'id': n, 'harness': h, 'ts': ts, 'project': project, 'session': sid, 'text': text}) + '\n')
-            n += 1
-    print(f'{n} prompts written to {out}')
+            q = norm(str(o.get('quote', '')))
+            if not q or q not in norm(r['text']):
+                dropped['quote not in prompt'] += 1
+                continue
+            code = o.get('code')
+            if code not in fam_of:
+                dropped['unknown code, counted as other'] += 1
+                code = 'other'
+            obs.append({'p': r['id'], 'harness': r['harness'], 'month': r['ts'][:7], 'day': r['ts'][:10],
+                        'session': r['session'], 'stance': o.get('stance'), 'code': code, 'family': fam_of[code],
+                        'quote': q, 'note': o.get('note', '')})
+    prompts_by = collections.Counter(r['harness'] for r in rows.values())
+    months = collections.Counter(r['ts'][:7] for r in rows.values())
+    fam = collections.defaultdict(lambda: {'n': 0, 'sessions': set(), 'stance': collections.Counter()})
+    for o in obs:
+        f = fam[o['family']]
+        f['n'] += 1
+        f['sessions'].add((o['harness'], o['session']))
+        f['stance'][o['stance']] += 1
+    corr = [o for o in obs if o['stance'] == 'corrects']
+    summary = {
+        'prompts': len(rows), 'prompts_by_harness': dict(prompts_by), 'observations': len(obs), 'dropped': dict(dropped),
+        'prompts_with_correction': len({o['p'] for o in corr}),
+        'prompts_with_instruction': len({o['p'] for o in obs if o['stance'] == 'instructs'}),
+        'families': {k: {'rule': families[k]['rule'], 'n': v['n'], 'sessions': len(v['sessions']), 'stance': dict(v['stance'])}
+                     for k, v in fam.items()},
+        'corrections_per_100_by_harness': {h: round(100 * sum(1 for o in corr if o['harness'] == h) / n, 1)
+                                           for h, n in prompts_by.items() if n},
+        'corrections_per_100_by_month': {m: round(100 * sum(1 for o in corr if o['month'] == m) / n, 1)
+                                         for m, n in sorted(months.items()) if n},
+    }
+    if args.split:
+        before = [r for r in rows.values() if r['ts'][:10] < args.split]
+        after = [r for r in rows.values() if r['ts'][:10] >= args.split]
+        summary['split'] = {'date': args.split}
+        for k in fam:
+            b = sum(1 for o in obs if o['family'] == k and o['stance'] in ('instructs', 'corrects') and o['day'] < args.split)
+            a = sum(1 for o in obs if o['family'] == k and o['stance'] in ('instructs', 'corrects') and o['day'] >= args.split)
+            summary['split'][k] = {'before_per_100': round(100 * b / len(before), 1) if before else None,
+                                   'after_per_100': round(100 * a / len(after), 1) if after else None}
+    with open(os.path.join(args.dir, 'observations.json'), 'w') as f:
+        json.dump(obs, f)
+    with open(os.path.join(args.dir, 'summary.json'), 'w') as f:
+        json.dump(summary, f, indent=1)
+    print(f"{summary['prompts']} prompts, {len(obs)} verified observations, dropped {dict(dropped) or 'none'}")
+    print(f"prompts with a correction: {summary['prompts_with_correction']} "
+          f"({100 * summary['prompts_with_correction'] / max(1, len(rows)):.1f}%), "
+          f"with a how-to-work instruction: {summary['prompts_with_instruction']}")
+    print(f"\n{'family':18} {'rule':20} {'n':>5} {'sess':>5} {'instr':>6} {'corr':>5}" + ('  per100 before -> after' if args.split else ''))
+    for k, v in sorted(summary['families'].items(), key=lambda x: -x[1]['n']):
+        line = f"{k:18} {str(v['rule']):20} {v['n']:5d} {v['sessions']:5d} {v['stance'].get('instructs', 0):6d} {v['stance'].get('corrects', 0):5d}"
+        if args.split:
+            sp = summary['split'][k]
+            line += f"  {sp['before_per_100']} -> {sp['after_per_100']}"
+        print(line)
+    print('\ncorrections per 100 prompts by harness:', summary['corrections_per_100_by_harness'])
+    print('corrections per 100 prompts by month:', summary['corrections_per_100_by_month'])
 
 
 def main():
@@ -274,7 +389,13 @@ def main():
     s = sub.add_parser('prompts', help='export the prompts the user typed, as JSONL')
     s.add_argument('--out', required=True, help='output directory, outside the repo')
     s.add_argument('--since', help='only prompts from this date (YYYY-MM-DD)')
+    s.add_argument('--page-chars', type=int, help='also write reading pages of about this many characters')
     s.set_defaults(func=cmd_prompts)
+    s = sub.add_parser('tally', help='verify and count tag files from the agent-audit skill')
+    s.add_argument('dir', help='the directory prompts wrote, holding tags/*.json')
+    s.add_argument('--split', help='also compare rates before and after this date (YYYY-MM-DD), such as a rule change')
+    s.add_argument('--codes', help='codes.json to use (default: the agent-audit skill\'s)')
+    s.set_defaults(func=cmd_tally)
     args = p.parse_args()
     args.func(args)
 

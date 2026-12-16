@@ -1,0 +1,95 @@
+{
+  "stances": {
+    "instructs": "tells the agent how to work or communicate, not prompted by a mistake",
+    "corrects": "the agent did something unwanted, or failed to do something, and the user pushes back",
+    "requests": "a recurring command-like request (commit, catch me up, explain, is it a bug, what's next)",
+    "reacts": "approval or frustration about the agent's behavior, with no specific instruction"
+  },
+  "families": {
+    "discuss-first": {"rule": "read-the-request", "codes": {
+      "discuss-first": "wants discussion, a plan or an answer only; change nothing yet",
+      "question-not-task": "was asking or describing; the agent treated it as a request to act",
+      "recorded-as-decided": "the agent wrote an undecided idea into a doc, issue, plan or rule as settled"}},
+    "misread": {"rule": "read-the-request", "codes": {
+      "misread-request": "the agent misunderstood; the user restates what they meant",
+      "approval-overreach": "the agent treated 'go ahead' as approving more than its last proposal"}},
+    "act-dont-ask": {"rule": "build-it-right", "codes": {
+      "just-do-it": "wants fewer questions or confirmations; proceed",
+      "non-question": "the agent asked about a fact or a settled choice, or re-asked something answered"}},
+    "ask-me-first": {"rule": "boundaries", "codes": {
+      "ask-me-first": "wants the agent to ask before deciding or acting"}},
+    "facts": {"rule": "facts-first", "codes": {
+      "dont-assume": "stop assuming; no assumptions; first principles",
+      "check-real-state": "look at the actual file, log, system or output instead of reasoning",
+      "research-first": "look it up: docs, web, current versions, how it is usually done",
+      "double-check": "are you sure; verify that claim",
+      "think-deeper": "think it through, step back, be thorough"}},
+    "done-means-done": {"rule": "done-means-verified", "codes": {
+      "claimed-done-but-not": "the agent said done or fixed and it was not",
+      "did-too-little": "incomplete; parts of the request or plan missed",
+      "test-it": "run it, test it, prove it works"}},
+    "did-too-much": {"rule": "build-it-right", "codes": {
+      "did-too-much": "did things that were not asked for",
+      "hands-off": "do not touch a specific thing, project or file"}},
+    "right-way": {"rule": "build-it-right", "codes": {
+      "best-practices": "follow established or best practice, the proper way",
+      "root-cause": "fix the real cause; no band-aid, workaround, wrapper or hack",
+      "refactor-properly": "restructure instead of patching",
+      "long-term-quality": "production quality, maintainable, do it right"}},
+    "keep-simple": {"rule": "build-it-right", "codes": {
+      "keep-simple": "too complex or over-engineered; simplify"}},
+    "reuse-consistent": {"rule": "build-it-right", "codes": {
+      "reuse-dont-duplicate": "extend what exists instead of adding a parallel thing",
+      "follow-existing-pattern": "match the project's existing patterns"}},
+    "plain-and-short": {"rule": "talk-like-a-human", "codes": {
+      "plain-language": "confusing, too technical; say it simply",
+      "too-long": "too verbose; shorter",
+      "no-verdict": "wants a clear answer: is it a bug or not, is there something to fix",
+      "format": "wants a different output form (list, table, copyable block, no question cards)"}},
+    "status": {"rule": "talk-like-a-human", "codes": {
+      "summarize-status": "catch me up; where are we; what is left; what's next"}},
+    "explain": {"rule": "talk-like-a-human", "codes": {
+      "explain-more": "explain it, teach me, walk me through"}},
+    "recommend": {"rule": "talk-like-a-human", "codes": {
+      "recommend": "what would you do; give options and a pick"}},
+    "approve": {"rule": null, "codes": {
+      "approve-proceed": "bare go-ahead: proceed, do it, go with your recommendation"}},
+    "git": {"rule": "git-flow", "codes": {
+      "commit": "commit this",
+      "no-commit-yet": "leave it uncommitted for my review",
+      "push-or-mr": "push, merge, open a pull or merge request",
+      "no-push": "don't push, merge or publish",
+      "branch-worktree": "branches, worktrees, where to work",
+      "issue": "file, update or close an issue"}},
+    "sessions": {"rule": "boundaries", "codes": {
+      "spawn-session": "start another agent session or worktree for side work",
+      "cross-session": "coordinate with, or message, other running sessions",
+      "handoff-context": "save context for another session or before compacting"}},
+    "safety": {"rule": "boundaries", "codes": {
+      "live-system-care": "careful with live or production systems",
+      "confirm-destructive": "ask before deleting, overwriting or irreversible steps",
+      "privacy-secrets": "private details, secrets, public repo hygiene"}},
+    "tools": {"rule": "tools", "codes": {
+      "use-tool": "use a specific tool, CLI, MCP server or skill (name it in the note)",
+      "use-subagents": "delegate; which model or effort; save tokens",
+      "hanging-waits": "the agent hung, waited too long, or checked in too rarely",
+      "skill-not-used": "the agent didn't use a skill, rule or tool it had"}},
+    "agent-context": {"rule": "agent-context", "codes": {
+      "remember-this": "save this lesson; add or change a rule, skill or agent file",
+      "rule-ignored": "the agent ignored an existing rule or instruction file"}},
+    "docs-comments": {"rule": "code-and-docs", "codes": {
+      "update-docs": "update README, docs or AGENTS.md",
+      "comments": "code comments: too many, wrong kind, remove"}},
+    "domain": {"rule": "tools", "codes": {
+      "domain-convention": "a technology convention the user insists on (name it in the note)"}},
+    "workflow-request": {"rule": null, "codes": {
+      "diagnose": "why did this break; is there a bug",
+      "plan-request": "let's plan this out",
+      "review-request": "review this change or this work"}},
+    "mood": {"rule": null, "codes": {
+      "frustration": "frustration with the agent",
+      "praise": "approval of how the agent worked"}},
+    "other": {"rule": null, "codes": {
+      "other": "a how-to-work instruction or correction no code fits; the note says what it is"}}
+  }
+}

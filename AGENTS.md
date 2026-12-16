@@ -47,7 +47,7 @@ Guidelines for AI coding agents working in this personal dotfiles repo. Manages 
 - **Budget.** The rules stay near 3,300 words (`wc -w ai/rules/*/*.md`). To add, trim or fold first. Procedures, environment facts and long rationale go in skills or docs.
 - **The same intent on every harness.** Write it once in the shared files (`ai/rules`, `ai/skills`, `ai/agents`). Harness-specific wiring (frontmatter keys, hooks, plugins) is added only where the shared text measurably fails in that harness, and is never the only home of an instruction.
 - **A correction that repeats is a missing default.** Fix the rule it belongs to rather than adding a skill. A skill the user keeps asking for in plain words should be loadable by the agent.
-- **Measure, don't guess.** `python3 -I ai/scripts/agent_context_usage.py --help` reads the local session stores of all four harnesses and reports how often each skill was in context when its files were edited. Run it before and after a change that is meant to alter behavior.
+- **Measure, don't guess.** `python3 -I ai/scripts/agent_context_usage.py --help` reads the local session stores of all four harnesses and reports how often each skill was in context when its files were edited. Run it before and after a change that is meant to alter behavior. `/agent-audit` runs the full audit (every instruction and correction since the last one, tagged by subagents) and proposes changes; run it every few weeks.
 
 ## Files symlinked to $HOME
 
