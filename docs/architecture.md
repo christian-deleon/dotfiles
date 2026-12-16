@@ -111,7 +111,7 @@ On [Omarchy](https://omarchy.org/) (Arch Linux + Hyprland):
 
 `install.sh` defaults `DOTFILES_DIR` to `~/.dotfiles` and stops when it is started from any other copy. `bin/dot` always acts on the checkout it lives in, so a worktree's `bin/dot` changes `$HOME` to point into that worktree: run it with a scratch `HOME`. `scripts/check.sh` works from any checkout.
 
-Worktrees start without submodules. The private `agent-files` overlay is therefore still written in production, by `dot agent` and `/onboard`.
+Worktrees start without submodules. The private `agent-files` overlay is therefore still written in production, by `dot project` and `/onboard`.
 
 ## Git submodules
 
@@ -120,9 +120,9 @@ Worktrees start without submodules. The private `agent-files` overlay is therefo
 | tpm | `.tmux/plugins/tpm` | default | Tmux plugin manager |
 | ssh-config | `.ssh` | main | Shared SSH host entries |
 | omarchy themes | `omarchy/.config/omarchy/themes/*` | default | Omarchy theme submodules |
-| agent-files | `agent-files` | main | Per-project & per-env AGENTS.md overlays — lazy-init via `dot agent` (see [dot-agent.md](dot-agent.md)) |
+| agent-files | `agent-files` | main | Per-project & per-env AGENTS.md overlays — lazy-init via `dot project` (see [dot-agent.md](dot-agent.md)) |
 
-`.ssh` and tpm are initialized by `machine.git_submodules` (the `git-submodules` core extra; a profile without `ssh-config` skips `.ssh`). Files deleted from `.ssh`'s working tree are checked out again; uncommitted edits there are reported and kept. Theme submodules are initialized by the `omarchy-themes` extra, `agent-files` lazily by `dot agent` or `dot ai env`. Both the installer and `dot self update` set `push.recurseSubmodules=on-demand` in the repo-local git config, so pushing the parent pushes any referenced submodule commits first.
+`.ssh` and tpm are initialized by `machine.git_submodules` (the `git-submodules` core extra; a profile without `ssh-config` skips `.ssh`). Files deleted from `.ssh`'s working tree are checked out again; uncommitted edits there are reported and kept. Theme submodules are initialized by the `omarchy-themes` extra, `agent-files` lazily by `dot project` or `dot ai env`. Both the installer and `dot self update` set `push.recurseSubmodules=on-demand` in the repo-local git config, so pushing the parent pushes any referenced submodule commits first.
 
 `dot self update` updates only initialized submodules (see [Network and 1Password](#network-and-1password)):
 

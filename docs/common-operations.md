@@ -138,7 +138,7 @@ The engine is the Python package in `cli/` (layout in [architecture.md](architec
 3. `dot self profile {list,show,use}` — state lives in `~/.dotfiles/.active-profile`.
 4. `dot self update` — phases in [architecture.md](architecture.md#dot-self-update). Path residue from retired tools is cleaned via tombstones — see [tombstones.md](tombstones.md). OS package upgrades are the shell function `pkgup`, not part of `dot` (`omarchy update` on Omarchy; brew/yay/apt elsewhere).
 5. `dot self aliases` and `scripts/check-descriptions.sh` parse `functions.d/` and `.aliases` with the same `scripts/descriptions.awk`.
-6. `dot agent` (per-project agent files) is still bash in `scripts/dot/agent.sh`, reached through `dot.sh`.
+6. `dot project` (per-project agent files, profile, default branch) lives in `cli/src/dotcli/projects/`; the shared git plumbing is `cli/src/dotcli/core/git.py`.
 
 ## Modifying `.commonrc`
 

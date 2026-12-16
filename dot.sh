@@ -67,11 +67,17 @@ case "${1:-}" in
         ;;
     agent)
         shift
-        if [ "${1:-}" = env ]; then
-            shift
-            exec "$dot" ai env "$@"
-        fi
-        exec bash "$DOTFILES_DIR/scripts/handler-run.sh" scripts/dot/agent.sh manage_agent_files "$@"
+        sub=${1:-}
+        [ $# -gt 0 ] && shift
+        case $sub in
+            env) exec "$dot" ai env "$@" ;;
+            unlink | rm) exec "$dot" project unlink ;;
+            list | ls) exec "$dot" project list ;;
+            status | st) exec "$dot" project status ;;
+            update | up | pull) exec "$dot" project pull ;;
+            "" | help | -h | --help) exec "$dot" project ;;
+            *) exec "$dot" project "$sub" "$@" ;;
+        esac
         ;;
     install | profile | edit)
         exec "$dot" self "$@"

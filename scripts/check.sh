@@ -27,7 +27,7 @@ step "dot self check"
 DOTFILES_DIR=$PWD bin/dot self check || bad "dot self check"
 
 step "bash -n"
-for f in install.sh dot.sh bin/dot bin/wto scripts/*.sh scripts/dot/*.sh \
+for f in install.sh dot.sh bin/dot bin/wto scripts/*.sh \
     scripts/handlers/*.sh scripts/tools/*.sh ai/hooks/*.sh \
     functions.d/*.sh completions.d/*.sh .functions \
     tmux/.config/tmux/wtc-popup.sh tmux/.config/tmux/project-popup.sh \

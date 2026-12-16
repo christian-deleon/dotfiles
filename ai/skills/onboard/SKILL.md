@@ -32,7 +32,7 @@ A **work** project's files are never changed: everything `/onboard` writes goes
 to `~/.dotfiles/agent-files/projects/<project>/profile.md`, whatever the
 project's `AGENTS.md` is. `<project>` is the project root's name, the
 directory holding the shared git dir (`git rev-parse --git-common-dir`), the
-name `dot agent` uses. Commit it inside the submodule; never push it. The kind
+name `dot project` uses. Commit it inside the submodule; never push it. The kind
 is settled in step 3, so until then plan for both rows that could apply.
 
 For every other kind:
@@ -40,7 +40,7 @@ For every other kind:
 | Finding | Write the profile to |
 |---|---|
 | `AGENTS.md` is tracked in the repo (`git ls-files AGENTS.md`), or the repo has none | `.agents/profile.md` in the repo. It is a change to the project, made the way the project takes changes. |
-| `AGENTS.md` is a symlink into `~/.dotfiles/agent-files/projects/<name>/` (a `dot agent` overlay) | `profile.md` beside the overlay's `AGENTS.md`, never the project. Commit it inside the submodule, which is its own repository; never push it. |
+| `AGENTS.md` is a symlink into `~/.dotfiles/agent-files/projects/<name>/` (a `dot project` overlay) | `profile.md` beside the overlay's `AGENTS.md`, never the project. Commit it inside the submodule, which is its own repository; never push it. |
 | Only a `CLAUDE.md` | Ask before touching anything; the user may want it migrated to `AGENTS.md` first. |
 
 `wto profile --path` shows a profile that already exists. If `wto profile` says

@@ -1,13 +1,13 @@
 ---
 name: agent-files
-description: Author skills/agents/hooks/rules/MCP in the dotfiles repo's ai/ for Grok, OpenCode, Claude Code, and Antigravity. Use for 'add a skill', 'new subagent', 'add a rule', 'add an MCP server', 'update the bash skill'. Not for `dot agent` project/env AGENTS overlays (see docs/dot-agent.md).
+description: Author skills/agents/hooks/rules/MCP in the dotfiles repo's ai/ for Grok, OpenCode, Claude Code, and Antigravity. Use for 'add a skill', 'new subagent', 'add a rule', 'add an MCP server', 'update the bash skill'. Not for `dot project` / `dot ai env` AGENTS overlays (see docs/dot-agent.md).
 ---
 
 # Authoring AI Agent Files
 
-> **Not `dot agent`.** This skill authors content under the dotfiles repo's `ai/`.
+> **Not `dot project` or `dot ai env`.** This skill authors content under the dotfiles repo's `ai/`.
 > Per-project / per-env AGENTS.md overlays are a different system — see
-> [docs/dot-agent.md](../../../docs/dot-agent.md) and `dot agent`.
+> [docs/dot-agent.md](../../../docs/dot-agent.md), `dot project` and `dot ai env`.
 
 This repo is the **single source of truth** for four peer harnesses: Grok Build, OpenCode, Claude Code, and Antigravity CLI. Each has its own installer that links or generates straight from `ai/` into its own tree; none reads another harness's files. The active profile's `items:` decides which harnesses a machine gets (`wsl-work` has no Claude). Grok's `[compat.claude]` stays off so Grok does not also scan the `~/.claude/` the Claude installer fills.
 

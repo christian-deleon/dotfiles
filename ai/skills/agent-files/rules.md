@@ -18,7 +18,7 @@ The two common failure modes are opposite: a technology procedure pasted into a 
 | `~/.gemini/config/rules/*.md` | no | no | no | yes (`always_on` `@`-include stubs) |
 | Project `AGENTS.md` | yes (documents root → start dir) | yes (start dir upward + nested on read/list) | yes (start dir upward + nested on read) | yes (workspace root upward; no subfolders below) |
 
-Claude loads `~/.claude/rules/` files with no `paths:` frontmatter in every session. **Don't author a project `CLAUDE.md`.** If one sits beside `AGENTS.md`, Claude Code reads only the `CLAUDE.md`. Foreign repos may still have them — migrate to `AGENTS.md` (`dot agent` already does this).
+Claude loads `~/.claude/rules/` files with no `paths:` frontmatter in every session. **Don't author a project `CLAUDE.md`.** If one sits beside `AGENTS.md`, Claude Code reads only the `CLAUDE.md`. Foreign repos may still have them — migrate to `AGENTS.md` (`dot project` already does this).
 
 ## What this repo does
 

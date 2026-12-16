@@ -17,6 +17,7 @@ CONTEXT = {"help_option_names": ["-h", "--help"], "max_content_width": 100}
 GROUPS: dict[str, str] = {
     "ai": "dotcli.commands.ai:group",
     "brew": "dotcli.commands.brew:group",
+    "project": "dotcli.commands.project:group",
     "self": "dotcli.commands.self_:group",
     "theme": "dotcli.commands.theme:group",
 }

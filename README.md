@@ -42,9 +42,10 @@ dot ai tool [TOOL]             # Pick the AI CLI that tav, wtc and wta launch
 dot ai mcp                     # Rewrite every enabled AI harness's MCP servers from the profile
 dot ai env link <name>         # Symlink per-environment AGENTS.md into each AI harness
 dot ai env unlink|list|status
-dot agent link [name]          # Symlink per-project AGENTS.md (private overlay submodule)
-dot agent unlink               # Remove the per-project symlinks
-dot agent list|status|update   # List projects / show cwd state / pull latest agent-files
+dot project show               # This project's root, default branch, private home and profile
+dot project link [name]        # Symlink per-project AGENTS.md (private overlay submodule)
+dot project unlink             # Remove the per-project symlinks
+dot project list|status|pull   # List projects / show cwd state / pull latest agent-files
 dot theme add <url>            # Add an Omarchy theme submodule
 dot theme list                 # List installed Omarchy themes
 dot theme update               # Pull latest from all theme submodules
@@ -54,11 +55,11 @@ dot brew save <profile>        # macOS: save current Homebrew packages
 
 In an interactive shell, `dot self update` also reloads your aliases, functions and completions, so new ones work without opening a new terminal. Changes to the environment, prompt or history settings still need a new shell.
 
-### Agent files (`dot agent`)
+### Agent files (`dot project`, `dot ai env`)
 
 Two scopes of overlay agent files, sourced from the private `agent-files` submodule (synced across machines via private GitHub). Content is committed automatically inside the submodule; push to the remote is always manual. Once the pointer is bumped, `git push` in `~/.dotfiles` pushes the submodule commits first, so other machines never get a pointer to a commit GitHub doesn't have.
 
-**Per-project — `dot agent link`.** For projects where `AGENTS.md` can't be committed and `.gitignore` can't be modified. Content lives in `agent-files/projects/<project>/AGENTS.md`; the project gets a symlink excluded via the shared `.git/info/exclude`. An untracked leftover `CLAUDE.md` is migrated to `AGENTS.md`. `wtc` links every new session folder automatically.
+**Per-project — `dot project link`.** For projects where `AGENTS.md` can't be committed and `.gitignore` can't be modified. Content lives in `agent-files/projects/<project>/AGENTS.md`; the project gets a symlink excluded via the shared `.git/info/exclude`. An untracked leftover `CLAUDE.md` is migrated to `AGENTS.md`. `wtc` links every new session folder automatically.
 
 **Per-environment — `dot ai env link <name>`.** For machine- or environment-scoped context. Content lives in `agent-files/env/<env>/AGENTS.md` and is symlinked into the user instructions file of each AI harness on the machine (`~/.claude/CLAUDE.md`, `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.gemini/config/AGENTS.md`). Machine-only skills in `agent-files/env/<env>/skills/` link into each harness's skills dir. The symlinks themselves are the state. Opt out with `dot ai env unlink`.
 
@@ -164,7 +165,7 @@ Every item the repo knows about — tools, configs, bundles, handlers — is dec
 - [Profiles](docs/profiles.md) — curated per-machine install sets
 - [Tombstones](docs/tombstones.md) — desired-state absences for retired tools
 - [AI config](docs/ai.md) — skills, agents, rules, MCP for Claude Code, Grok, OpenCode, and Antigravity
-- [Dot agent overlays](docs/dot-agent.md) — per-project and per-env AGENTS.md via `dot agent` and `dot ai env`
+- [Agent-file overlays](docs/dot-agent.md) — per-project and per-env AGENTS.md via `dot project` and `dot ai env`
 - [Functions reference](docs/functions.md)
 - [Aliases reference](docs/aliases.md)
 - [Shell style](docs/shell-style.md) — bash conventions for this repo

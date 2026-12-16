@@ -40,7 +40,7 @@ Target **under 200 lines** — shorter is better, and skip the file altogether i
 | Full directory tree or file-by-file tour | Nowhere — agents can inspect the tree, and static trees rot |
 | Generic language/framework best practices ("write clean Go", "handle errors") | Already covered by skills and training |
 | Personal or session workflow policy (branch naming, merge policy, issue drafts, shared resource claims) | `.agents/profile.md` (or overlay `profile.md`) via `/onboard` — unless the project enforces it for every contributor (e.g., in CI) |
-| Private or work-only notes in a repo that cannot commit `AGENTS.md` | `dot agent link` overlay (`~/.dotfiles/agent-files/projects/<name>/AGENTS.md`) |
+| Private or work-only notes in a repo that cannot commit `AGENTS.md` | `dot project link` overlay (`~/.dotfiles/agent-files/projects/<name>/AGENTS.md`) |
 | Secrets, tokens, account IDs, hardcoded personal paths | Never in tracked files |
 | Migration history or changelogs ("formerly in X", "added in Phase 2") | Git history |
 
@@ -91,7 +91,7 @@ just check        # lint + typecheck + unit tests
 3. **Check if it is even needed.** For a brand-new or trivial repo with standard tooling and no real constraints yet, tell the user and skip creating one unless they have specific rules to capture.
 4. **Extract only non-redundant facts** — exact verify commands, real invariants, divergent tools, and real gotchas. Exclude anything already covered in `README.md`, existing docs, or config files, and never invent policies the repo does not use.
 5. **Show the draft and keep only user-confirmed lines.**
-6. **Check placement** — tracked `AGENTS.md` for repos that commit agent files; `dot agent link` overlay for repos that keep agent files out of git. Personal workflow policy belongs in `.agents/profile.md` via `/onboard`.
+6. **Check placement** — tracked `AGENTS.md` for repos that commit agent files; `dot project link` overlay for repos that keep agent files out of git. Personal workflow policy belongs in `.agents/profile.md` via `/onboard`.
 
 ### Auditing or pruning an existing `AGENTS.md`
 
