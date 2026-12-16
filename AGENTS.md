@@ -27,6 +27,28 @@ Guidelines for AI coding agents working in this personal dotfiles repo. Manages 
 9. **Public repo: private submodule bumps get vague messages.** This repo is public; `agent-files` is private (work-specific). When you commit a bump of that pointer, use exactly `chore(agent-files): bump overlay`. No body, and never what the overlay change was about: no tools, services, employer or project names, or workflows. Applies to any commit message touching a private submodule, and to PR titles and descriptions.
 10. **`~/.dotfiles` is production; work in worktrees.** Never edit, commit or switch branches in `~/.dotfiles`. Make every change in a `wto` worktree of this repo's clone in the projects folder, on its own branch, like any other project. It reaches `origin/main` only through a reviewed merge request (`.agents/profile.md`), and goes live when `dot update` pulls it into `~/.dotfiles`. `dot.sh` and `install.sh` refuse to run from a worktree: check work there with `bash scripts/check.sh`, or try it with `DOTFILES_DIR=<worktree>` and a scratch `HOME`. Exception: `dot agent` and `/onboard` write the private `agent-files` submodule in production; worktrees don't check out submodules.
 
+## Agent context (`ai/`): what goes where
+
+`ai/` was rebuilt from the record of how the user actually works with agents across all four harnesses. Keep every change in this shape so it doesn't drift back.
+
+| Kind of guidance | Home | Why |
+|---|---|---|
+| Must never happen without the user | `ai/rules/common/boundaries.md`, plus a hook where one already exists | Can't depend on a skill being loaded |
+| Applies to nearly every task | a rule in `ai/rules/common/` | There is no topic for an agent to recognize, and agents skip skills for work they think they already know |
+| Applies when a file type, tool or command shows up | a skill, listed in the `tools` rule's "load the skill" line | A description alone gets it loaded in Grok, but rarely in the other harnesses |
+| Steps for a formal act (commit, issue, merge request) | a skill | Agents load these reliably |
+| Help the user asks for in plain words (status, explain) | a skill the agent may load, named from a rule | Remembering the exact command is what fails |
+| A tool only the user knows when to run | a skill with `disable-model-invocation: true` | |
+| A fact about one project | that project's `AGENTS.md` or profile | |
+
+- **Defaults are visible actions.** A rule tells the agent to do something you can see: say how it read the request, show the run, mark what it checked versus assumed. Attitudes ("be careful", "think deeply") didn't change behavior in the record; don't add them.
+- **One home per principle.** A skill or agent applies a rule to its own task and names it; it doesn't restate it. Before adding a line anywhere in `ai/`, search for one that already says it.
+- **Rules are grouped by the moment in a task:** `read-the-request`, `facts-first`, `build-it-right`, `done-means-verified`, `talk-like-a-human`, `boundaries`, `git-flow`, `tools`, `code-and-docs`, `agent-context`. A new line joins the group for its moment; a new file needs a moment none of them covers.
+- **Budget.** The rules stay near 3,300 words (`wc -w ai/rules/*/*.md`). To add, trim or fold first. Procedures, environment facts and long rationale go in skills or docs.
+- **The same intent on every harness.** Write it once in the shared files (`ai/rules`, `ai/skills`, `ai/agents`). Harness-specific wiring (frontmatter keys, hooks, plugins) is added only where the shared text measurably fails in that harness, and is never the only home of an instruction.
+- **A correction that repeats is a missing default.** Fix the rule it belongs to rather than adding a skill. A skill the user keeps asking for in plain words should be loadable by the agent.
+- **Measure, don't guess.** `python3 -I ai/scripts/agent_context_usage.py --help` reads the local session stores of all four harnesses and reports how often each skill was in context when its files were edited. Run it before and after a change that is meant to alter behavior.
+
 ## Files symlinked to $HOME
 
 | File | Notes |
@@ -82,6 +104,7 @@ Before committing:
 - [ ] No hardcoded personal info (use `.gitconfig.local`, `.localrc`)
 - [ ] No hardcoded OS-specific paths (use `$OSTYPE` detection)
 - [ ] Documentation updated
+- [ ] Changes under `ai/` follow "Agent context: what goes where", and the rules stay within their word budget
 
 ## Docs index — load when relevant
 

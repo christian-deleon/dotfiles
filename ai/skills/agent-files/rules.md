@@ -1,8 +1,8 @@
 # Rules & Instructions
 
-A **rule** is always-loaded context — text the agent reads on every session, regardless of whether it's relevant. Think coding-style guides, project conventions, "never commit .env files". Rules are blunt instruments — every byte costs context for every prompt, so use them sparingly.
+A **rule** is always-loaded context: text the agent reads in every session on every harness. Which guidance belongs in a rule and which in a skill is decided by the table in the repo's `AGENTS.md` ("Agent context: what goes where"); read it first. In short: boundaries and the defaults that apply to nearly every task are rules, written as actions the agent visibly takes, within the word budget; anything tied to a technology, tool or formal act is a skill.
 
-The most common AI failure mode is putting skill-shaped content into rules. A rule that says "when editing Terraform files, use the modern HCL syntax" should be a **skill** — that way it only loads when relevant. Rules are for stuff that genuinely applies to every interaction.
+The two common failure modes are opposite: a technology procedure pasted into a rule, and a default the user keeps repeating left in a skill that agents never load.
 
 ## How the harnesses load instructions
 
@@ -27,8 +27,8 @@ Claude loads `~/.claude/rules/` files with no `paths:` frontmatter in every sess
 ```
 ai/rules/
 ├── common/
-│   ├── prefer-mcp.md
-│   └── auto-commit.md
+│   ├── tools.md
+│   └── git-flow.md
 └── …
 ```
 
@@ -67,13 +67,7 @@ Plain markdown. No `name:` field, no trigger string.
 
 ### When to write a rule vs a skill
 
-| Use a rule when | Use a skill when |
-|---|---|
-| It applies to every interaction (coding style, secret-handling) | It applies only when a specific topic comes up |
-| It's a few lines or a short list | It's a body of reference material |
-| The model should obey it without thinking | The model should consult it when triggered |
-
-This repo's `ai/rules/` is intentionally small — skills do almost everything. Default to skills.
+The full table and the rules for changing the set are in the repo's `AGENTS.md`. Before adding a rule line, search `ai/rules/` for one that already says it, and put the new line in the file for its moment in a task. A new technology skill also gets its name added to the "load the skill" line of the `tools` rule, because a description alone rarely gets a skill loaded outside Grok.
 
 ## Project-level rules
 

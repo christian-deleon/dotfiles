@@ -22,6 +22,8 @@ MCP roster: `ai/mcp-servers.json.tpl`; the profile's `mcp:` block picks the serv
 
 ## Decision tree
 
+First decide whether it is a rule, a skill, an agent or a project fact, using "Agent context: what goes where" in the repo's `AGENTS.md`. Then:
+
 Pick the reference file that matches the artifact, read it first, then act:
 
 | User wants to… | Read | Source dir |
