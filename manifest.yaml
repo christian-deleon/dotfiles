@@ -492,3 +492,7 @@ yq:
   install:
     arch: yq
     brew: yq
+    release:
+      repo: mikefarah/yq
+      asset: yq_{os}_{arch}
+      arch: {x86_64: amd64, aarch64: arm64}
