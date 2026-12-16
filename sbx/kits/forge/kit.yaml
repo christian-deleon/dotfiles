@@ -1,0 +1,30 @@
+# syntax=docker/sandbox-kit:3
+# Rules for a self-hosted forge (Gitea), next to Docker's gitea kit, which holds
+# the bot's token. Add it in your private defaults. The bot cannot merge even
+# where the forge would let it, and it signs commits with its own key from dot's
+# ssh-agent, for git and nothing else.
+schemaVersion: "3"
+kind: mixin
+displayName: Forge rules
+description: No merges through the forge's API, and commit signing with the bot's key only.
+version: "2.0.0"
+provides: ["forge-rules"]
+args:
+  forge:
+    required: true
+    description: Forge host, without a scheme
+capabilities:
+  - type: com.docker.sandbox/network-policy@2
+    config:
+      runtime:
+        allow: ["${{ kit.args.forge }}:443"]
+        deny:
+          - hosts: ["${{ kit.args.forge }}"]
+            methods: [POST]
+            paths: ["/api/v1/repos/*/*/pulls/*/merge"]
+  - type: com.docker.sandbox/ssh-agent@1
+    optional: true
+    config:
+      phase: runtime
+      unrestricted: false
+      sign: [git]

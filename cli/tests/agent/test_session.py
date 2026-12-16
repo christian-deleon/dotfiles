@@ -280,3 +280,33 @@ def test_title_needs_tmux_and_its_arguments(
     assert "title: give the text, or --clear" in capsys.readouterr().err
     assert run(cli, ["agent", "title", "--clear", "x"]) == 64
     assert "title: --clear takes no text" in capsys.readouterr().err
+
+
+def test_from_a_sandbox_send_reaches_only_that_sandboxs_sessions(
+    proj: Path,
+    tmux_server: TmuxServer,
+    receiver: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from dotcli.sb import state
+
+    now = str(int(time.time()) - 60)
+    host = tmp_path / "host-got"
+    live_pane(tmux_server, receiver, proj, "cobalt", host, ai_state="idle", ai_state_at=now)
+    boxed = tmp_path / "boxed-got"
+    pane = live_pane(tmux_server, receiver, proj, "amber", boxed, ai_state="idle",
+                     ai_state_at=now)  # fmt: skip
+    tmux = tmux_server("display-message", "-p", "#{socket_path},1,0")
+    pid = int(tmux_server("display-message", "-p", "-t", pane, "#{pane_pid}"))
+    state.register_pane(pane, "proj", tmux=tmux, pid=pid)
+    monkeypatch.setenv("TMUX", tmux)
+    monkeypatch.setenv("DOT_SB_SANDBOX", "proj")
+    monkeypatch.chdir(proj / "main")
+    assert run(cli, ["agent", "send", "cobalt", "hi"]) == 6
+    assert capsys.readouterr().out == "cobalt: not in this sandbox; not sent\n"
+    assert run(cli, ["agent", "send", "feat", "hi"]) == 0
+    wait_for_text(boxed, "hi\n")
+    monkeypatch.setenv("DOT_SB_SANDBOX", "other")
+    assert run(cli, ["agent", "send", "feat", "again"]) == 6

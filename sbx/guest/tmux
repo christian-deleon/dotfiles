@@ -1,0 +1,9 @@
+#!/bin/sh
+# tmux inside a dot sandbox. The dotfiles hooks' tmux calls go to the host
+# bridge, which runs only those forms, on this session's own pane. Without a
+# bridge or a pane it does nothing, so the hooks never fail on it.
+[ -n "${DOT_BRIDGE:-}" ] && [ -n "${TMUX_PANE:-}" ] || exit 0
+printf '%s\0' "$@" | curl -fsS --connect-timeout 2 -m 10 --data-binary @- \
+    -H "X-Dot-Token: ${DOT_BRIDGE_TOKEN:-}" -H "X-Dot-Pane: $TMUX_PANE" \
+    -H "X-Dot-Argc: $#" "$DOT_BRIDGE/tmux" 2>/dev/null
+exit 0

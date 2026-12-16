@@ -170,18 +170,34 @@ true"""
     tmux.run("run-shell", "-b", script)
 
 
-def placed(command: str, *, sandbox: bool) -> str:
-    """The agent command where it runs: always on the host for now. Sandboxed launches
-    come with ``dot sb``, and ``sandbox`` False (``--no-sandbox``) will keep a window on
-    the host then."""
-    return command
+def placed(command: str, folder: Path, *, prompt: bool, sandbox: bool) -> str:
+    """The agent command where it runs: ``dot sb agent`` when the project has a sandbox,
+    which starts the harness there the way ``command`` would here. A window opened with
+    ``--no-sandbox`` (``sandbox`` False, then saved for the worktree) stays on the host,
+    and so does a command that is not a known harness."""
+    from dotcli.sb import config
 
-
-def respawn_agent(pane: str, folder: Path, command: str, prompt: Path | None) -> None:
-    """Replace the pane with the agent: under a bare bash, after a quiet period that drains
-    pending terminal replies, dropping into an interactive shell when it exits.
-    Respawning the caller's own pane ends this process, so this is always the last step."""
+    saved = launch.read(folder)
+    if not sandbox or (saved and not saved.sandbox) or not config.configured(folder):
+        return command
     binary = command.split(" ", 1)[0].rpartition("/")[2]
+    name = harness.of_command(binary)
+    if name is None:
+        return command
+    line = f"{shlex.quote(str(paths.dotfiles_dir() / 'bin/dot'))} sb agent {name}"
+    if prompt:
+        line += f" -- {harness.prompt_arg(binary, launch.PROMPT_VAR)}"
+    return line
+
+
+def respawn_agent(
+    pane: str, folder: Path, command: str, prompt: Path | None, *, binary: str | None = None
+) -> None:
+    """Replace the pane with the agent: under a bare bash, after a quiet period that drains
+    pending terminal replies, dropping into an interactive shell when it exits. ``binary``
+    is the harness when ``command`` runs it through something else (``dot sb agent``).
+    Respawning the caller's own pane ends this process, so this is always the last step."""
+    binary = binary or command.split(" ", 1)[0].rpartition("/")[2]
     mark_exited = ""
     if harness.process(binary):
         top = git.toplevel(folder) or folder
@@ -225,8 +241,11 @@ def lay_out(
     pane: str, folder: Path, tool: str, prompt: Path | None, *, k9s: bool, sandbox: bool
 ) -> None:
     """Split ``pane`` into the agent layout and start the agent in it; with ``k9s``, k9s
-    below the editor."""
-    command = placed(launch.build(tool, folder, prompt=prompt is not None), sandbox=sandbox)
+    below the editor. ``sandbox`` False keeps this worktree's agents on the host."""
+    built = launch.build(tool, folder, prompt=prompt is not None)
+    if not sandbox:
+        launch.save(folder, None, sandbox=False)
+    command = placed(built, folder, prompt=prompt is not None, sandbox=sandbox)
     trust.all_harnesses(folder)
     right = tmux.output(
         "split-window",
@@ -263,7 +282,7 @@ def lay_out(
     tmux.run("select-pane", "-t", pane)
     if right:
         _send_later(right, _EDITOR_DELAY, _EDITOR)
-    respawn_agent(pane, folder, command, prompt)
+    respawn_agent(pane, folder, command, prompt, binary=built.split(" ", 1)[0].rpartition("/")[2])
 
 
 def caller_free(root: Path) -> bool:

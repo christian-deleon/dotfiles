@@ -1,0 +1,75 @@
+#!/bin/sh
+# dot inside a dot sandbox. The host bridge runs the commands it allows for
+# this sandbox's project, from this folder and tmux pane, and refuses the rest;
+# this prints what the host's dot printed and exits with its code.
+# `dot agent send -f FILE` reads FILE here: the host never opens guest paths.
+if [ -z "${DOT_BRIDGE:-}" ] || [ -z "${DOT_BRIDGE_TOKEN:-}" ]; then
+    echo "dot: no host bridge in this session (DOT_BRIDGE unset); start agents with dot sb agent" >&2
+    exit 69
+fi
+
+work=$(mktemp -d) || exit 1
+trap 'rm -rf "$work"' EXIT
+input=
+
+if [ "${1:-}" = agent ] && [ "${2:-}" = send ]; then
+    count=$# i=0 file='' take_file=0 words=0
+    for arg do
+        i=$((i + 1))
+        if [ "$take_file" = 1 ]; then
+            file=$arg take_file=0
+            continue
+        fi
+        if [ "$i" -gt 2 ]; then
+            case $arg in
+                -f)
+                    take_file=1
+                    continue
+                    ;;
+                -f?*)
+                    file=${arg#-f}
+                    continue
+                    ;;
+                -*) ;;
+                *) words=$((words + 1)) ;;
+            esac
+        fi
+        set -- "$@" "$arg"
+    done
+    shift "$count"
+    if [ -n "$file" ]; then
+        [ -r "$file" ] || { echo "dot: cannot read $file" >&2; exit 1; }
+        input=$file
+    elif [ "$words" -le 1 ] && [ ! -t 0 ]; then
+        cat >"$work/stdin"
+        input=$work/stdin
+    fi
+fi
+
+{
+    printf '%s\0' "$@"
+    [ -z "$input" ] || cat "$input"
+} >"$work/body"
+
+if ! curl -sS --connect-timeout 3 --data-binary "@$work/body" \
+    -H "X-Dot-Token: $DOT_BRIDGE_TOKEN" -H "X-Dot-Pane: ${TMUX_PANE:-}" \
+    -H "X-Dot-Cwd: $PWD" -H "X-Dot-Argc: $#" \
+    -D "$work/head" -o "$work/out" "$DOT_BRIDGE/dot"; then
+    echo "dot: the host bridge at $DOT_BRIDGE did not answer" >&2
+    exit 69
+fi
+
+field() {
+    tr -d '\r' <"$work/head" | sed -n "s/^$1: *//Ip" | tail -n 1
+}
+code=$(field X-Dot-Exit)
+length=$(field X-Dot-Stdout-Length)
+case $code$length in
+    '' | *[!0-9]*)
+        echo "dot: the host bridge sent no result ($(head -n 1 "$work/head"))" >&2
+        exit 69
+        ;;
+esac
+head -c "$length" "$work/out"
+tail -c +"$((length + 1))" "$work/out" >&2
+exit "$code"

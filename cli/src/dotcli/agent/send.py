@@ -71,12 +71,26 @@ def _opencode(path: Path, session: str, body: str) -> bool:
     return done.returncode == 0
 
 
+def _in_sandbox(pane: str, sandbox: str) -> bool:
+    """The pane runs a session of ``sandbox`` on this tmux server."""
+    from dotcli.sb import state
+
+    found = state.pane(pane)
+    server = os.environ.get("TMUX", "").split(",")[0]
+    return found is not None and found.sandbox == sandbox and found.tmux.split(",")[0] == server
+
+
 def deliver(entry: Entry, body: str, *, force: bool = False) -> tuple[str, int]:
-    """Deliver ``body`` to the entry's session: the result line and its exit code."""
+    """Deliver ``body`` to the entry's session: the result line and its exit code. Run for
+    a sandbox (``DOT_SB_SANDBOX``, set only by the bridge), only that sandbox's sessions
+    are reached."""
     name = entry.label
     session = entry.session
     if session is None:
         return f"{name}: no session", NO_SESSION
+    sandbox = os.environ.get("DOT_SB_SANDBOX")
+    if sandbox and not _in_sandbox(session.pane, sandbox):
+        return f"{name}: not in this sandbox; not sent", REFUSED
     if session.pane == os.environ.get("TMUX_PANE"):
         return f"{name}: is this session, skipped", NO_SESSION
     if session.state == "exited" or not session.running:

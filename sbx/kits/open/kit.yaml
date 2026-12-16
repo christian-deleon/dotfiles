@@ -1,0 +1,15 @@
+# syntax=docker/sandbox-kit:3
+# Lets a sandbox reach any host except the cloud metadata address. A project
+# opts in by listing this kit in its sbxenv.yaml; deny always beats allow.
+schemaVersion: "3"
+kind: mixin
+displayName: Open network
+description: Lets the sandbox reach any host but the cloud metadata address.
+version: "2.0.0"
+provides: ["open-network"]
+capabilities:
+  - type: com.docker.sandbox/network-policy@2
+    config:
+      runtime:
+        allow: ["**"]
+        deny: ["169.254.169.254"]

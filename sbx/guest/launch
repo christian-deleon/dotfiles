@@ -1,0 +1,128 @@
+#!/bin/sh
+# Inside a dot sandbox: put the harness config dot rendered into its export into
+# $HOME, give git the bot's identity for this harness and its signing key, then
+# run the harness. `dot sb agent` runs this through sbx exec.
+# Usage: launch <harness> <command> [args...]
+# With DOT_RESUME=1 the folder's last conversation continues when there is one.
+set -u
+
+harness=${1:?usage: launch <harness> <command> [args...]}
+shift
+[ $# -gt 0 ] || { echo "launch: no command for $harness" >&2; exit 64; }
+
+# Through the export's `current` link, so a refreshed export reaches running
+# sandboxes without new links.
+dotfiles=${0%/sbx/guest/launch}
+rendered=${dotfiles%/dotfiles}/home
+stamps=$HOME/.cache/dot-sb
+
+# Deep-merges a rendered JSON file into the harness's own copy. Hook lists
+# keep the entries others (the sbx kits) registered and replace ours.
+# shellcheck disable=SC2016 # jq's variables
+merge='.[0] as $g | .[1] as $r
+  | ($g * ($r | del(.hooks)))
+  | if ($r.hooks | type) == "object" then
+      .hooks = reduce ($r.hooks | to_entries[]) as $e (($g.hooks // {});
+        if ($e.value | type) == "array" then
+          .[$e.key] = (((.[$e.key] // []) | map(select(
+            [.hooks[]?.command // "" | startswith($ours)] | any | not))) + $e.value)
+        else .[$e.key] = ((.[$e.key] // {}) * $e.value) end)
+    else . end'
+
+# A rendered file is placed again only when dot's copy changed, so what the
+# harness wrote to it since stays.
+place_file() {
+    from=$1 to=$2 stamp=$3
+    if [ -e "$to" ] && cmp -s "$from" "$stamp"; then
+        return 0
+    fi
+    case $to in
+        *.json)
+            if [ -s "$to" ]; then
+                if ! jq -s --arg ours "$dotfiles/ai/hooks/" "$merge" "$to" "$from" >"$to.dot-tmp"; then
+                    rm -f "$to.dot-tmp"
+                    return 1
+                fi
+                mv "$to.dot-tmp" "$to" || return 1
+            else
+                cp "$from" "$to" || return 1
+            fi
+            ;;
+        *) cp "$from" "$to" || return 1 ;;
+    esac
+    mkdir -p "${stamp%/*}" && cp "$from" "$stamp"
+}
+
+# Folders and links point into the export; files are placed.
+place_dir() {
+    src=$rendered/$1 dest=$HOME/$1
+    [ -d "$src" ] || return 0
+    mkdir -p "$dest"
+    for entry in "$src"/* "$src"/.[!.]*; do
+        [ -e "$entry" ] || [ -L "$entry" ] || continue
+        name=${entry##*/}
+        if [ -f "$entry" ] && [ ! -L "$entry" ]; then
+            place_file "$entry" "$dest/$name" "$stamps/$1/$name" \
+                || echo "launch: could not place ~/$1/$name" >&2
+        else
+            [ -L "$dest/$name" ] || rm -rf "${dest:?}/$name"
+            ln -sfn "$src/$name" "$dest/$name"
+        fi
+    done
+}
+
+if [ -d "$rendered" ]; then
+    ln -sfn "$dotfiles" "$HOME/.dotfiles"
+    for dir in .claude .grok .config/opencode .gemini/config .gemini/antigravity-cli; do
+        place_dir "$dir"
+    done
+else
+    echo "launch: no harness config in dot's export yet ($rendered); run dot sb up on the host" >&2
+fi
+
+if [ -n "${DOT_BOT_NAME:-}" ]; then
+    export GIT_AUTHOR_NAME="$DOT_BOT_NAME ($harness)" GIT_COMMITTER_NAME="$DOT_BOT_NAME ($harness)"
+fi
+if [ -n "${DOT_BOT_EMAIL:-}" ]; then
+    export GIT_AUTHOR_EMAIL="$DOT_BOT_EMAIL" GIT_COMMITTER_EMAIL="$DOT_BOT_EMAIL"
+fi
+
+# Sign with the bot's key when dot's ssh-agent holds one; sbx sets entries of
+# its own, so ours are appended.
+key=$(ssh-add -L 2>/dev/null | head -n 1)
+case $key in
+    ssh-* | sk-* | ecdsa-*)
+        n=${GIT_CONFIG_COUNT:-0}
+        export "GIT_CONFIG_KEY_$n=gpg.format" "GIT_CONFIG_VALUE_$n=ssh"
+        export "GIT_CONFIG_KEY_$((n + 1))=user.signingKey" "GIT_CONFIG_VALUE_$((n + 1))=key::$key"
+        export "GIT_CONFIG_KEY_$((n + 2))=commit.gpgSign" "GIT_CONFIG_VALUE_$((n + 2))=true"
+        export GIT_CONFIG_COUNT=$((n + 3))
+        ;;
+esac
+
+# The harness's own record of a conversation in this folder. OpenCode keeps its
+# sessions in a database only its server reads, so it always starts fresh here.
+has_history() {
+    here=$(pwd -P)
+    case $harness in
+        claude)
+            set -- "$HOME/.claude/projects/$(printf '%s' "$here" | sed 's/[^a-zA-Z0-9]/-/g')"/*.jsonl
+            [ -e "$1" ]
+            ;;
+        grok)
+            folder=$HOME/.grok/sessions/$(printf '%s' "$here" | sed 's/%/%25/g; s#/#%2F#g; s/ /%20/g')
+            [ -n "$(ls -A "$folder" 2>/dev/null)" ]
+            ;;
+        antigravity)
+            grep -qF "\"$here\"" "$HOME/.gemini/antigravity-cli/cache/last_conversations.json" 2>/dev/null
+            ;;
+        *) false ;;
+    esac
+}
+
+if [ "${DOT_RESUME:-}" = 1 ] && has_history; then
+    command=$1
+    shift
+    set -- "$command" -c "$@"
+fi
+exec "$@"

@@ -22,6 +22,8 @@ class Launch:
     harness: str | None
     model: str | None
     effort: str | None
+    sandbox: bool = True
+    """False once a window was opened with --no-sandbox: its agents stay on the host."""
 
 
 def read(worktree: Path) -> Launch | None:
@@ -34,12 +36,20 @@ def read(worktree: Path) -> Launch | None:
         key, _, value = line.partition("=")
         values[key] = value
     return Launch(
-        values.get("harness") or None, values.get("model") or None, values.get("effort") or None
+        values.get("harness") or None,
+        values.get("model") or None,
+        values.get("effort") or None,
+        values.get("sandbox") != "off",
     )
 
 
 def save(
-    worktree: Path, name: str | None, model: str | None = None, effort: str | None = None
+    worktree: Path,
+    name: str | None,
+    model: str | None = None,
+    effort: str | None = None,
+    *,
+    sandbox: bool | None = None,
 ) -> None:
     """Save settings for later launches. An unset value keeps the saved one; another
     harness drops the saved model and effort, which belonged to the old one."""
@@ -48,11 +58,12 @@ def save(
         raise DotError(f"could not save launch settings in {worktree}")
     old = read(worktree) or Launch(None, None, None)
     if name and old.harness and name != old.harness:
-        old = Launch(old.harness, None, None)
+        old = Launch(old.harness, None, None, old.sandbox)
+    boxed = old.sandbox if sandbox is None else sandbox
     file.write_text(
         f"harness={name or old.harness or ''}\n"
         f"model={model or old.model or ''}\n"
-        f"effort={effort or old.effort or ''}\n"
+        f"effort={effort or old.effort or ''}\n" + ("" if boxed else "sandbox=off\n")
     )
 
 
