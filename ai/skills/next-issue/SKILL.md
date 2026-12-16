@@ -297,7 +297,7 @@ the cause, miss steps or scope, or rest on code that has since changed.
    that is cheap and harmless (nothing that changes the system, the tracker,
    or remote state); otherwise trace it in the code. Make no assumptions:
    every claim cites evidence (a `file:line`, a command and its output, or a
-   quote from the issue). Say what you could not confirm instead of guessing.
+   quote from the issue).
    Where the issue is unclear about what is wanted, that is a question for the
    user, not something to decide.
 

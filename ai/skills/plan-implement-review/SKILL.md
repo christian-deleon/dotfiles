@@ -79,5 +79,4 @@ instructions.
    implemented.
 4. Rerun the checks. Review again only when the fixes changed logic, and stop
    after two review rounds; report what is still open.
-5. Commit in logical groups once the review is clean, by the project's commit
-   rules.
+5. Commit in logical groups once the review is clean (the `git-flow` rule).

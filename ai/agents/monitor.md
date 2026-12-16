@@ -107,9 +107,8 @@ timeout 240 bash -c 'until kubectl -n <namespace> get job <name> -o json | jq -e
 ```
 
 Use `false` only when the shell cannot read the target at all, and then
-pause at most 2 minutes. The pause only passes the time; whatever it
-returns, read the target again. Run nothing that outlives the pause: no
-background shell, no `tail -f`, no other watcher. Leave no command running
+pause at most 2 minutes. Whatever the pause returns, read the target
+again. Run nothing that outlives the pause: no background shell, no `tail -f`, no other watcher. Leave no command running
 when you report.
 
 ## Report

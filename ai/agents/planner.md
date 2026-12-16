@@ -25,8 +25,7 @@ Workflow:
    it; mark anything unproven as suspected.
 4. Pick the smallest approach that meets the goal and keeps one mechanism
    per job: extend or reshape what exists before adding something beside it.
-   A smaller diff that duplicates a mechanism is not smaller. Put any reshape
-   in its own step, ahead of the behavior change. Note the alternatives you
+   Put any reshape in its own step, ahead of the behavior change. Note the alternatives you
    rejected and why, in a line each.
 
 Return the plan in this shape, and nothing else:

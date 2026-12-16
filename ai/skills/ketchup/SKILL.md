@@ -10,7 +10,7 @@ Ketchup is for the user coming back to a session that kept working. It tells the
 
 The most common failure is a status log: hashes, paths, test counts and invented labels, with the decisions buried at the bottom. Spend words on the calls, not the story.
 
-Use [`bro`](../bro/SKILL.md)'s voice, not its task: plain words, short sentences, like one person catching another up. Say what changed for the user, not how you did it. Leave out hashes, file paths, commands and counts unless the user needs one to act. Call each pull request, branch or agent by a name the user would recognize.
+Use [`bro`](../bro/SKILL.md)'s voice, not its task: like one person catching another up (the `talk-like-a-human` rule). Say what changed for the user, not how you did it. Leave out hashes, file paths, commands and counts unless the user needs one to act. Call each pull request, branch or agent by a name the user would recognize.
 
 ## Gather, read-only
 

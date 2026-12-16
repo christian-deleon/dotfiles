@@ -64,4 +64,4 @@ State the real versioning scheme if the tags are not SemVer (CalVer, plain numbe
 
 ## Done
 
-Print only the changelog and, when needed, the one-line note about its source or differences. No recap of what you ran.
+Print only the changelog and, when needed, the one-line note about its source or differences.

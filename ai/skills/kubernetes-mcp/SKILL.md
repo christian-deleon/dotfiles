@@ -28,9 +28,9 @@ When in doubt, check `mcp__kubernetes__events_list` for the namespace first. Mos
 
 Only invoke read-only Kubernetes actions (`list`, `get`, `log`, `top`, `view`, `stats_summary`).
 
-Do **not** call any action that creates, modifies, or deletes Kubernetes resources unless the user has **explicitly authorized that specific change in the current conversation**. A general "go ahead" is not enough — confirm the exact action and target resource before mutating.
+Any action that creates, modifies, or deletes Kubernetes resources needs the user's go (the `boundaries` rule).
 
-Specifically, these write-capable tools require explicit per-action authorization:
+Specifically, these write-capable tools are mutations:
 
 - `mcp__kubernetes__resources_create_or_update`
 - `mcp__kubernetes__resources_delete`
@@ -38,8 +38,6 @@ Specifically, these write-capable tools require explicit per-action authorizatio
 - `mcp__kubernetes__pods_delete`
 - `mcp__kubernetes__pods_exec` (treat as a mutation — exec sessions can do anything)
 - `mcp__kubernetes__pods_run`
-
-When in doubt, treat the action as a mutation and ask first.
 
 ## Mutations should go through GitOps, not the MCP server
 

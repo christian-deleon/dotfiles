@@ -187,7 +187,5 @@ Report what was written where.
 - Guess a policy or a resource name; ask.
 - Create, rename, or delete labels on a work project, or any label the user did
   not approve in the draft.
-- Write private details (hostnames, account ids, people's names) into a file a
-  public repository tracks.
 - Touch `~/.dotfiles/ai/`: project specifics belong to the project or its overlay.
 - Write, stage, or commit anything in a work project's tree.

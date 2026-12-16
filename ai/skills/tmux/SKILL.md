@@ -18,8 +18,6 @@ something other than you assumed (an agent waiting on a question takes your text
 as its answer; an agent that exited left a shell that runs your text as
 commands). The second is targeting by name: window names follow the branch, repeat, and
 can contain dots, and session names match by prefix. The third is touching your own pane.
-The fourth is editing files under another worktree's path so this window's
-LazyVim / LazyGit never show the change.
 
 Type into another pane only when the user asks for that pane, or a skill you are
 following says to. It acts in someone's live session.

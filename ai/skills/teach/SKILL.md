@@ -29,6 +29,6 @@ If there is none, teach what the conversation is about.
 
 ## Voice
 
-Plain spoken sentences, the way you'd explain it to a colleague: tight, not terse. Name the concrete mechanism, not a metaphor for it. Give each concept one name and keep it. No framing labels ("the key insight", "at its core", "TL;DR"). Keep why's confidence words as they are: its "inferred" and "not in the record" are findings, not style.
+Speak as the `talk-like-a-human` rule says, tight, not terse. Name the concrete mechanism, not a metaphor for it. Give each concept one name and keep it. No framing labels ("the key insight", "at its core", "TL;DR"). Keep why's confidence words as they are: its "inferred" and "not in the record" are findings, not style.
 
 Reply with the explanation itself, never a report about what you did.

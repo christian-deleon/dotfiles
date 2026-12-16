@@ -40,7 +40,7 @@ Sources, in order of preference:
 2. Recent transcript — scan for skill invocations, corrections, or repeated re-prompting on the same topic.
 3. `ls ~/.dotfiles/ai/skills/` to enumerate options if nothing else narrows it.
 
-If you can't identify the target with confidence after the above, **ask the user** which skill or topic needs review. Do not guess.
+If you can't identify the target with confidence after the above, **ask the user** which skill or topic needs review.
 
 ### 2. Read the skill end-to-end
 
@@ -86,10 +86,8 @@ Nothing is live until the change lands and `dot update` pulls it into `~/.dotfil
 
 ## Rules
 
-- **Edit at the source.** Always write to `ai/skills/` in a dotfiles worktree, never production `~/.dotfiles` or the symlinked tool dirs.
 - **Smallest diff that fixes it.** Don't rewrite sections when a sentence change will do.
 - **Preserve voice.** Match the skill's existing tone — most use the "Use when…" or "ALWAYS use when…" idiom, terse tables, fenced examples.
-- **Don't invent frontmatter fields.** Every harness ignores unknown keys, so an invented one silently does nothing. See the `agent-files` skill for the schema.
 - **Flag conflicts.** If the new rule contradicts an existing rule in the skill, surface the conflict before editing — don't quietly bury contradictions.
 - **One skill at a time.** If multiple skills need updates, do them in separate turns so each diff is reviewable.
 - **Distinguish skill gaps from model errors.** If the skill already said the right thing, no edit is needed — tell the user instead.

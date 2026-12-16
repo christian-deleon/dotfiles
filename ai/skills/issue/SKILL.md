@@ -115,7 +115,7 @@ and a checklist, plus one child issue per piece. Each child must stand alone
 and have its dependencies recorded as links (step 7). Cut in merge order, not
 by file: each piece, once merged, leaves the default branch working even if the
 next never lands. A piece that only works alongside a later one joins that
-issue or moves after it. Don't invent pieces the conversation didn't support.
+issue or moves after it.
 
 For an update to an existing issue, draft only the comment: what's new since
 the issue was written, in the style of a "What we know" section.

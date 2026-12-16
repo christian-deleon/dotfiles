@@ -7,7 +7,7 @@ description: Flux GitOps cluster access via the `flux` MCP server (flux-operator
 
 All Flux and GitOps cluster interaction goes through the `flux` MCP server (`mcp__flux__*` tools), backed by `flux-operator-mcp`. Prefer it over shelling out to `flux` or `kubectl` via Bash for live cluster queries — the MCP tools are purpose-built for Flux resources and return status, events, and inventory together.
 
-This skill governs the **MCP server**. For authoring Flux manifests (HelmRelease, Kustomization, GitRepository, ResourceSet) in git, use the [[flux]] skill. For general (non-Flux) cluster reads, use [[kubernetes-mcp]].
+This skill governs the **MCP server**. For authoring Flux manifests (HelmRelease, Kustomization, GitRepository, ResourceSet) in git, use the `flux` skill. For general (non-Flux) cluster reads, use `kubernetes-mcp`.
 
 ## If the MCP server is not enabled
 
@@ -36,7 +36,7 @@ If `mcp__flux__*` tools are not available, **stop and ask the user to enable the
 
 ## Mutation posture
 
-This server runs with `--read-only=false`, so the mutating tools are available — but availability is not permission. Do **not** call any mutating tool unless the user has **explicitly authorized that specific action on that specific resource in the current conversation**. A general "go ahead" is not enough. Reconciling, suspending, resuming, and switching context all count as mutations. When in doubt, treat it as a mutation and ask.
+This server runs with `--read-only=false`, so the mutating tools are available — but writes need the user's go (the `boundaries` rule). Reconciling, suspending, resuming, and switching context all count as mutations.
 
 `set_kubeconfig_context` deserves special care: switching clusters silently changes the blast radius of every subsequent call. Confirm the target context, then call `get_flux_instance` to verify where you landed before doing anything else.
 

@@ -66,7 +66,6 @@ reviewer can be wrong. Handle confirmed findings most severe first:
 - **Already true in the tree** — note it; do not churn.
 
 Smallest change that addresses each confirmed finding. Match existing patterns.
-No extra features. No comment slop.
 
 Do **not** start a second review round. One review, then patch, then commit.
 
@@ -81,8 +80,6 @@ patches).
 Pass `--no-verify` into that skill only when the user opted out. Otherwise the
 commit skill's verify-before-commit rule stands — reuse a passing run from this
 conversation only when no files changed after it.
-
-Do not push.
 
 ## Report
 

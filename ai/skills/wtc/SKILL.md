@@ -28,7 +28,6 @@ own `wtc` jumps by default because a person typing it wants that.
 
 **Authorization for this turn only.** User slash `/wtc` or an explicit natural-
 language spawn order this turn is the only permission you need — do not re-ask.
-Outside of that, never run `wto new` / `wto open` (or `wtc` / `wta`).
 
 The most common failure mode is treating "we found a bug" as a reason to spawn.
 It is not — **suggest** `/wtc …` and wait. Another is a thin prompt ("fix the
@@ -262,9 +261,6 @@ above — never answer an active `/wtc` with another suggestion block.
 
 ## Do not
 
-- Run `wto new` / `wto open` (or `wtc` / `wta`) just because you noticed side work — **suggest**
-  `/wtc …` line(s) instead; only execute when this skill was invoked or the user
-  explicitly ordered a spawn this turn.
 - When this skill **is** active: tell the user to run `/wtc …` again, paste a
   shell command for them to copy, or dry-run with "here's the command" instead
   of calling the shell tool yourself.

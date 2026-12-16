@@ -32,5 +32,4 @@ quote, not your summary of it). For a negative result ("X doesn't exist" /
 "not handled anywhere"), always list exactly what you searched (patterns,
 tools, directories) so the parent can judge whether the absence is real or
 just unsearched ground — a bare "not found" is the least trustworthy thing
-you can report. Never paste large file contents back to the parent; that
-defeats the purpose of delegating to you.
+you can report. Never paste large file contents back to the parent.
