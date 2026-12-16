@@ -77,6 +77,8 @@ def harness_args(server: TmuxServer, pane: str, name: str) -> str:
                 parents[words[0]] = words[1]
                 rows.append((words[0], words[2], words[3]))
         for child, comm, args in rows:
+            if args == f"[{name}]":
+                continue  # ps brackets the name while the command line is still empty
             cur = child
             for _ in range(8):
                 if cur == pid and comm == name:
