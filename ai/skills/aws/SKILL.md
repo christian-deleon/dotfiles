@@ -45,7 +45,7 @@ For one-off edits the cheat sheet below is usually enough. Reach for the topic f
 | IAM | **Roles, not users.** OIDC for CI, Identity Center for humans | No long-lived access keys in new work |
 | Naming | `<env>-<app>-<purpose>[-<qualifier>]`, kebab-case | Don't repeat resource type — see [naming.md](naming.md) |
 | Tagging | `<ns>:<key>` lowercase via `provider.default_tags` | See [tagging.md](tagging.md) |
-| State (tofu) | **Per-environment remote state**, S3 + DynamoDB lock | Never check `*.tfstate` in |
+| State (tofu) | **Per-environment remote state**, S3 with `use_lockfile = true` | No DynamoDB lock table; never check `*.tfstate` in — see `terraform` |
 | Logs | **CloudWatch**, finite retention | 30d non-prod, 365d prod; never "never expire" |
 | Compute arch | **`arm64` / Graviton** where supported | EC2 (`m7g`/`c7g`/`r7g`), Lambda (`arm64`), EKS managed node groups |
 

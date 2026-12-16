@@ -121,7 +121,7 @@ Splats (`aws_instance.web[*].id`) and `for` expressions handle most collection t
 7. **Validate at the boundary.** Multiple `validation {}` blocks per variable (TF 1.9+/OpenTofu supported). Push errors up to where someone *typed* the wrong thing, not down to where it eventually crashes.
 8. **`prevent_destroy = true`** on stateful resources (databases, buckets with data, KMS keys). **`create_before_destroy = true`** on resources that can't have downtime during replacement.
 9. **Run `tofu fmt -recursive` + `tofu validate` + `tflint` before commit.** All three. None of them are optional. Security scanners (`trivy config`, `checkov`) belong in CI.
-10. **Write a `tofu test` run for every module that gets reused.** Even a trivial `command = plan` run catches 80% of the regressions you'd otherwise eat in `apply`.
+10. **Test module logic with `tofu test`.** A reused module with real logic (conditionals, `for_each` maps, validations) gets a `command = plan` run for it; plain resource wiring is verified with `plan`, not tests (the `done-means-verified` rule).
 
 ## Implementation-agnostic patterns
 

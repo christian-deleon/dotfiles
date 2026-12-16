@@ -6,7 +6,7 @@ Authoring an AI agent file in this repo follows the same shape regardless of art
 2. Validate locally (syntax check, frontmatter check).
 3. Land it on `origin/main`; `dot update` then makes it live (pull, plus re-links for new skills/agents/hooks/rules).
 4. Test in each harness the machine has (restart the session if you changed a skill description so catalogs reload).
-5. Commit (the user does this; don't commit without being asked).
+5. Commit by the `git-flow` rule.
 
 This file covers the mechanics. The topic files (`skills.md`, `agents.md`, etc.) cover what to write.
 
@@ -138,7 +138,7 @@ Missing symlink → `dot update`. Still missing → the harness isn't in the act
 
 ## Committing changes
 
-**Do not commit without being asked.** When the user asks:
+Commit by the `git-flow` rule:
 
 1. `git status` and `git diff`.
 2. Group related changes (skill + docs = two commits if they're separable).

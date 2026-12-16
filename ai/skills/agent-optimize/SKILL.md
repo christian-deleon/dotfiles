@@ -177,7 +177,7 @@ Empty table → "Nothing durable to capture" and stop. That is success.
 | Global skill **description** change | Restart session so catalogs reload |
 | MCP template | `dot mcp-regen` |
 
-Do not auto-commit unless the user asks.
+Commit by the `git-flow` rule.
 
 ## Decision shortcuts
 

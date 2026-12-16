@@ -108,8 +108,8 @@ Before writing anything:
   its acceptance criteria. Pin down concrete expected outputs for concrete
   inputs *from the requirement*, before thinking about implementation.
 
-For anything non-trivial, delegate the code-path tracing to a subagent so you
-spend your own context on the judgment, not the search. If you cannot form a
+Trace the code path inline; hand it to the `scout` subagent only when the
+hunt is wide, as the `tools` rule says. If you cannot form a
 clear hypothesis (bug) or a concrete expected behavior (feature), tell the
 user what you found and ask — do not guess.
 

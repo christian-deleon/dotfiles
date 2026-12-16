@@ -140,7 +140,7 @@ These apply to chart authoring **and** chart consumption:
 11. **Standard `app.kubernetes.io/*` labels** on every resource via a `labels` helper. Selectors use a stable subset (no `chart`, no `version`).
 12. **CRDs in `crds/`**, not `templates/`. Be aware: Helm installs CRDs once and **never updates them** — that's a deliberate safety; for operators that ship API changes you need an out-of-band CRD upgrade step (often a parallel `helm-crds` chart or a Kustomize layer).
 13. **Hooks are a last resort.** Most things people use hooks for (DB migrations, secret seeding) are better done by a real Job in `templates/` with the right ordering or an operator. Hooks bypass `helm diff` and don't roll back cleanly.
-14. **`helm lint --strict` clean + `helm-unittest` green + `ct lint`/`ct install` green** before any chart change merges.
+14. **`helm lint --strict` clean + `ct lint`/`ct install` green** before any chart change merges, plus the chart's existing `helm-unittest` suite when it has one. Charts are declarative: verify the rendered output (`helm template`, `helm diff`) rather than adding test-first unit tests (the `done-means-verified` rule).
 
 ## Don't / Do
 

@@ -279,8 +279,8 @@ If a commit fails due to a git pre-commit hook (linting, formatting, etc.):
 - **Split by default** — multiple logical changes = multiple commits. Always. No exceptions.
 - **Never bundle unrelated changes** — a commit touching auth AND docs AND deps is a red flag; split it
 - **Never push** unless the user explicitly asks or the project profile says `Publish work: auto`
-- **Never amend** commits you did not create in the current session
-- **Never force push** — warn the user if they request it
+- **Never amend** a commit you did not make; correcting your own follows the `git-flow` rule
+- **Force push only when the user asks for it**, never to the default branch (the `boundaries` rule)
 - **Never create empty commits** — if there are no changes, say so
 - **Respect existing conventions** — check `git log` for the repo's existing scope and type patterns
 - **Atomic commits** — each commit should be independently meaningful and not break the build
