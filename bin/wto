@@ -67,31 +67,18 @@ Usage: wto <command> [args]
                                the removal runs from a detached job (result in the
                                project's state dir, close-<folder>.log)
 
-  new [-j job] [-m model] [-e effort] [-p text | -f file] [--switch] [--[no-]sandbox] [<branch> [base]]
+  new [-j job] [-m model] [-e effort] [-p text | -f file] [--switch] [<branch> [base]]
                                open a session in a new codename folder (stays put unless
                                --switch). No branch: detached at the latest default branch.
                                -j takes the model and effort from ai/models.yaml, -m/-e
                                override it; harness, model and effort are saved for later
-                               launches. --sandbox / --no-sandbox runs this worktree's
-                               agent in or out of the project's sandbox from now on,
-                               whatever the profile says.
-  open [-p text | -f file] [--switch] [--[no-]sandbox] [<name>]
+                               launches.
+  open [-p text | -f file] [--switch] [<name>]
                                open a worktree's window, continuing its conversation with
                                its saved harness; no name: the only worktree, or a picker
   open --all [--switch]        open every worktree; skip one whose folder is gone
   layout [--k9s] [-t tool] [-p text | -f file | prompt...]
                                lay out the calling pane: agent, editor, shell
-
-  sandbox [status]             the Docker sandboxes wto made, their state and projects
-  sandbox up                   create or start this project's sandbox
-  sandbox recreate [-y] [<name>]
-                               remake it from its current kits and settings; ends its
-                               agents and drops its Docker caches and harness logins
-  sandbox stop|rm [<name>]     stop it, or remove it and its state
-  sandbox refresh [<name>|--all]
-                               renew the registry logins from the projects' secrets files
-  sandbox init                 write a starter .agents/sandbox kit in this worktree
-                               (docs/sandbox.md)
 
 A <name> is a branch or a worktree folder name.
 
@@ -440,15 +427,10 @@ harness_procs() {
         }
         END {
             for (pid in comm) {
-                name = comm[pid]
-                # A sandboxed session is `sbx exec ... wto sandbox guest-launch <harness>`.
-                if (name == "sbx" && match(args[pid], / sandbox guest-launch [a-z]+ /))
-                    name = substr(args[pid], RSTART + 22, RLENGTH - 23)
-                else if (name !~ re) continue
-                sub(/\.exe$/, "", name)
+                if (comm[pid] !~ re) continue
                 cur = pid
                 for (depth = 0; depth < 8 && cur != "" && cur != "1"; depth++) {
-                    if (cur in pane) { print cur "\t" name "\t" args[pid]; break }
+                    if (cur in pane) { name = comm[pid]; sub(/\.exe$/, "", name); print cur "\t" name "\t" args[pid]; break }
                     cur = ppid[cur]
                 }
             }
@@ -1757,7 +1739,8 @@ EOF
 # it is always the last step.
 respawn_agent() {
     local pane=$1 dir=$2 launch=$3 pf=$4 bin wt_root inner outer drain read_prompt="" mark_exited=""
-    bin=$(launch_bin "$launch")
+    bin=${launch%% *}
+    bin=${bin##*/}
     case $bin in
         claude | grok | opencode | agy)
             wt_root=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || wt_root=$dir
@@ -1810,14 +1793,10 @@ pane_runs_agent() {
 # started alongside the agent, are what leaks replies into the agent's input.
 layout() {
     local pane=$1 dir=$2 tool=$3 pf=$4 k9s=$5 launch right
-    if sandbox_choice "$dir" >/dev/null; then
-        launch=$(sandbox_launch "$tool" "$dir" "$pf")
-    else
-        launch=$(build_launch "$tool" "$dir" "$pf")
-        grok_trust_folder "$dir"
-        claude_trust_folder "$dir"
-        antigravity_trust_folder "$dir"
-    fi
+    launch=$(build_launch "$tool" "$dir" "$pf")
+    grok_trust_folder "$dir"
+    claude_trust_folder "$dir"
+    antigravity_trust_folder "$dir"
     right=$(tmux split-window -d -h -p 65 -t "$pane" -c "$dir" -P -F '#{pane_id}')
     tmux split-window -d -v -p 32 -t "$pane" -c "$dir"
     if [[ -n $k9s ]]; then
@@ -1871,20 +1850,13 @@ ensure_window() {
         wt_harness=$(tool_harness "$tool" || true)
         [[ -n $wt_harness ]] && launch_save "$wt_path" "$wt_harness" "" "" || true
     fi
-    # In a sandbox the agent's history lives there, so the sandbox side picks
-    # resume or fresh.
-    local launch_tool=$tool shown=$tool
-    if sandbox_choice "$wt_path" >/dev/null; then
-        launch_tool=""
-        shown="$tool, sandbox ${SANDBOX_CHOICE%%|*}"
-    fi
     if ((here)); then
         pane=$TMUX_PANE
         tmux set-option -w -t "$pane" @ai_wt "$wt_path" \; \
             set-option -wu -t "$pane" automatic-rename 2>/dev/null || true
         restore_title "$pane" "$wt_path"
-        printf '  here    %s:%s  (%s)\n' "$session" "$label" "$shown"
-        layout "$pane" "$wt_path" "$launch_tool" "$pf" ""
+        printf '  here    %s:%s  (%s)\n' "$session" "$label" "$tool"
+        layout "$pane" "$wt_path" "$tool" "$pf" ""
         exit 0
     fi
     read -r x y < <(target_geometry)
@@ -1903,8 +1875,8 @@ ensure_window() {
     tmux set-option -w -t "$pane" @ai_wt "$wt_path"
     restore_title "$pane" "$wt_path"
     WTO_WINDOW=$(tmux display-message -p -t "$pane" '#{window_id}')
-    layout "$pane" "$wt_path" "$launch_tool" "$pf" ""
-    printf '  create  %s:%s  (%s)\n' "$session" "$label" "$shown"
+    layout "$pane" "$wt_path" "$tool" "$pf" ""
+    printf '  create  %s:%s  (%s)\n' "$session" "$label" "$tool"
 }
 
 goto_or_report() {
@@ -2014,7 +1986,7 @@ add_worktree() {
 
 cmd_new() {
     local branch="" base="" text="" file="" model="" effort="" job="" switch=0 pf wt_path
-    local job_model job_effort settings root default start other here=0 sandbox=""
+    local job_model job_effort settings root default start other here=0
     local name_re='^[A-Za-z0-9._:@/-]+(\[[A-Za-z0-9]+\])?$'
     while (($#)); do
         case $1 in
@@ -2025,8 +1997,6 @@ cmd_new() {
             -j | --job) optval $# "$1"; job=${2-}; shift ;;
             -n | --no-switch) switch=0 ;;
             --switch) switch=1 ;;
-            --sandbox) sandbox=on ;;
-            --no-sandbox) sandbox=off ;;
             -h | --help) usage; return ;;
             -*) die "new: unknown option '$1'" ;;
             *)
@@ -2065,7 +2035,6 @@ cmd_new() {
     if [[ -n $branch ]] && other=$(checked_out_in "$branch"); then
         [[ -n $base ]] && warn "$branch already exists; ignoring base $base"
         printf 'wto: %s is checked out in %s; opening that\n' "$branch" "$other" >&2
-        [[ -n $sandbox ]] && sandbox_override "$other" "$sandbox"
         pf=$(prompt_arg "$text" "$file")
         ensure_window "$other" "$pf" "$here"
         goto_or_report "$other" "$switch"
@@ -2094,14 +2063,13 @@ cmd_new() {
         (cd -- "$wt_path" && dot agent link >/dev/null) \
             || warn "dot agent link failed in $wt_path; the session starts without the project's agent files"
     fi
-    [[ -n $sandbox ]] && sandbox_override "$wt_path" "$sandbox"
     pf=$(prompt_arg "$text" "$file")
     ensure_window "$wt_path" "$pf" "$here"
     goto_or_report "$wt_path" "$switch"
 }
 
 cmd_open() {
-    local name="" text="" file="" switch=0 all=0 roster count pf wt_path sandbox=""
+    local name="" text="" file="" switch=0 all=0 roster count pf wt_path
     while (($#)); do
         case $1 in
             -p | --prompt) optval $# "$1"; text=${2-}; shift ;;
@@ -2109,8 +2077,6 @@ cmd_open() {
             --switch) switch=1 ;;
             -n | --no-switch) switch=0 ;;
             --all) all=1 ;;
-            --sandbox) sandbox=on ;;
-            --no-sandbox) sandbox=off ;;
             -h | --help) usage; return ;;
             --) shift; [[ -z $name && $# -gt 0 ]] && name=$1 ;;
             -*) die "open: unknown option '$1'" ;;
@@ -2123,7 +2089,6 @@ cmd_open() {
     count=$(jq length <<<"$roster")
     ((count > 0)) || die "open: this project has no worktrees (wtc starts one)"
     if ((all)); then
-        [[ -z $sandbox ]] || die "open: --sandbox and --no-sandbox take one worktree, not --all"
         open_all "$roster" "$switch"
         return
     fi
@@ -2140,7 +2105,6 @@ cmd_open() {
     else
         die "open: name the branch or folder (or install fzf for a picker)"
     fi
-    [[ -n $sandbox ]] && sandbox_override "$wt_path" "$sandbox"
     pf=$(prompt_arg "$text" "$file")
     local here=0
     ((switch)) && caller_window_free "$(project_root)" && here=1
@@ -2191,625 +2155,6 @@ cmd_layout() {
     dir=$PWD
     pf=$(prompt_arg "$text" "$file")
     layout "$TMUX_PANE" "$dir" "$tool" "$pf" "$k9s"
-}
-
-# ── sandbox: agent sessions inside a Docker sandbox ───────────────────────────
-# See docs/sandbox.md. A project opts in with a "- Sandbox:" profile line, a
-# window with `new/open --sandbox`. One sandbox serves every worktree of the
-# projects that name it, and its first project's line sets the tier and sizes.
-# The sandbox can write the project's .git, local refs included, so the line and
-# the project kit are read from the commit origin reports for the default
-# branch, and a window's own choice is kept in this host's state.
-
-readonly SANDBOX_TIERS=' locked project open '
-readonly SANDBOX_MIXINS='docker.io/sbx/claude-mixin docker.io/sbx/grok-mixin docker.io/sbx/antigravity-mixin'
-SANDBOX_PORT=${WTO_BRIDGE_PORT:-47777}
-SANDBOX_CHOICE_FOR=""
-SANDBOX_CHOICE=""
-SANDBOX_NAME=""
-SANDBOX_EXPORT=""
-
-sandbox_home() {
-    local d=${XDG_STATE_HOME:-$HOME/.local/state}/wto/sandbox
-    if [[ ! -d $d ]]; then
-        mkdir -p -- "$d"
-        chmod 700 "$d"
-    fi
-    printf '%s\n' "$d"
-}
-
-path_key() {
-    printf '%s' "$1" | cksum | cut -d' ' -f1
-}
-
-# A folder name as a sandbox or kit name: lowercase letters, digits, hyphens.
-slug() {
-    local s
-    s=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '-')
-    s=${s#-}
-    printf '%s\n' "${s%-}"
-}
-
-trim() {
-    local s=$1
-    s=${s#"${s%%[![:space:]]*}"}
-    printf '%s' "${s%"${s##*[![:space:]]}"}"
-}
-
-# The commit origin reports for the default branch of the repo at $1, fetched
-# when it is missing here. A lookup from the last minute is reused, and when
-# origin is out of reach the last one seen is. Fails when there never was one.
-trusted_rev() {
-    local root=$1 cache line rev="" branch=""
-    cache=$(sandbox_home)/trusted-$(path_key "$root")
-    if [[ -s $cache && -n $(find "$cache" -mmin -1 2>/dev/null) ]]; then
-        cat -- "$cache"
-        return 0
-    fi
-    if line=$(forge_run git -C "$root" ls-remote --symref origin HEAD 2>/dev/null); then
-        branch=$(awk '$1 == "ref:" { sub("^refs/heads/", "", $2); print $2; exit }' <<<"$line")
-        rev=$(awk '$1 != "ref:" && $2 == "HEAD" { print $1; exit }' <<<"$line")
-    fi
-    if [[ -n $rev ]]; then
-        if ! git -C "$root" cat-file -e "$rev^{commit}" 2>/dev/null && [[ -n $branch ]]; then
-            git -C "$root" fetch -q origin "$branch" 2>/dev/null || true
-        fi
-        if git -C "$root" cat-file -e "$rev^{commit}" 2>/dev/null; then
-            printf '%s\n' "$rev" >"$cache"
-            printf '%s\n' "$rev"
-            return 0
-        fi
-    fi
-    [[ -s $cache ]] || return 1
-    warn "origin is out of reach; using the default-branch commit it last reported for ${root##*/}"
-    touch -- "$cache"
-    cat -- "$cache"
-}
-
-# What follows "Sandbox:" in the profile of the repo at $1: its trusted
-# commit's .agents/profile.md, else its `dot agent` overlay. Never a file in
-# the project folder, which the sandbox can write.
-sandbox_line() {
-    local root=$1 rev text="" path
-    if rev=$(trusted_rev "$root") && text=$(git -C "$root" show "$rev:.agents/profile.md" 2>/dev/null); then
-        :
-    elif path=$(cd -- "$root" && profile_path 2>/dev/null) && [[ $path != "$root"/* ]]; then
-        text=$(cat -- "$path")
-    fi
-    awk '/^[[:space:]]*-[[:space:]]*Sandbox:/ { sub(/^[^:]*:[[:space:]]*/, ""); print; found = 1; exit }
-        END { exit !found }' <<<"$text"
-}
-
-# The local, unverified look that keeps projects that never opted in off the
-# network: a Sandbox line in the profile, or a sandbox seen here before.
-sandbox_maybe() {
-    local root=$1 text
-    [[ -e $(sandbox_home)/optin-$(path_key "$root") ]] && return 0
-    text=$(cd -- "$root" && claim_profile 2>/dev/null) || return 1
-    grep -q '^[[:space:]]*-[[:space:]]*Sandbox:' <<<"$text"
-}
-
-# "project; memory 12g; disk 300g; name shop" from the repo at $1 as
-# tier|memory|disk|name. A missing line gives the locked tier and default sizes
-# with $2 = on (a --sandbox window), and fails otherwise; so does "off".
-sandbox_settings() {
-    local root=$1 forced=${2-} line part key value tier="" mem=8g disk=64g name
-    local -a parts=()
-    name=$(slug "${root##*/}")
-    if line=$(sandbox_line "$root"); then
-        IFS=';' read -r -a parts <<<"$line"
-        tier=$(trim "${parts[0]-}")
-        for part in "${parts[@]:1}"; do
-            part=$(trim "$part")
-            key=${part%%[[:space:]]*}
-            value=$(trim "${part#"$key"}")
-            case $key in
-                memory | disk)
-                    if [[ $value =~ ^[0-9]+[mMgG]$ ]]; then
-                        printf -v "${key/memory/mem}" '%s' "$value"
-                    else
-                        warn "profile: bad Sandbox $key '$value'"
-                    fi
-                    ;;
-                name)
-                    if [[ $value =~ ^[a-z0-9][a-z0-9-]*[a-z0-9]$ ]]; then
-                        name=$value
-                    else
-                        warn "profile: bad Sandbox name '$value'"
-                    fi
-                    ;;
-                '') ;;
-                *) warn "profile: unknown Sandbox setting '$part'" ;;
-            esac
-        done
-    fi
-    if [[ -z $tier || $tier == off ]]; then
-        [[ $forced == on ]] || return 1
-        tier=locked
-    elif [[ $SANDBOX_TIERS != *" $tier "* ]]; then
-        warn "profile: unknown Sandbox tier '$tier'; using locked"
-        tier=locked
-    fi
-    printf '%s|%s|%s|%s\n' "$tier" "$mem" "$disk" "$name"
-}
-
-# For worktree $1: name|tier|memory|disk|root of its sandbox. Fails when its
-# agents run on the host. Cached for the last worktree asked about.
-sandbox_choice() {
-    local wt=$1 root home override="" settings tier mem disk name
-    wt=$(realpath -- "$wt" 2>/dev/null || printf '%s' "$wt")
-    if [[ $SANDBOX_CHOICE_FOR == "$wt" ]]; then
-        [[ -n $SANDBOX_CHOICE ]] || return 1
-        printf '%s\n' "$SANDBOX_CHOICE"
-        return 0
-    fi
-    SANDBOX_CHOICE_FOR=$wt
-    SANDBOX_CHOICE=""
-    root=$(cd -- "$wt" && project_root 2>/dev/null) || return 1
-    home=$(sandbox_home)
-    [[ -f $home/override-$(path_key "$wt") ]] && override=$(<"$home/override-$(path_key "$wt")")
-    [[ $override == off ]] && return 1
-    if [[ $override != on ]] && ! sandbox_maybe "$root"; then
-        return 1
-    fi
-    if ! settings=$(sandbox_settings "$root" "$override"); then
-        rm -f -- "$home/optin-$(path_key "$root")"
-        return 1
-    fi
-    : >"$home/optin-$(path_key "$root")"
-    IFS='|' read -r tier mem disk name <<<"$settings"
-    SANDBOX_CHOICE="$name|$tier|$mem|$disk|$root"
-    printf '%s\n' "$SANDBOX_CHOICE"
-}
-
-# --sandbox / --no-sandbox: a window's own choice, kept until the other flag.
-sandbox_override() {
-    local wt
-    wt=$(realpath -- "$1")
-    printf '%s\n' "$2" >"$(sandbox_home)/override-$(path_key "$wt")"
-    SANDBOX_CHOICE_FOR=""
-}
-
-# A copy of this dotfiles checkout's tracked and new files, read-only in every
-# sandbox: its view of ai/, sbx/ and bin/wto. Never the checkout itself, which
-# holds generated configs with real tokens (opencode.json) and submodules.
-# Updated in place, since sandboxes mount the folder.
-sandbox_export() {
-    local dst tmp sum
-    wto_home
-    dst=$(sandbox_home)/dotfiles
-    mkdir -p -- "$dst"
-    tmp=$(mktemp) || die "mktemp failed"
-    if ! (cd -- "$WTO_HOME" && git ls-files -z --cached --others --exclude-standard \
-        | while IFS= read -r -d '' f; do
-            if [[ -f $f || -L $f ]]; then printf '%s\0' "$f"; fi
-        done | tar --null --no-recursion -T - -cf "$tmp"); then
-        rm -f -- "$tmp"
-        die "could not export the dotfiles for the sandbox"
-    fi
-    sum=$(cksum <"$tmp" | cut -d' ' -f1)
-    if [[ $(cat -- "$dst/.export-rev" 2>/dev/null) != "$sum" ]]; then
-        find "$dst" -mindepth 1 -delete
-        tar -xf "$tmp" -C "$dst"
-        printf '%s\n' "$sum" >"$dst/.export-rev"
-    fi
-    rm -f -- "$tmp"
-    printf '%s\n' "$dst"
-}
-
-# .agents/sandbox of the repo at $1 as of its trusted commit, unpacked into $2.
-sandbox_project_kit() {
-    local root=$1 dst=$2 rev
-    rev=$(trusted_rev "$root") || { warn "no trusted commit for ${root##*/}; its sandbox kit is left out"; return 0; }
-    [[ $(cat -- "$dst.rev" 2>/dev/null) == "$rev" ]] && return 0
-    rm -rf -- "$dst"
-    mkdir -p -- "$dst"
-    if git -C "$root" cat-file -e "$rev:.agents/sandbox" 2>/dev/null; then
-        git -C "$root" archive "$rev" .agents/sandbox | tar -x -C "$dst" --strip-components 2
-    fi
-    printf '%s\n' "$rev" >"$dst.rev"
-}
-
-# Origin's host when it is a Gitea: the forge kits and the bot token are Gitea's.
-sandbox_forge() {
-    local info host
-    info=$(cd -- "$1" && origin_host_repo) || return 0
-    host=${info%%$'\t'*}
-    case $host in
-        github.com | gitlab.com | bitbucket.org) ;;
-        *) printf '%s\n' "$host" ;;
-    esac
-}
-
-# The ssh-agent sandboxes see: the bot's signing key alone, loaded from
-# WTO_SANDBOX_BOT_KEY_REF. Never your own agent.
-sandbox_agent() {
-    local sock rc=0
-    wto_home
-    sock=$(sandbox_home)/agent.sock
-    SSH_AUTH_SOCK=$sock ssh-add -l >/dev/null 2>&1 || rc=$?
-    if ((rc == 2)); then
-        rm -f -- "$sock"
-        ssh-agent -a "$sock" >/dev/null || die "could not start the sandbox ssh-agent"
-        rc=1
-    fi
-    if ((rc == 1)) && [[ -n ${WTO_SANDBOX_BOT_KEY_REF:-} ]]; then
-        "$WTO_HOME/sbx/secret" "$WTO_SANDBOX_BOT_KEY_REF" | SSH_AUTH_SOCK=$sock ssh-add -q - 2>/dev/null \
-            || warn "could not load the bot's signing key ($WTO_SANDBOX_BOT_KEY_REF); commits go unsigned"
-    fi
-    printf '%s\n' "$sock"
-}
-
-# Start the host bridge (sbx/bridge.py) unless this version of it answers.
-sandbox_bridge() {
-    local home rev got i pid
-    wto_home
-    command -v curl >/dev/null 2>&1 || die "sandbox: curl is required"
-    command -v python3 >/dev/null 2>&1 || die "sandbox: python3 is required for the host bridge"
-    home=$(sandbox_home)
-    rev=$(cksum <"$WTO_HOME/sbx/bridge.py" | cut -d' ' -f1)
-    got=$(curl -fs -m 1 "http://127.0.0.1:$SANDBOX_PORT/health" 2>/dev/null) || got=""
-    [[ $got == "$rev" ]] && return 0
-    if [[ -n $got ]] && pid=$(cat -- "$home/bridge.pid" 2>/dev/null); then
-        kill "$pid" 2>/dev/null || true
-        sleep 0.5
-    fi
-    nohup python3 "$WTO_HOME/sbx/bridge.py" --port "$SANDBOX_PORT" --state "$home" \
-        --wto "$WTO_HOME/bin/wto" --rev "$rev" >>"$home/bridge.log" 2>&1 </dev/null &
-    for i in 1 2 3 4 5 6 7 8 9 10; do
-        sleep 0.2
-        [[ $(curl -fs -m 1 "http://127.0.0.1:$SANDBOX_PORT/health" 2>/dev/null) == "$rev" ]] && return 0
-    done
-    die "the sandbox bridge did not start (see $home/bridge.log)"
-}
-
-# Registry logins from the project secrets files, renewed when six hours old:
-# tokens such as ECR's expire, and sbx cannot fetch registry logins itself.
-sandbox_refresh() {
-    local name=$1 force=${2-} home kitdir kind host user cmd
-    home=$(sandbox_home)/$name
-    [[ -d $home ]] || die "no sandbox named '$name'"
-    if [[ -z $force && -f $home/registry.stamp && -n $(find "$home/registry.stamp" -mmin -360 2>/dev/null) ]]; then
-        return 0
-    fi
-    for kitdir in "$home"/kits/*/; do
-        [[ -f $kitdir/secrets ]] || continue
-        while read -r kind host user cmd; do
-            [[ $kind == registry && -n $cmd ]] || continue
-            (cd /tmp && bash -c "$cmd" </dev/null) \
-                | sbx secret set --sandbox "$name" --registry "$host" --username "$user" --password-stdin --force >/dev/null 2>&1 \
-                || warn "could not renew the $host login for sandbox $name"
-        done <"$kitdir/secrets"
-    done
-    touch -- "$home/registry.stamp"
-}
-
-# Secrets the proxy holds for sandbox $1, whose agents see placeholders: the
-# bot's Gitea token ($2 is the forge), the Bedrock key, and the projects'
-# secrets files. sbx runs the helpers on this host when it needs the values.
-sandbox_secrets() {
-    local name=$1 forge=$2 home helper root kitdir kind a b rest
-    wto_home
-    home=$(sandbox_home)/$name
-    helper=$WTO_HOME/sbx/secret
-    while IFS= read -r root; do
-        if [[ $helper == "$root"/* ]]; then
-            warn "the secret helper $helper is inside $root, which the sandbox can write; no secrets stored"
-            return 0
-        fi
-    done <"$home/projects"
-    if [[ -n $forge && -n ${WTO_SANDBOX_GITEA_TOKEN_REF:-} ]]; then
-        sbx --no-input secret set gitea --sandbox "$name" --force --refresh 55m \
-            --command "$(printf '%q %q' "$helper" "$WTO_SANDBOX_GITEA_TOKEN_REF")" >/dev/null \
-            || warn "could not store the Gitea bot token for sandbox $name"
-    fi
-    if [[ -n ${WTO_SANDBOX_BEDROCK_KEY_REF:-} ]]; then
-        sbx --no-input secret set-custom --sandbox "$name" --host 'bedrock-runtime.*.amazonaws.com' \
-            --env AWS_BEARER_TOKEN_BEDROCK --header Authorization --refresh 55m \
-            --command "$(printf '%q %q' "$helper" "$WTO_SANDBOX_BEDROCK_KEY_REF")" >/dev/null \
-            || warn "could not store the Bedrock key for sandbox $name"
-    fi
-    for kitdir in "$home"/kits/*/; do
-        [[ -f $kitdir/secrets ]] || continue
-        while read -r kind a b rest; do
-            case $kind in
-                '' | '#'* | registry) ;;
-                custom)
-                    [[ -n $rest ]] || { warn "${kitdir}secrets: custom needs ENV HOST COMMAND"; continue; }
-                    sbx --no-input secret set-custom --sandbox "$name" --env "$a" --host "$b" \
-                        --refresh 55m --command "$rest" >/dev/null \
-                        || warn "could not store $a for sandbox $name"
-                    ;;
-                *) warn "${kitdir}secrets: unknown kind '$kind'" ;;
-            esac
-        done <"$kitdir/secrets"
-    done
-    sandbox_refresh "$name" force
-}
-
-sandbox_exists() {
-    sbx ls -q 2>/dev/null | grep -Fxq -- "$1"
-}
-
-# What the sandbox is made from; a change means `wto sandbox recreate`.
-sandbox_spec() {
-    local name=$1 tier=$2 mem=$3 disk=$4 forge=$5 home
-    wto_home
-    home=$(sandbox_home)/$name
-    {
-        printf '%s\n' "$tier $mem $disk $forge $SANDBOX_PORT ${WTO_SANDBOX_DENY:-}"
-        cat -- "$home/projects"
-        find "$WTO_HOME/sbx/kits" "$home/kits" -type f 2>/dev/null | LC_ALL=C sort | while IFS= read -r f; do
-            printf '%s\n' "${f##*/}"
-            cat -- "$f"
-        done
-    } | cksum | cut -d' ' -f1
-}
-
-sandbox_create() {
-    local name=$1 tier=$2 mem=$3 disk=$4 forge=$5 home k root common token agent kitdir m host
-    wto_home
-    home=$(sandbox_home)/$name
-    k=$WTO_HOME/sbx/kits
-    token=$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')
-    (umask 077 && printf '%s\n' "$token" >"$home/token")
-    local -a args=(--no-input create --name "$name" --memory "$mem"
-        -e "WTO_SANDBOX=$name" -e "WTO_BRIDGE=http://host.docker.internal:$SANDBOX_PORT"
-        -e "WTO_BRIDGE_TOKEN=$token")
-    if [[ -n ${BEDROCK_AWS_ACCOUNT_ID:-} ]]; then
-        args+=(-e "BEDROCK_AWS_ACCOUNT_ID=$BEDROCK_AWS_ACCOUNT_ID")
-    fi
-    for host in ${WTO_SANDBOX_DENY:-}; do
-        args+=(--deny-network "$host")
-    done
-    args+=(shell)
-    while IFS= read -r root; do
-        common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)
-        mkdir -p -- "$common/orchestrate"
-        args+=("$root" "$common/config:ro" "$common/hooks:ro" "$common/orchestrate:ro")
-    done <"$home/projects"
-    args+=("$SANDBOX_EXPORT:ro"
-        --kit "$k/dotfiles" --kit-arg "dotfiles=$SANDBOX_EXPORT" --kit-arg "bridgePort=$SANDBOX_PORT")
-    for m in $SANDBOX_MIXINS; do
-        args+=(--kit "$m")
-    done
-    args+=(--kit "$k/opencode")
-    if [[ -n $forge ]]; then
-        args+=(--kit docker.io/sbx/gitea --kit-arg "host=$forge" --kit "$k/forge" --kit-arg "forge=$forge")
-    fi
-    if [[ $tier != locked ]]; then
-        for kitdir in "$home"/kits/*/; do
-            [[ -f $kitdir/kit.yaml ]] && args+=(--kit "${kitdir%/}")
-        done
-    fi
-    [[ $tier == open ]] && args+=(--kit "$k/open")
-    agent=$(sandbox_agent)
-    printf 'wto: creating sandbox %s (%s tier, %s memory, %s Docker disk); the first time takes a few minutes\n' \
-        "$name" "$tier" "$mem" "$disk" >&2
-    SSH_AUTH_SOCK=$agent DOCKER_SANDBOXES_DOCKER_SIZE=$disk sbx "${args[@]}" >&2 \
-        || die "could not create sandbox $name"
-    sandbox_secrets "$name" "$forge"
-}
-
-# Bring up the sandbox for worktree $1's project, adding the project to it
-# and creating it when it is missing; warn when it no longer matches what it
-# would be made from. Sets SANDBOX_NAME and SANDBOX_EXPORT.
-sandbox_up() {
-    local wt=$1 choice name tier mem disk root home owner forge spec r settings
-    command -v sbx >/dev/null 2>&1 || die "sandbox: sbx is not installed (dot install sbx)"
-    choice=$(sandbox_choice "$wt") || die "${wt##*/} does not run in a sandbox (profile Sandbox line, or open --sandbox)"
-    IFS='|' read -r name tier mem disk root <<<"$choice"
-    home=$(sandbox_home)/$name
-    mkdir -p -- "$home/kits"
-    touch -- "$home/projects"
-    grep -Fxq -- "$root" "$home/projects" || printf '%s\n' "$root" >>"$home/projects"
-    while IFS= read -r r; do
-        [[ -d $r ]] && printf '%s\n' "$r"
-    done <"$home/projects" >"$home/projects.tmp"
-    mv -- "$home/projects.tmp" "$home/projects"
-    owner=$(head -n 1 "$home/projects")
-    if [[ $owner != "$root" ]] && settings=$(sandbox_settings "$owner" on); then
-        IFS='|' read -r tier mem disk _ <<<"$settings"
-    fi
-    while IFS= read -r r; do
-        sandbox_project_kit "$r" "$home/kits/$(slug "${r##*/}")"
-    done <"$home/projects"
-    forge=$(sandbox_forge "$owner")
-    SANDBOX_NAME=$name
-    SANDBOX_EXPORT=$(sandbox_export)
-    spec=$(sandbox_spec "$name" "$tier" "$mem" "$disk" "$forge")
-    if ! sandbox_exists "$name"; then
-        sandbox_create "$name" "$tier" "$mem" "$disk" "$forge"
-        printf '%s\n' "$spec" >"$home/spec"
-    elif [[ $(cat -- "$home/spec" 2>/dev/null) != "$spec" ]]; then
-        warn "sandbox $name was made from other settings or kits; \`wto sandbox recreate $name\` applies them (it ends the agents running in it)"
-    fi
-    sandbox_refresh "$name"
-}
-
-# The pane command for a sandboxed agent: wto itself, which brings up the
-# sandbox and execs into it. An empty tool lets the sandbox side choose
-# between resuming and starting fresh, from the history it holds.
-sandbox_launch() {
-    local tool=$1 dir=$2 pf=$3 bin line
-    wto_home
-    bin=$(tool_harness "${tool:-$(window_tool "$dir")}") || die "cannot tell the harness of '$tool'"
-    [[ $bin == antigravity ]] && bin=agy
-    line="$(printf '%q' "$WTO_HOME/bin/wto") sandbox exec $bin $(printf '%q' "$dir") $(printf '%q' "$tool")"
-    # shellcheck disable=SC2016 # expanded later, in the pane's launcher
-    [[ -n $pf ]] && line+=' "$WTO_PROMPT"'
-    printf '%s\n' "$line"
-}
-
-# The harness binary a launch line runs: for a sandboxed one, the word after
-# `sandbox exec`.
-launch_bin() {
-    local i bin
-    local -a w=()
-    read -r -a w <<<"$1"
-    for ((i = 0; i + 2 < ${#w[@]}; i++)); do
-        if [[ ${w[i]} == sandbox && ${w[i + 1]} == exec ]]; then
-            printf '%s\n' "${w[i + 2]}"
-            return 0
-        fi
-    done
-    bin=${1%% *}
-    printf '%s\n' "${bin##*/}"
-}
-
-# In the agent pane: bring the sandbox up, register the pane with the bridge,
-# and exec into the sandbox, where `sandbox guest-launch` starts the harness.
-sandbox_exec() {
-    local bin=$1 dir=$2 tool=${3-} prompt=${4-} home agent
-    [[ -n ${TMUX_PANE:-} ]] || die "sandbox exec runs in a tmux pane"
-    sandbox_up "$dir"
-    sandbox_bridge
-    home=$(sandbox_home)
-    mkdir -p -- "$home/panes"
-    printf '%s\n' "$SANDBOX_NAME" >"$home/panes/${TMUX_PANE#%}"
-    agent=$(sandbox_agent)
-    load_ai_tool
-    local -a env=(-e "TMUX_PANE=$TMUX_PANE" -e "AI_TOOL=$AI_TOOL" -e "AI_TOOL_RESUME=$AI_TOOL_RESUME"
-        -e "WTO_SANDBOX=$SANDBOX_NAME" -e "WTO_BRIDGE=http://host.docker.internal:$SANDBOX_PORT"
-        -e "WTO_BRIDGE_TOKEN=$(<"$home/$SANDBOX_NAME/token")")
-    [[ -n $tool ]] && env+=(-e "WTO_TOOL=$tool")
-    [[ -n $prompt ]] && env+=(-e "WTO_PROMPT=$prompt")
-    [[ -n ${WTO_SANDBOX_BOT_NAME:-} ]] && env+=(-e "WTO_BOT_NAME=$WTO_SANDBOX_BOT_NAME")
-    [[ -n ${WTO_SANDBOX_BOT_EMAIL:-} ]] && env+=(-e "WTO_BOT_EMAIL=$WTO_SANDBOX_BOT_EMAIL")
-    SSH_AUTH_SOCK=$agent exec sbx exec -it "${env[@]}" -w "$dir" "$SANDBOX_NAME" \
-        bash "$SANDBOX_EXPORT/bin/wto" sandbox guest-launch "$bin" "$dir"
-}
-
-# Inside a sandbox: install the dotfiles' agent config for each harness, once
-# per change of the export.
-sandbox_guest_setup() {
-    local rev stamp=$HOME/.cache/wto-setup-rev
-    rev=$(cat -- "$WTO_HOME/.export-rev" 2>/dev/null) || rev=""
-    [[ -n $rev && $(cat -- "$stamp" 2>/dev/null) == "$rev" ]] && return 0
-    mkdir -p -- "$HOME/.cache"
-    bash "$WTO_HOME/sbx/guest/setup" "$WTO_HOME" >"$HOME/.cache/wto-setup.log" 2>&1 \
-        || warn "the dotfiles setup in this sandbox failed; see ~/.cache/wto-setup.log"
-    printf '%s\n' "$rev" >"$stamp"
-}
-
-# Inside a sandbox: the bot's identity and signing key, then the harness, run
-# the way a host window runs it.
-sandbox_guest_launch() {
-    local bin=$1 dir=$2 harness tool launch key
-    [[ -n ${WTO_SANDBOX:-} ]] || die "sandbox guest-launch runs inside a sandbox"
-    wto_home
-    sandbox_guest_setup
-    harness=$(tool_harness "$bin") || harness=$bin
-    if [[ -n ${WTO_BOT_NAME:-} ]]; then
-        export GIT_AUTHOR_NAME="$WTO_BOT_NAME ($harness)" GIT_COMMITTER_NAME="$WTO_BOT_NAME ($harness)"
-    fi
-    if [[ -n ${WTO_BOT_EMAIL:-} ]]; then
-        export GIT_AUTHOR_EMAIL=$WTO_BOT_EMAIL GIT_COMMITTER_EMAIL=$WTO_BOT_EMAIL
-    fi
-    if key=$(ssh-add -L 2>/dev/null | head -n 1) && [[ $key == ssh-* || $key == sk-* ]]; then
-        export GIT_CONFIG_COUNT=3 GIT_CONFIG_KEY_0=gpg.format GIT_CONFIG_VALUE_0=ssh \
-            GIT_CONFIG_KEY_1=user.signingKey GIT_CONFIG_VALUE_1="key::$key" \
-            GIT_CONFIG_KEY_2=commit.gpgSign GIT_CONFIG_VALUE_2=true
-    fi
-    load_ai_tool
-    tool=${WTO_TOOL:-$(window_tool "$dir")}
-    launch=$(build_launch "$tool" "$dir" "${WTO_PROMPT:+1}")
-    grok_trust_folder "$dir"
-    claude_trust_folder "$dir"
-    antigravity_trust_folder "$dir"
-    cd -- "$dir"
-    exec bash -c "$launch"
-}
-
-# `wto sandbox init`: a starter kit and secrets file in this worktree.
-sandbox_init() {
-    local top dst name
-    wto_home
-    top=$(self_wt)
-    dst=$top/.agents/sandbox
-    [[ ! -e $dst/kit.yaml ]] || die "sandbox init: $dst/kit.yaml already exists"
-    name=$(slug "$(basename -- "$(project_root)")")
-    mkdir -p -- "$dst"
-    sed "s/__NAME__/$name/g" "$WTO_HOME/sbx/project-template/kit.yaml" >"$dst/kit.yaml"
-    [[ -e $dst/secrets ]] || cp -- "$WTO_HOME/sbx/project-template/secrets" "$dst/secrets"
-    cat <<EOF
-Wrote .agents/sandbox/kit.yaml and .agents/sandbox/secrets.
-Next:
-  1. Edit them: the tools and hosts this project needs (docs/sandbox.md).
-  2. Add a line to .agents/profile.md, e.g.  - Sandbox: project; memory 8g; disk 64g
-  3. Merge both to the default branch: wto reads them only from there.
-  4. New windows then open sandboxed; \`wto open --sandbox\` tries it on one window first.
-EOF
-}
-
-# The sandbox named $1, or the current project's.
-sandbox_named() {
-    local choice
-    if [[ -n ${1-} ]]; then
-        [[ -d $(sandbox_home)/$1 ]] || die "no sandbox named '$1' (wto sandbox status)"
-        printf '%s\n' "$1"
-        return 0
-    fi
-    choice=$(sandbox_choice "$(self_top)") || die "this project has no sandbox; name one"
-    printf '%s\n' "${choice%%|*}"
-}
-
-sandbox_status() {
-    local home dir name state="" json
-    home=$(sandbox_home)
-    json=$(sbx ls --json 2>/dev/null) || json='[]'
-    for dir in "$home"/*/; do
-        [[ -f $dir/projects ]] || continue
-        name=$(basename -- "$dir")
-        state=$(jq -r --arg n "$name" '[.[]? | select((.name // .Name) == $n) | (.status // .Status // "?")][0] // "not created"' <<<"$json")
-        printf '%s\t%s\t%s\n' "$name" "$state" "$(paste -sd' ' - <"$dir/projects")"
-    done | column -t -s $'\t'
-}
-
-cmd_sandbox() {
-    local sub=${1:-status} name yes=0 ans
-    (($#)) && shift
-    case $sub in
-        status) require sbx; sandbox_status ;;
-        up)
-            sandbox_up "$(self_top)"
-            printf 'sandbox %s is up\n' "$SANDBOX_NAME"
-            ;;
-        recreate)
-            [[ ${1-} == -y ]] && { yes=1; shift; }
-            name=$(sandbox_named "${1-}")
-            if ((!yes)); then
-                read -r -p "Recreate sandbox $name? Agents in it end, and its Docker caches and harness logins are lost. [y/N] " ans
-                [[ $ans == [yY]* ]] || return 0
-            fi
-            sbx --no-input rm -f "$name" >/dev/null 2>&1 || true
-            rm -f -- "$(sandbox_home)/$name/spec"
-            sandbox_up "$(self_top 2>/dev/null || head -n 1 "$(sandbox_home)/$name/projects")"
-            printf 'sandbox %s is up\n' "$SANDBOX_NAME"
-            ;;
-        stop) name=$(sandbox_named "${1-}"); sbx stop "$name" ;;
-        rm)
-            name=$(sandbox_named "${1-}")
-            sbx --no-input rm -f "$name" >/dev/null 2>&1 || true
-            rm -rf -- "$(sandbox_home)/${name:?}"
-            printf 'removed sandbox %s\n' "$name"
-            ;;
-        refresh)
-            if [[ ${1-} == --all ]]; then
-                for name in "$(sandbox_home)"/*/projects; do
-                    name=${name%/projects}
-                    sandbox_refresh "${name##*/}"
-                done
-            else
-                sandbox_refresh "$(sandbox_named "${1-}")" force
-            fi
-            ;;
-        init) sandbox_init ;;
-        exec) sandbox_exec "$@" ;;
-        guest-launch) sandbox_guest_launch "$@" ;;
-        -h | --help) usage ;;
-        *) die "sandbox: unknown subcommand '$sub'" ;;
-    esac
 }
 
 # ── each / rebase ─────────────────────────────────────────────────────────────
@@ -3556,7 +2901,6 @@ main() {
         new) require jq git tmux; cmd_new "$@" ;;
         open) require jq git tmux; cmd_open "$@" ;;
         layout) require jq git tmux; cmd_layout "$@" ;;
-        sandbox) require jq git; cmd_sandbox "$@" ;;
         '' | -h | --help | help) usage ;;
         *) die "unknown command '$cmd' (see wto --help)" ;;
     esac
