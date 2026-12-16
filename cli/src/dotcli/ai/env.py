@@ -52,10 +52,6 @@ def envs_dir() -> Path:
     return paths.agent_files_dir() / "env"
 
 
-def _under(path: str, directory: Path) -> bool:
-    return path.startswith((f"{directory}/", f"{directory.resolve()}/"))
-
-
 def list_envs() -> list[str]:
     envs = envs_dir()
     if not envs.is_dir():
@@ -93,7 +89,7 @@ def is_legacy_hop(path: Path, home: Path) -> bool:
 
 def is_managed_link(path: Path) -> bool:
     """A link into agent-files/env/."""
-    return path.is_symlink() and _under(os.path.realpath(path), envs_dir())
+    return path.is_symlink() and agentfiles.under(os.path.realpath(path), envs_dir())
 
 
 def current_name(home: Path) -> str | None:
@@ -155,7 +151,7 @@ def _all_skill_dirs(home: Path) -> list[Path]:
 def _is_skill_link(path: Path) -> bool:
     """Raw link text, not resolved: a skill dropped from agent-files leaves a dangling
     link that must still count as ours so it gets cleaned."""
-    return path.is_symlink() and _under(str(path.readlink()), envs_dir())
+    return path.is_symlink() and agentfiles.under(str(path.readlink()), envs_dir())
 
 
 def _env_skill_links(home: Path) -> list[Path]:

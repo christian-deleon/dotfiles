@@ -16,6 +16,11 @@ from dotcli.core.errors import DotError
 SUBMODULE = "agent-files"
 
 
+def under(path: str, directory: Path) -> bool:
+    """``path`` is inside ``directory``, spelled as given or resolved."""
+    return path.startswith((f"{directory}/", f"{directory.resolve()}/"))
+
+
 def ensure(*, batch: bool = False) -> Path:
     """The checkout, initializing the submodule when it is missing.
 
@@ -50,18 +55,17 @@ def ensure(*, batch: bool = False) -> Path:
     ):
         ui.info("Requires SSH access to git@github.com:christian-deleon/agent-files.git")
         raise DotError("Could not initialize agent-files submodule")
-    _checkout_branch(parent, path)
+    _checkout_branch(path)
     return path
 
 
-def _checkout_branch(parent: Path, path: Path) -> None:
-    """``submodule update --init`` leaves a detached HEAD; put it on its configured
-    branch so later commits land on it."""
-    branch = proc.capture(
+def branch() -> str:
+    """The branch the production checkout's .gitmodules has the submodule track."""
+    return proc.capture(
         [
             "git",
             "-C",
-            parent,
+            paths.PRODUCTION,
             "config",
             "--file",
             ".gitmodules",
@@ -69,13 +73,20 @@ def _checkout_branch(parent: Path, path: Path) -> None:
             f"submodule.{SUBMODULE}.branch",
         ],
         check=False,
+        stderr=True,
     ).stdout.strip()
-    if not branch:
+
+
+def _checkout_branch(path: Path) -> None:
+    """``submodule update --init`` leaves a detached HEAD; put it on its configured
+    branch so later commits land on it."""
+    tracked = branch()
+    if not tracked:
         return
     current = proc.capture(
         ["git", "-C", path, "symbolic-ref", "--short", "HEAD"], check=False, stderr=True
     ).stdout.strip()
-    if current != branch and proc.run(["git", "-C", path, "checkout", branch], check=False):
+    if current != tracked and proc.run(["git", "-C", path, "checkout", tracked], check=False):
         ui.warn("Could not check out branch in agent-files")
 
 

@@ -229,26 +229,27 @@ def _status(root: Path) -> list[str]:
     return (_git(root, "submodule", "status") or "").splitlines()
 
 
-def _fast_forward(root: Path, mod: Submodule) -> None:
-    directory = root / mod.path
+def fast_forward(directory: Path, branch: str, label: str, recorded: str | None) -> bool:
+    """Move a fetched branch-tracking submodule to origin/<branch>, on that branch.
+
+    False, with a warning, when it cannot, or when ``recorded`` (the commit the parent
+    records) is missing: the parent was pushed and the submodule never was.
+    """
     current = _git(directory, "symbolic-ref", "--short", "-q", "HEAD")
-    if current != mod.branch and _git(directory, "checkout", "-q", mod.branch) is None:
-        ui.warn(f"Could not check out {mod.branch} in {mod.path}")
-        return
-    if _git(directory, "merge", "--ff-only", "-q", f"origin/{mod.branch}") is None:
+    if current != branch and _git(directory, "checkout", "-q", branch) is None:
+        ui.warn(f"Could not check out {branch} in {label}")
+        return False
+    if _git(directory, "merge", "--ff-only", "-q", f"origin/{branch}") is None:
         if _git(directory, "status", "--porcelain", "--untracked-files=no"):
-            ui.warn(
-                f"{mod.path} has local changes that origin/{mod.branch} also changes; left as is"
-            )
+            ui.warn(f"{label} has local changes that origin/{branch} also changes; left as is")
         else:
-            ui.warn(f"{mod.path} has commits that are not on origin/{mod.branch}; left as is")
-        return
-    expected = _git(root, "rev-parse", "-q", "--verify", f"HEAD:{mod.path}")
-    if expected and _git(directory, "cat-file", "-e", f"{expected}^{{commit}}") is None:
-        ui.warn(
-            f"Submodule {mod.path}: recorded commit {expected[:12]} is not on origin/{mod.branch}"
-        )
+            ui.warn(f"{label} has commits that are not on origin/{branch}; left as is")
+        return False
+    if recorded and _git(directory, "cat-file", "-e", f"{recorded}^{{commit}}") is None:
+        ui.warn(f"Submodule {label}: recorded commit {recorded[:12]} is not on origin/{branch}")
         ui.info(f"Push it from the machine that created it: cd {directory} && git push")
+        return False
+    return True
 
 
 def _has_ssh_key() -> bool:
@@ -349,7 +350,8 @@ def update_submodules(root: Path) -> None:
 
     for mod in private:
         if mod in fetched:
-            _fast_forward(root, mod)
+            recorded = _git(root, "rev-parse", "-q", "--verify", f"HEAD:{mod.path}")
+            fast_forward(root / mod.path, mod.branch, mod.path, recorded)
 
     for line in _status(root):
         if line not in before:
