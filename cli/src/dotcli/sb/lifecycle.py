@@ -30,7 +30,7 @@ def check_bridge_and_policy() -> None:
         )
     denies, detail = sbx.policy_check()
     if not denies:
-        ui.warn(f"sbx {detail}: every sandbox can reach any host (docs/sandbox.md)")
+        ui.warn(f"sbx: {detail}; dot's sandboxes expect it to deny them (docs/sandbox.md)")
 
 
 def agent(cfg: Config) -> Path | None:

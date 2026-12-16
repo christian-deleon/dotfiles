@@ -135,9 +135,11 @@ def test_exec_line(tmp_path: Path) -> None:
 
 def test_policy_check(fake_sbx: FakeSbx) -> None:
     fake_sbx.reply("policy-check", json.dumps({"allowed": False, "reason": "default deny"}))
-    assert sbx.policy_check() == (True, "global policy denies unknown hosts (default deny)")
+    assert sbx.policy_check() == (True, "the global policy denies unknown hosts (default deny)")
     fake_sbx.reply("policy-check", json.dumps({"allowed": True}))
-    assert sbx.policy_check() == (False, "global policy allows unknown hosts")
+    assert sbx.policy_check() == (False, "the global policy allows unknown hosts")
+    fake_sbx.reply("policy-check", "")
+    assert sbx.policy_check() == (False, "could not check the policy: Error: cannot reach sandboxd")
     assert fake_sbx.argv()[0] == ["policy", "check", "network", "--json", "dot-doctor.invalid"]
 
 

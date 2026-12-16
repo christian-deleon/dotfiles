@@ -96,6 +96,13 @@ if args[:2] == ["ls", "--json"]:
     show("listing")
 elif args[:2] == ["policy", "check"]:
     show("policy-check")
+    path = os.path.join(folder, "policy-check")
+    try:
+        allowed = json.load(open(path)).get("allowed")
+    except (OSError, ValueError):
+        sys.stderr.write("Error: cannot reach sandboxd\\n")
+        sys.exit(1)
+    sys.exit(0 if allowed else 1)  # sbx exits 1 when the policy denies
 elif args[:2] == ["policy", "log"]:
     show("policy-log")
 elif args[:1] == ["exec"] and any(a.endswith("/sbx/guest/launch") for a in args):

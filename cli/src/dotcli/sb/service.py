@@ -141,7 +141,7 @@ def install() -> None:
         _kick(restart=True)
     denies, detail = sbx.policy_check()
     if not denies:
-        ui.warn(f"sbx {detail}; dot's sandboxes expect it to deny them (docs/sandbox.md)")
+        ui.warn(f"sbx: {detail}; dot's sandboxes expect it to deny them (docs/sandbox.md)")
 
 
 def _ours() -> bool:

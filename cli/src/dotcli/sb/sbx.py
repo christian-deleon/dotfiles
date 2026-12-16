@@ -134,19 +134,19 @@ def exec_argv(
 
 
 def policy_check() -> tuple[bool, str]:
-    """Whether the global network policy denies a host nobody allowed."""
+    """Whether the global network policy denies a host nobody allowed. sbx exits 1 when
+    it denies, so only output that is not its JSON answer means the check failed."""
     result = proc.capture(
         ["sbx", "policy", "check", "network", "--json", PROBE_HOST], check=False, stderr=True
     )
-    if result.returncode != 0:
-        return False, (result.stderr.strip().splitlines() or ["sbx policy check failed"])[-1]
     try:
         answer = json.loads(result.stdout)
     except ValueError:
-        return False, "unreadable sbx policy check"
+        said = result.stderr.strip().splitlines() or ["no answer from sbx"]
+        return False, f"could not check the policy: {said[-1]}"
     if answer.get("allowed"):
-        return False, "global policy allows unknown hosts"
-    return True, f"global policy denies unknown hosts ({answer.get('reason', '')})"
+        return False, "the global policy allows unknown hosts"
+    return True, f"the global policy denies unknown hosts ({answer.get('reason', '')})"
 
 
 @dataclass(frozen=True)
