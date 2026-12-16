@@ -8,7 +8,7 @@
 #   ./install.sh --profile <name> Install a profile without prompts
 #   ./install.sh --help           Show dot self install's usage
 #
-# Runs under macOS's bash 3.2 with only git and curl installed.
+# Runs under macOS's bash 3.2 with only git, curl and tar installed.
 
 set -e
 
@@ -22,7 +22,7 @@ if [ "$here" != "$root" ]; then
     exit 1
 fi
 
-for tool in git curl; do
+for tool in git curl tar; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "install.sh: $tool is required; install it and rerun" >&2
         exit 1
