@@ -61,7 +61,17 @@ def test_fzf_returns_the_chosen_index(tmp_path: Path, monkeypatch: pytest.Monkey
     assert ui.pick("Choose:", ["same", "other"]) is None
 
 
-@pytest.mark.parametrize(("answer", "expected"), [("y\n", True), ("Y\n", True), ("n\n", False)])
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        ("y\n", True),
+        ("Y\n", True),
+        ("yes\n", True),
+        ("Yep\n", True),
+        ("n\n", False),
+        ("ok\n", False),
+    ],
+)
 def test_confirm(monkeypatch: pytest.MonkeyPatch, answer: str, expected: bool) -> None:
     monkeypatch.setattr("sys.stdin", io.StringIO(answer))
     assert ui.confirm("Reconfigure?") is expected

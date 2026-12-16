@@ -55,9 +55,9 @@ def ask(prompt: str) -> str:
 
 
 def confirm(question: str) -> bool:
-    """Ask a yes/no question that defaults to no."""
+    """Ask a yes/no question that defaults to no; any answer starting with y is yes."""
     answer = _read_answer(f"{question} (y/N): ")
-    return answer is not None and answer.lower() == "y"
+    return answer is not None and answer.lower().startswith("y")
 
 
 def pick(prompt: str, options: Sequence[str]) -> int | None:
