@@ -83,7 +83,7 @@ If you find yourself wanting to write Helm template syntax, a `HelmRelease`, a K
 9. **`PodDisruptionBudget` + `topologySpreadConstraints`** on anything with `replicas > 1`. `podAntiAffinity` is a fallback, not a default.
 10. **`NetworkPolicy` default-deny per namespace, then allow explicitly.** Requires a CNI that enforces (Cilium does; RKE2's default Canal does; bare Flannel does not).
 11. **Pod Security Admission `restricted` at the cluster level.** Workloads that need privileges live in deliberately labeled exception namespaces, reviewed during onboarding.
-12. **Cluster state reads via `mcp__kubernetes__*`** (analogous to the `aws-mcp` rule). See [`kubernetes-mcp`](../kubernetes-mcp/SKILL.md).
+12. **Cluster state reads via `mcp__kubernetes__*`** (analogous to the `aws-mcp` skill). See [`kubernetes-mcp`](../kubernetes-mcp/SKILL.md).
 
 ## Recommended labels
 

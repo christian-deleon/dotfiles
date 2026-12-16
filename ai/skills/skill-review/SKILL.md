@@ -72,7 +72,7 @@ Keep edits **minimal**. Prefer 1–5 line additions or replacements over rewriti
 
 ### 5. Confirm and apply
 
-After the user accepts, edit `ai/skills/<name>/` in a dotfiles worktree, never production `~/.dotfiles` (see the `global-agent-context` rule). From another project, hand the accepted edit off as a dotfiles issue instead. **Never edit the symlinked targets** under `~/.grok/skills/`, `~/.config/opencode/skills/`, or `~/.claude/skills/` — the installer will overwrite them.
+After the user accepts, edit `ai/skills/<name>/` in a dotfiles worktree, never production `~/.dotfiles` (see the `boundaries` rule). From another project, hand the accepted edit off as a dotfiles issue instead. **Never edit the symlinked targets** under `~/.grok/skills/`, `~/.config/opencode/skills/`, or `~/.claude/skills/` — the installer will overwrite them.
 
 Validation checks before writing:
 

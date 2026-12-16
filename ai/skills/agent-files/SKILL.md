@@ -39,7 +39,7 @@ Templates live in [`examples/`](examples/) — copy and edit, don't write from s
 
 ## Universal rules
 
-1. **Source of truth is the dotfiles repo's `ai/`, edited in a dotfiles worktree.** Never in production `~/.dotfiles` (see the `global-agent-context` rule), and never in `~/.grok/skills` (etc.), `~/.config/opencode/`, or `~/.claude/` — those are install targets.
+1. **Source of truth is the dotfiles repo's `ai/`, edited in a dotfiles worktree.** Never in production `~/.dotfiles` (see the `boundaries` rule), and never in `~/.grok/skills` (etc.), `~/.config/opencode/`, or `~/.claude/` — those are install targets.
 
 2. **Nothing in a worktree is live.** Once the change lands on `origin/main`, `dot update` pulls it into `~/.dotfiles` and re-links new skills/agents/hooks/rules (`install_ai_<h>` for each enabled harness). Restart the session if a skill *description* changed so catalogs reload. `dot mcp-regen` forces an MCP regen after roster or profile `mcp:` changes.
 

@@ -25,7 +25,7 @@ git status --short
 ```
 
 - On the default branch, or on a detached HEAD, stop and say so. Name the
-  branch first per the `detached-session-folders` rule when that applies.
+  branch first per the `git-flow` rule when that applies.
 - Uncommitted changes: tell the user. Commit them with the `commit` skill only
   if they are part of this work.
 - Base is the repo's default branch unless the user named another.

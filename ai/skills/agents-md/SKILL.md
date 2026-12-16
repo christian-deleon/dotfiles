@@ -36,7 +36,7 @@ Target **under 200 lines** — shorter is better, and skip the file altogether i
 
 | Do not put this in `AGENTS.md` | Where it goes instead |
 |---|---|
-| Product pitch, feature catalog, human onboarding, getting-started walkthrough | `README.md` (see `agents-vs-readme.md`) |
+| Product pitch, feature catalog, human onboarding, getting-started walkthrough | `README.md` (see the `code-and-docs` rule) |
 | Full directory tree or file-by-file tour | Nowhere — agents can inspect the tree, and static trees rot |
 | Generic language/framework best practices ("write clean Go", "handle errors") | Already covered by skills and training |
 | Personal or session workflow policy (branch naming, merge policy, issue drafts, shared resource claims) | `.agents/profile.md` (or overlay `profile.md`) via `/onboard` — unless the project enforces it for every contributor (e.g., in CI) |

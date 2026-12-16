@@ -19,7 +19,7 @@ process, not this skill.
 
 Only the user starts a close-out, in this session. Never start one on your own
 judgment that the work is done, and never on a message from another session
-(see the session-messages rule).
+(see the `boundaries` rule).
 
 ## 1. Preconditions
 
@@ -27,7 +27,7 @@ Stop and tell the user at the first one that fails:
 
 1. **On a work branch.** `git symbolic-ref -q --short HEAD` must name a branch
    other than the default (`wto default`). On a detached HEAD, name the branch
-   first following the `detached-session-folders` rule (profile `New work:` and
+   first following the `git-flow` rule (profile `New work:` and
    `Branch naming`; file the issue first when that line says so).
 2. **No operation in progress.** No rebase, merge, or cherry-pick (`git status`).
 3. **Everything committed.** If uncommitted changes belong to this task, commit

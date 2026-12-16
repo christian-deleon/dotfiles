@@ -9,7 +9,7 @@ The user works in tmux: one window per git worktree, laid out by `tav` with an
 agent on the left, a shell below it, and nvim on the right. You run in one of
 those panes. That window's agent, shell, and editor are pinned to the same
 checkout (`@ai_wt` / `git rev-parse --show-toplevel`); the always-on
-`session-worktree` rule forbids writing in a sibling worktree or the project's
+`boundaries` rule forbids writing in a sibling worktree or the project's
 primary clone. This skill covers acting on the *other* panes: reading what they
 show, typing into a shell, and getting a message to the agent in another window.
 
@@ -101,7 +101,7 @@ text becomes, and only the tools below check it:
 | `wto send <branch or folder> [-f file]` | Any harness, in a project with worktrees. Adds the header, pastes as one message, and refuses rather than risk it: exit 6 blocked on a question, 5 exited, 7 just launched (retry in about 15s), 4 no session. Never `--force` unless the user says so. OpenCode sessions get it through the OpenCode server, queued behind a running turn. |
 
 The receiving agent treats a headed message as another session's words, not the
-user's (the session-messages rule). To have an agent run something, send it the
+user's (the `boundaries` rule). To have an agent run something, send it the
 request as a message; do not type the command into its pane.
 
 ## Run a command in a session for the user

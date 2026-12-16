@@ -23,7 +23,7 @@ own `wtc` jumps by default because a person typing it wants that.
    a `/wtc …` line, a shell command, or "here's what to run" for the user to
    copy — they already invoked the skill; your job is to execute.
 2. **You find side work** while on another task (skill **not** invoked) — only
-   *suggest* ready `/wtc …` line(s) (see always-on rule `no-auto-wtc`); do **not**
+   *suggest* ready `/wtc …` line(s) (see the always-on `boundaries` rule); do **not**
    execute until they approve.
 
 **Authorization for this turn only.** User slash `/wtc` or an explicit natural-

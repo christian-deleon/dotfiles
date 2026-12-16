@@ -28,7 +28,7 @@ Hard rule: source of truth is the dotfiles repo. Never edit the live targets:
 | `~/.config/opencode/opencode.json` `.provider` and `.providers` | `opencode/.config/opencode/opencode.json.tpl` (`BEDROCK_AWS_ACCOUNT_ID` for personal ARNs; `WORK_BEDROCK_API_KEY` or `/connect amazon-bedrock-gov` for work, Responses adapter) |
 | `~/.claude/skills/`, `agents/`, `rules/`, `settings.json` hooks | the `ai/` source (hooks: `ensure_claude_settings`), then `dot update` |
 
-Paths here are relative to the worktree root. Never edit production `~/.dotfiles`; see the `global-agent-context` rule.
+Paths here are relative to the worktree root. Never edit production `~/.dotfiles`; see the `boundaries` rule.
 
 ## Validate before installing
 

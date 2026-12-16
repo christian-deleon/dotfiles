@@ -7,7 +7,7 @@ description: AWS API access via the `aws` MCP server (mcp-proxy-for-aws). Use fo
 
 All AWS API access goes through the **`aws`** MCP server (via a Grok name shim → `mcp-proxy-for-aws` → managed AWS MCP). Do not shell out to the `aws` CLI via Bash for API calls. Grok sees unprefixed names (`call_aws`); the managed server’s `aws___` prefix is stripped.
 
-The proxy is **not** pinned `--read-only`. **Availability is not permission.** Mutation policy is the always-on `live-mutations` rule — this skill only classifies AWS-specific operations and lists tools.
+The proxy is **not** pinned `--read-only`. **Availability is not permission.** Mutation policy is the always-on `boundaries` rule — this skill only classifies AWS-specific operations and lists tools.
 
 ## If the MCP server is not enabled
 
@@ -29,7 +29,7 @@ Describe the outcome ("list untagged EC2 instances in this account") and let the
 
 ## AWS-specific mutation classification
 
-Follow `live-mutations` for authorization. Classify each underlying operation — `call_aws` / `run_script` are not inherently safe.
+Follow the `boundaries` rule for authorization. Classify each underlying operation — `call_aws` / `run_script` are not inherently safe.
 
 **Reads (use freely):** describe / list / get / head / filter / search / download-for-inspection — e.g. `sts get-caller-identity`, `ec2 describe-*`, `s3api list-*` / `head-*`, `iam get-*` / `list-*`, CloudWatch metrics/logs reads, docs tools, `list_regions`.
 

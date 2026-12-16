@@ -81,7 +81,7 @@ Do **not** stack multiple general-purpose search servers. The intentional pair:
 | `context7` | Library/SDK/framework package docs (RAG over curated indexes) |
 | `firecrawl` | Open-web search, scrape known URLs, multi-page research |
 
-Domain servers own their own docs when relevant (`aws` docs tools, `flux` docs search). Routing for agents lives in `ai/rules/common/prefer-mcp.md` — keep that rule and this table aligned when you add or remove a docs/web server.
+Domain servers own their own docs when relevant (`aws` docs tools, `flux` docs search). Routing for agents lives in `ai/rules/common/tools.md` — keep that rule and this table aligned when you add or remove a docs/web server.
 
 **Default-enabled** (`"default": true` in the roster): only `context7` and `firecrawl`. Profiles with an `mcp:` block list their servers explicitly, so a new server reaches a machine only when its profile's `mcp.enable` names it.
 
@@ -209,7 +209,7 @@ Grok namespaces tools as `server__tool` and drops the managed server's `aws___ca
 }
 ```
 
-Pin the proxy version. Do **not** re-add `--read-only` unless intentionally hiding write tools — agent policy (skill + `rules/common/live-mutations.md`) enforces read-default behavior instead.
+Pin the proxy version. Do **not** re-add `--read-only` unless intentionally hiding write tools — agent policy (skill + `rules/common/boundaries.md`) enforces read-default behavior instead.
 
 ### Docker-based local MCP server
 

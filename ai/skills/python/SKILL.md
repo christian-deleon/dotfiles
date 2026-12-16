@@ -47,7 +47,7 @@ A script that ships in a project:
 """Brief one-line description.
 
 Longer notes only for non-obvious invariants — not a walkthrough of the body.
-PEP 257; keep dense (see the `no-comment-slop` rule).
+PEP 257; keep dense (see the `code-and-docs` rule).
 """
 from __future__ import annotations  # not needed in 3.14+, helpful in 3.12/3.13
 

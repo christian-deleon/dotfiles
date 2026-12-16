@@ -33,7 +33,7 @@ git remote -v
 - No remote → stop and say so. Don't create the repo.
 
 **Dotfiles issues** (global rules, skills, agents, hooks, MCP, shell or desktop
-config — see the always-on `global-agent-context` rule) go to the dotfiles repo, not
+config — see the always-on `agent-context` rule) go to the dotfiles repo, not
 the current one: read the remote with `git -C ~/.dotfiles remote -v` and carry
 on from step 2 with that repo. It is public, so step 6 always shows the draft,
 and the title, body and labels are sanitized and generalized: nothing that
