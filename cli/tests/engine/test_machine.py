@@ -129,6 +129,37 @@ def test_legacy_links_are_remapped_or_removed(repo: Path) -> None:
     assert not (home / ".old").is_symlink()
 
 
+@pytest.mark.parametrize(
+    "top", [".config", ".local", ".ssh", ".tmux", ".vim", ".cursor", ".vscode", ".warp"]
+)
+def test_legacy_links_are_found_three_levels_below_the_config_folders(repo: Path, top: str) -> None:
+    home = Path.home()
+    deep = home / top / "a" / "b"
+    deep.mkdir(parents=True)
+    (deep / "commonrc").symlink_to(home / "dotfiles" / ".commonrc")
+    machine.migrate_legacy_links(repo)
+    assert (deep / "commonrc").readlink() == repo / ".commonrc"
+
+
+def test_legacy_links_reached_from_two_roots_are_handled_once(repo: Path) -> None:
+    home = Path.home()
+    (home / ".config").mkdir()
+    (home / ".config" / "old").symlink_to(home / "dotfiles" / "gone")
+    machine.migrate_legacy_links(repo)
+    assert not (home / ".config" / "old").is_symlink()
+    assert changes.RECORDER.entries == ["removed ~/.config/old"]
+
+
+def test_legacy_scan_does_not_follow_a_linked_config_folder(repo: Path, tmp_path: Path) -> None:
+    home = Path.home()
+    elsewhere = tmp_path / "elsewhere"
+    (elsewhere / "a" / "b").mkdir(parents=True)
+    (elsewhere / "a" / "b" / "commonrc").symlink_to(home / "dotfiles" / ".commonrc")
+    (home / ".vim").symlink_to(elsewhere)
+    machine.migrate_legacy_links(repo)
+    assert (elsewhere / "a" / "b" / "commonrc").readlink() == home / "dotfiles" / ".commonrc"
+
+
 # ─── SSH and git config ───────────────────────────────────────────────────────
 
 

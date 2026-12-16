@@ -17,6 +17,8 @@ SHELL_FILES = (".commonrc", ".aliases", ".functions")
 COMMONRC_LINE = '[[ -f "$HOME/.commonrc" ]] && source "$HOME/.commonrc"'
 BASHRC_LINE = '[[ -f "$HOME/.bashrc" ]] && source "$HOME/.bashrc"'
 LEGACY_ROOTS = ("dotfiles",)
+# Besides home itself, the folders whose nested links historically pointed into the checkout.
+LEGACY_SCAN = (".config", ".local", ".ssh", ".tmux", ".vim", ".cursor", ".vscode", ".warp")
 MANUAL = "Manual selection — pick items individually"
 
 
@@ -150,7 +152,8 @@ def migrate_legacy_links(root: Path) -> None:
         if legacy.is_dir() and legacy.resolve() == root.resolve():
             continue
         scanned = fixed = removed = 0
-        for link in _links(home, 3):
+        tops = [home, *(home / name for name in LEGACY_SCAN if not (home / name).is_symlink())]
+        for link in dict.fromkeys(link for top in tops for link in _links(top, 3)):
             raw = str(link.readlink())
             if raw != str(legacy) and not raw.startswith(f"{legacy}/"):
                 continue
