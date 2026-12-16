@@ -105,6 +105,20 @@ def test_link_scaffolds_a_stub(agent_files: Path, home: Path, make_target: MakeT
     assert "agent-files/env/newenv/AGENTS.md" in stub
 
 
+def test_link_replaces_a_legacy_hop_that_already_reaches_the_env(
+    agent_files: Path, home: Path, make_target: MakeTarget
+) -> None:
+    src = agent_files / "env/work/AGENTS.md"
+    (home / ".grok").mkdir()
+    (home / ".grok/AGENTS.md").symlink_to(src)
+    (home / ".claude").mkdir()
+    (home / ".claude/CLAUDE.md").symlink_to(home / ".grok/AGENTS.md")
+    target = make_target("claude", "grok")
+    env.link(target, "work")
+    assert str((home / ".claude/CLAUDE.md").readlink()) == str(src)
+    assert "linked ~/.claude/CLAUDE.md" in target.changes.entries
+
+
 def test_refresh_replaces_legacy_hops_and_follows_new_harnesses(
     agent_files: Path, home: Path, make_target: MakeTarget, capsys: pytest.CaptureFixture[str]
 ) -> None:

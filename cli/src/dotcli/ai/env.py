@@ -251,6 +251,8 @@ def link(target: Target, name: str | None) -> None:
     # Only enabled harnesses get a link (and a parent dir), so a harness the profile
     # leaves out never gets its config dir created.
     for path in wanted:
+        if is_legacy_hop(path, target.home):
+            path.unlink()
         path.parent.mkdir(parents=True, exist_ok=True)
         fs.ensure_link(src, path, home=target.home, changes=target.changes)
     ui.info(f"Linked env {name} into {len(wanted)} target(s):")
