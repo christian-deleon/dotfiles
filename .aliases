@@ -104,6 +104,12 @@ alias wtr='dot wt rebase'                   # Rebase this or named worktrees ont
 alias wtra='dot wt rebase --all'            # Rebase every worktree onto the default branch
 alias wtran='dot wt rebase --all --notify'  # Rebase all worktrees and tell their agents
 
+# Sandboxes (dot sb)
+alias sbu='dot sb up'        # Create or start this project's sandbox
+alias sba='dot sb agent'     # Run an agent harness in the sandbox, in this folder
+alias sbs='dot sb sh'        # Open a shell in the sandbox, in this folder
+alias sbr='dot sb restart'   # Stop and start the sandbox
+
 # OpenCode
 alias oc='opencode'                      # OpenCode CLI
 alias oca='opencode --auto'              # OpenCode TUI, auto-approve permissions

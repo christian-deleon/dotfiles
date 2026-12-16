@@ -201,6 +201,17 @@ Shortcuts for `dot wt` across a project's worktrees; `wtc`, `wta`, `wtaa` and `w
 
 ---
 
+## Sandboxes
+
+Shortcuts for `dot sb` in the current project; see [sandbox.md](sandbox.md).
+
+- `sbu` - Create or start the project's sandbox (`dot sb up`)
+- `sba [<harness>] [-- args...]` - Run an agent harness in the sandbox, in this folder (`dot sb agent`)
+- `sbs` - Open a shell in the sandbox, in this folder (`dot sb sh`)
+- `sbr` - Stop and start the sandbox (`dot sb restart`)
+
+---
+
 ## OpenCode
 
 - `oc` - OpenCode CLI (`opencode`)

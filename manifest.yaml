@@ -385,6 +385,15 @@ ripgrep:
       arch: {x86_64: x86_64-unknown-linux-musl, aarch64: aarch64-unknown-linux-musl}
     command: rg
 
+sbx:
+  description: Docker Sandboxes CLI; dot sb runs agent sessions in a microVM per project (docs/sandbox.md)
+  install:
+    arch: docker-sbx
+    brew: docker/tap/sbx
+  config:
+    type: handler
+    handler: install_sbx_config
+
 sccache:
   description: Shared compilation cache (Rust/C/C++) — paired with the cargo config
   install:
