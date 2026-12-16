@@ -1,6 +1,6 @@
 #!/bin/bash
 # Superwhisper handler — referenced from manifest.yaml.
-# Sourced by scripts/lib.sh. Uses helpers: _info, _success, _warn.
+# Run by scripts/handler-run.sh. Uses helpers from scripts/handler-lib.sh: _info, _success, _warn.
 #
 # ~/.config/superwhisper also holds the license and cloud credentials, and the
 # CLI validates and applies settings live, so the tracked file is applied

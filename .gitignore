@@ -1,4 +1,4 @@
-# Machine-local profile selection — written by install.sh / dot profile use.
+# Machine-local profile selection — written by dot self install / dot self profile use.
 # Each machine picks its own profile; this file is not shared across machines.
 .active-profile
 

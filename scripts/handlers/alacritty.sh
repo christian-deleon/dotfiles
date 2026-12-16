@@ -1,6 +1,6 @@
 #!/bin/bash
 # Alacritty post-install handler — referenced from manifest.yaml.
-# Sourced by scripts/lib.sh. Uses helpers: _info, _success, _warn.
+# Run by scripts/handler-run.sh. Uses helpers from scripts/handler-lib.sh: _info, _success, _warn.
 
 # alacritty.toml imports ~/.local/state/omarchy/current/theme/alacritty.toml.
 # On Omarchy that file is written by `omarchy theme set`. Never rewrite it.

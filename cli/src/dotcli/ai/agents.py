@@ -66,7 +66,10 @@ def render(text: str, name: str, model: str, effort: str, drop: tuple[str, ...])
     in_front = skip = subagent_only = False
     for n, line in enumerate(_lines(text), 1):
         if n == 1 and line == "---":
-            out += [line, f"{MARK}{name}; edit that file and ai/models.yaml, then run dot update."]
+            out += [
+                line,
+                f"{MARK}{name}; edit that file and ai/models.yaml, then run dot self update.",
+            ]
             in_front = True
             continue
         if in_front:

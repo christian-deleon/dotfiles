@@ -48,8 +48,7 @@ class Target:
 
     @property
     def backup_dir(self) -> Path:
-        value = os.environ.get("BACKUP_DIR") if self.live else None
-        return Path(value) if value else self.home / "dotfiles_backup"
+        return paths.backup_dir() if self.live else self.home / "dotfiles_backup"
 
     def tilde(self, path: Path) -> str:
         return fs.tilde(path, self.home)

@@ -2,17 +2,35 @@
 
 from __future__ import annotations
 
+import contextlib
+import json
+import os
+import shlex
 from importlib.metadata import version as package_version
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import click
 
-from dotcli.core import paths, ui
+from dotcli.core import paths, proc, ui
 from dotcli.core.errors import FAILURE, DotError, Exit
 from dotcli.main import DotGroup
 
 if TYPE_CHECKING:
     from dotcli.engine.plan import Plan, Step
+
+
+def _items(ctx: click.Context, param: click.Parameter, incomplete: str) -> list[str]:
+    from dotcli.engine.model import load_manifest
+
+    manifest = load_manifest(paths.dotfiles_dir() / "manifest.yaml", errors=[])
+    return [name for name in sorted(manifest.items) if name.startswith(incomplete)]
+
+
+def _profiles(ctx: click.Context, param: click.Parameter, incomplete: str) -> list[str]:
+    from dotcli.engine import profiles
+
+    return [n for n in profiles.names(paths.dotfiles_dir()) if n.startswith(incomplete)]
 
 
 @click.group(cls=DotGroup)
@@ -88,23 +106,85 @@ def profile_show() -> None:
         ui.out("Compatible:     NO — requirements not met on this host")
 
 
-@group.command()
-@click.option("--profile", "profile_name", metavar="P", help="Plan this profile's items.")
-@click.argument("items", nargs=-1)
-def plan(profile_name: str | None, items: tuple[str, ...]) -> None:
-    """Show what an install would do on this host, without changing anything.
+@profile.command("use")
+@click.argument("name", shell_complete=_profiles)
+def profile_use(name: str) -> None:
+    """Install profile NAME's core extras and items and make it the active profile."""
+    from dotcli.core import changes
+    from dotcli.engine import host, machine
 
-    With ITEMs (aliases such as rg or nvim work), plan those. With --profile, plan that
-    profile as installing it would. With neither, plan the active profile's items, as
-    `dot self update` reconciles them. Exits 1 when the install would: unknown items or
-    an AI harness the active profile leaves out.
+    ok = machine.install_profile(paths.dotfiles_dir(), name, host.current())
+    changes.RECORDER.report()
+    if not ok:
+        raise Exit(FAILURE)
+
+
+@group.command()
+@click.option(
+    "--profile",
+    "profile_name",
+    metavar="P",
+    help="Install this profile.",
+    shell_complete=_profiles,
+)
+@click.option("--dry-run", is_flag=True, help="Show the plan; change nothing.")
+@click.option(
+    "--tools-only", is_flag=True, help="Install the ITEMs' tools; skip configs and hooks."
+)
+@click.argument("items", nargs=-1, shell_complete=_items)
+def install(
+    profile_name: str | None, dry_run: bool, tools_only: bool, items: tuple[str, ...]
+) -> None:
+    """Install ITEMs, a profile, or what the picker selects.
+
+    ITEMs (aliases such as rg or nvim work) install within the active profile. With
+    --profile, set up core config, install that profile and make it active. With
+    neither, pick a profile (or items) on a terminal. With --dry-run, show what would
+    happen instead: with neither ITEMs nor --profile, for the active profile's items,
+    as `dot self update` reconciles them. Exits 1 when an item fails (or would).
     """
+    from dotcli.core import changes
+    from dotcli.engine import host, install, machine, profiles
+
+    if profile_name and items:
+        raise click.UsageError("give ITEMs or --profile, not both")
+    if tools_only and not items:
+        raise click.UsageError("--tools-only needs ITEMs")
+    if dry_run:
+        _plan(profile_name, items)
+        return
+    root = paths.dotfiles_dir()
+    here = host.current()
+    if items:
+        ok = install.install_items(
+            items, root=root, host=here, profile=profiles.active(root), tools_only=tools_only
+        )
+    else:
+        from dotcli.engine import gitops
+
+        if not profile_name and not ui.interactive():
+            raise click.UsageError("no terminal for the picker: give ITEMs or --profile")
+        if not gitops.ensure_clean(root):
+            raise Exit(FAILURE)
+        machine.core_config(root, here)
+        choice = profile_name or machine.pick_profile(root, here)
+        if choice is None:
+            ui.warn("No selection made")
+            raise Exit(FAILURE)
+        if choice == "manual":
+            ok = machine.install_manual(root, here)
+        else:
+            ok = machine.install_profile(root, choice, here)
+    changes.RECORDER.report()
+    if not ok:
+        raise Exit(FAILURE)
+
+
+def _plan(profile_name: str | None, items: tuple[str, ...]) -> None:
     from dotcli.engine import host, profiles
     from dotcli.engine.model import load_manifest
     from dotcli.engine.plan import build_plan
 
-    if profile_name and items:
-        raise click.UsageError("give ITEMs or --profile, not both")
     root = paths.dotfiles_dir()
     here = host.current()
     if profile_name:
@@ -128,6 +208,151 @@ def plan(profile_name: str | None, items: tuple[str, ...]) -> None:
     _print_plan(result, title, allow.name if allow else None)
     if result.failed:
         raise Exit(FAILURE)
+
+
+@group.command()
+@click.option("--dry-run", is_flag=True, help="Show what would change; fetch nothing.")
+@click.option("--resumed", type=click.Path(path_type=Path), hidden=True)
+def update(dry_run: bool, resumed: Path | None) -> None:
+    """Pull the dotfiles and bring this machine up to date.
+
+    Pulls (stopping only if that fails), updates submodules, removes retired tools,
+    installs the active profile's missing items, upgrades auto-updating releases,
+    refreshes the AI harnesses and env overlay, then prints what changed.
+    """
+    from dotcli.engine import update as engine
+
+    root = paths.dotfiles_dir()
+    if dry_run:
+        _update_plan(root)
+        return
+    engine.update(root, resumed=resumed)
+
+
+def _update_plan(root: Path) -> None:
+    from dotcli.engine import host, install, profiles
+
+    ui.out(f"Would pull {root} and update its submodules.")
+    for _, target in install.pending_tombstones(root, host.current()):
+        ui.out(f"Would remove {target}")
+    if profiles.active_name(root):
+        with contextlib.suppress(Exit):
+            _plan(None, ())
+    else:
+        ui.out("No active profile to reconcile.")
+    ui.out("Would check auto-updating releases and refresh the AI harnesses.")
+
+
+@group.command(hidden=True)
+@click.option("--force", is_flag=True, help="Install even when the binary is on PATH.")
+@click.argument("name")
+@click.argument("spec")
+def release(name: str, spec: str, force: bool) -> None:
+    """Install NAME from the release SPEC (JSON, as manifest install.release).
+
+    For scripts/tools installers whose host has no package. Exits 1 on failure.
+    """
+    from dotcli.engine import release as releases
+    from dotcli.engine.model import Install, Item, parse_release
+
+    item = Item(name, "", Install(release=parse_release(spec)))
+    if not releases.install_item(item, force=force):
+        raise Exit(FAILURE)
+
+
+@group.command()
+def edit() -> None:
+    """Open the dotfiles checkout in $EDITOR (vim when unset)."""
+    editor = os.environ.get("EDITOR") or "vim"
+    raise Exit(proc.run([*shlex.split(editor), paths.dotfiles_dir()], check=False))
+
+
+@group.command()
+def doctor() -> None:
+    """Report on dot's own setup; changes nothing. Exits 1 when something needs fixing."""
+    from dotcli.core import op
+    from dotcli.engine import host, machine, profiles
+
+    root = paths.dotfiles_dir()
+    rows: list[list[str]] = []
+    bad = False
+
+    def report(name: str, ok: bool, detail: str) -> None:
+        nonlocal bad
+        bad = bad or not ok
+        rows.append(["ok" if ok else "!!", name, detail])
+
+    uv = proc.which("uv") or proc.which(str(Path.home() / ".local" / "bin" / "uv"))
+    report("uv", uv is not None, uv or "missing — run ./install.sh")
+
+    link = paths.bin_dir() / "dot"
+    want = root / "bin" / "dot"
+    if link.is_symlink() and link.resolve() == want.resolve():
+        report("dot link", True, f"{link} -> {want}")
+    elif link.is_symlink():
+        report("dot link", False, f"{link} -> {link.readlink()} (want {want})")
+    else:
+        report("dot link", False, f"{link} missing — run dot self update")
+
+    wto = paths.bin_dir() / "wto"
+    if machine.retired_wto(wto, root):
+        report("stale wto link", False, f"{wto} — dot self update removes it")
+
+    name = profiles.active_name(root)
+    if not name:
+        report("profile", True, "none active")
+    elif not profiles.path(root, name).is_file():
+        report(f"profile {name}", False, f"profiles/{name}.yaml not found")
+    elif profiles.compatible(profiles.load(root, name), host.current()):
+        report(f"profile {name}", True, "compatible")
+    else:
+        report(f"profile {name}", False, "requirements not met on this host")
+
+    if proc.which("op"):
+        session = op.session()
+        report("1Password", True, "signed in" if session else "no session (secrets skipped)")
+
+    if proc.which("sbx"):
+        report("sbx policy", *_sbx_policy())
+
+    ui.out(ui.table(rows))
+    if bad:
+        raise Exit(FAILURE)
+
+
+def _sbx_policy() -> tuple[bool, str]:
+    """Whether the sandbox daemon answers a global network policy check."""
+    result = proc.capture(
+        ["sbx", "policy", "check", "network", "--json", "dot-doctor.invalid"],
+        check=False,
+        stderr=True,
+    )
+    if result.returncode != 0:
+        return False, (result.stderr.strip().splitlines() or ["sbx policy check failed"])[-1]
+    try:
+        answer = json.loads(result.stdout)
+    except ValueError:
+        return False, "unreadable sbx policy check"
+    if answer.get("allowed"):
+        return False, "global policy allows unknown hosts"
+    return True, f"global policy denies unknown hosts ({answer.get('reason', '')})"
+
+
+@group.command()
+@click.argument("query", required=False, default="")
+def aliases(query: str) -> None:
+    """Browse the shell aliases and functions with fzf; Enter copies the name."""
+    from dotcli import aliases as browser
+
+    browser.browse(paths.dotfiles_dir(), query)
+
+
+@group.command()
+def completion() -> None:
+    """Print the bash completion script (completions.d/dot.sh caches it)."""
+    from dotcli import completion as script
+
+    click.echo(script.source(), nl=False)
 
 
 def _install_cell(step: Step, pm: str) -> str:

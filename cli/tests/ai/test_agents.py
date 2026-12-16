@@ -36,7 +36,7 @@ def test_has_key() -> None:
 def test_render_for_claude() -> None:
     assert agents.render(PLANNER, "planner.md", "opus", "xhigh", ()) == (
         "---\n"
-        f"{MARK}planner.md; edit that file and ai/models.yaml, then run dot update.\n"
+        f"{MARK}planner.md; edit that file and ai/models.yaml, then run dot self update.\n"
         "name: planner\n"
         "description: Plans a change.\n"
         "disallowedTools: Write, Edit\n"
@@ -57,7 +57,7 @@ def test_render_for_antigravity_drops_claude_keys() -> None:
     assert drop == ("tools", "hooks", "mode")
     assert agents.render(HOOKED, "hooked.md", "", "", drop) == (
         "---\n"
-        f"{MARK}hooked.md; edit that file and ai/models.yaml, then run dot update.\n"
+        f"{MARK}hooked.md; edit that file and ai/models.yaml, then run dot self update.\n"
         "name: hooked\n"
         "description: Has Claude hooks.\n"
         "mainAgent: false\n"

@@ -31,7 +31,7 @@ models:                     # replaces ai/models.yaml entries on this machine
 
 ### `requires:`
 
-A list of `host_has_<predicate>` predicates that must all pass on the current host for the profile to be selectable. If any predicate fails, the profile is filtered out of the picker entirely (not shown as disabled — just hidden). Available predicates: `linux`, `darwin`, `wsl`, `amazonlinux`, `omarchy`, `hyprland`, `fprintd` (defined in `scripts/predicates.sh`).
+A list of host predicates that must all pass on the current host for the profile to be selectable. If any predicate fails, the profile is filtered out of the picker entirely (not shown as disabled — just hidden). Available predicates: `linux`, `darwin`, `wsl`, `amazonlinux`, `omarchy`, `hyprland`, `fprintd` (host facts in `cli/src/dotcli/engine/host.py`).
 
 Examples:
 - `requires: [omarchy]` — Omarchy-only
@@ -60,11 +60,11 @@ List of manifest.yaml top-level keys, passed together to `install_items`, which 
 
 Aliases (e.g. `nvim` for `neovim`, `op` for `1password-cli`) are accepted but canonical names are preferred for clarity.
 
-The AI harness items (`claude`, `grok`, `opencode`, `antigravity`) also gate which harnesses get configured: only listed ones receive skills, agents, rules, MCP, and `dot agent env` links. With an active profile, `dot install <harness>`, `install_items`, and the manual picker refuse a harness the profile doesn't list. The personal profiles and `dev-server` list all four; `wsl-work` lists `grok` and `opencode`.
+The AI harness items (`claude`, `grok`, `opencode`, `antigravity`) also gate which harnesses get configured: only listed ones receive skills, agents, rules, MCP, and `dot ai env` links. With an active profile, `dot self install <harness>`, `install_items`, and the manual picker refuse a harness the profile doesn't list. The personal profiles and `dev-server` list all four; `wsl-work` lists `grok` and `opencode`.
 
 ### `ai:`
 
-`default` — the harness `tav` / `wtc` / `wta` launch. Must be one of the profile's harness items. The `ai-tool` core extra and `dot update` write it into `~/.localrc` only when `~/.localrc` has no `AI_TOOL`; `dot ai-tool` overrides. Personal profiles use `claude`; `wsl-work` uses `opencode`.
+`default` — the harness `tav` / `wtc` / `wta` launch. Must be one of the profile's harness items. The `ai-tool` core extra and `dot self update` write it into `~/.localrc` only when `~/.localrc` has no `AI_TOOL`; `dot ai tool` overrides. Personal profiles use `claude`; `wsl-work` uses `opencode`.
 
 ### `mcp:`
 
@@ -106,29 +106,29 @@ models:
 
 4. Pick `core_extras:` — only the ones that make sense for this environment.
 
-5. Pick `items:` — a list of manifest keys. The canonical reference is `manifest.yaml` itself; run `./install.sh --help` to see every item with its description.
+5. Pick `items:` — a list of manifest keys. The canonical reference is `manifest.yaml` itself.
 
-6. Test: on a host that satisfies `requires:`, run `./install.sh` and confirm the profile appears in the picker. Pick it; verify the install runs end-to-end. Run `dot profile show` to confirm `.active-profile` was written.
+6. Test: on a host that satisfies `requires:`, run `./install.sh` and confirm the profile appears in the picker. Pick it; verify the install runs end-to-end. Run `dot self profile show` to confirm `.active-profile` was written.
 
 ## Active profile state
 
-The installer (and `dot profile use`) writes the picked profile name to `~/.dotfiles/.active-profile` — a single-line, gitignored file. `.commonrc` reads it on shell startup and exports `DOTFILES_PROFILE` so scripts can branch on it; `dot` re-reads the file, so `dot profile use` takes effect without a new shell.
+The installer (and `dot self profile use`) writes the picked profile name to `~/.dotfiles/.active-profile` — a single-line, gitignored file. `.commonrc` reads it on shell startup and exports `DOTFILES_PROFILE` so scripts can branch on it; `dot` re-reads the file, so `dot self profile use` takes effect without a new shell.
 
 To force a specific profile on a machine without re-running the installer, set `DOTFILES_PROFILE=<name>` in `~/.localrc`; this takes precedence over `.active-profile`.
 
-`install_from_profile` exports `DOTFILES_PROFILE=<name>` for the duration of the install, so `dot profile use X` and fresh installs see X. It refuses if `~/.localrc` pins a different `DOTFILES_PROFILE`.
+`machine.install_profile` exports `DOTFILES_PROFILE=<name>` for the duration of the install, so `dot self profile use X` and fresh installs see X. It refuses if `~/.localrc` pins a different `DOTFILES_PROFILE`.
 
-## Drift handling (`dot update`)
+## Drift handling (`dot self update`)
 
-When a profile is active, `dot update` reconciles missing items: it passes the profile's `items:` list to `install_items`. Grok always upserts `grok/.grok/base.toml` into live `~/.grok/config.toml`, then upserts `grok/.grok/overlays/<profile>.toml` when that overlay exists (Grok-only settings, e.g. `wsl-work` pins org Bedrock; personal profiles have none). The overlay wins on conflict. MCP comes from the profile's `mcp:` block, not the overlay. Idempotent — already-installed items and correct links are no-ops; new items get installed. Binaries are not upgraded: an item whose command is on `PATH` counts as installed. **Removed profile items are not uninstalled by reconcile** (add-only), so package-manager packages stay until you remove them yourself.
+When a profile is active, `dot self update` reconciles missing items: it passes the profile's `items:` list to `install_items`. Grok always upserts `grok/.grok/base.toml` into live `~/.grok/config.toml`, then upserts `grok/.grok/overlays/<profile>.toml` when that overlay exists (Grok-only settings, e.g. `wsl-work` pins org Bedrock; personal profiles have none). The overlay wins on conflict. MCP comes from the profile's `mcp:` block, not the overlay. Idempotent — already-installed items and correct links are no-ops; new items get installed. Binaries are not upgraded: an item whose command is on `PATH` counts as installed. **Removed profile items are not uninstalled by reconcile** (add-only), so package-manager packages stay until you remove them yourself.
 
-Residue from **retired** tools (paths we used to create) is handled separately by **tombstones** — `apply_tombstones` runs on every `dot update` and removes paths listed in `tombstones.yaml` if they still exist. See [tombstones.md](tombstones.md).
+Residue from **retired** tools (paths we used to create) is handled separately by **tombstones** — `apply_tombstones` runs on every `dot self update` and removes paths listed in `tombstones.yaml` if they still exist. See [tombstones.md](tombstones.md).
 
-If no profile is active (e.g. you used Manual mode), `dot update` skips item reconciliation entirely — it still pulls dotfiles, updates submodules, applies tombstones, and refreshes AI configs.
+If no profile is active (e.g. you used Manual mode), `dot self update` skips item reconciliation entirely — it still pulls dotfiles, updates submodules, applies tombstones, and refreshes AI configs.
 
 ## Unattended install
 
-`./install.sh --profile <name>` runs the core config and then that profile with no picker, for provisioning tools such as Ansible. With no terminal it never prompts. Re-running it is safe: installed tools are skipped, links that are already right are left alone, and `.active-profile` is rewritten. It exits non-zero if the profile is unknown, its `requires:` fail, or any item failed ("Dotfiles setup finished with failures").
+`./install.sh --profile <name>` runs the core config and then that profile with no picker, for provisioning tools such as Ansible. With no terminal it never prompts. Re-running it is safe: installed tools are skipped, links that are already right are left alone, and `.active-profile` is rewritten. It exits non-zero if the profile is unknown, its `requires:` fail, or any item failed. `dot self install --dry-run --profile <name>` shows the plan first.
 
 With no terminal, the `git-config` extra only links `~/.gitconfig` and leaves `~/.gitconfig.local` as it is, so the provisioner writes that file first. A profile without the `ssh-config` extra skips the `.ssh` submodule.
 
@@ -141,17 +141,17 @@ Useful for: ad-hoc installs, recovery, experimenting before committing to a prof
 ## Switching profiles
 
 ```bash
-dot profile list                  # show profiles with compat/active markers
-dot profile show                  # print the currently active profile
-dot profile use <name>            # switch active profile + reconcile
+dot self profile list             # show profiles with compat/active markers
+dot self profile show             # print the currently active profile
+dot self profile use <name>       # switch active profile + reconcile
 ```
 
-`dot profile use` aborts if the requested profile's `requires:` aren't met on the host. There's no `dot profile save` — profiles are hand-authored by intent.
+`dot self profile use` aborts if the requested profile's `requires:` aren't met on the host. There's no `dot self profile save` — profiles are hand-authored by intent.
 
 ## Cross-references
 
 - Manifest schema: [docs/manifest.md](manifest.md)
-- Predicate definitions: `scripts/predicates.sh`
-- Profile installer: `scripts/lib/core.sh:install_from_profile`
-- Profile picker: `scripts/lib/core.sh:select_profile`
-- Drift reconciliation: `dot.sh:reconcile_profile`
+- Predicate definitions: `cli/src/dotcli/engine/host.py`
+- Profile installer: `cli/src/dotcli/engine/machine.py:install_profile`
+- Profile picker: `cli/src/dotcli/engine/machine.py:pick_profile`
+- Drift reconciliation: `cli/src/dotcli/engine/update.py:reconcile_profile`

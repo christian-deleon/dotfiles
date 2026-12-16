@@ -18,7 +18,7 @@ ai/skills/<name>/
 
 Each enabled harness's installer links every skill dir into its own tree: `~/.grok/skills/<name>`, `~/.config/opencode/skills/<name>`, `~/.claude/skills/<name>`, `~/.gemini/config/skills/<name>`. The same `SKILL.md` serves all of them. OpenCode also reads `~/.claude/skills`; duplicates resolve to the same files.
 
-**Machine-only skills** (e.g. work-only workflows) go in the private submodule at `~/.dotfiles/agent-files/env/<env>/skills/<name>/` instead. `dot agent env link` links them; see [docs/dot-agent.md](../../../docs/dot-agent.md).
+**Machine-only skills** (e.g. work-only workflows) go in the private submodule at `~/.dotfiles/agent-files/env/<env>/skills/<name>/` instead. `dot ai env link` links them; see [docs/dot-agent.md](../../../docs/dot-agent.md).
 
 Directory name **must** match the `name` field in frontmatter, lowercase + digits + hyphens, max 64 chars. OpenCode enforces `^[a-z0-9]+(-[a-z0-9]+)*$`. Grok normalizes spaces and underscores to hyphens if you omit `name` (it then uses the directory name).
 
@@ -179,4 +179,4 @@ If you update the description, stay under OpenCode's 1,024-char cap. The install
 
 ## When the skill is done
 
-Body edits are live via symlink. New skills: `dot update`. Restart the session if you changed a skill *description*.
+Body edits are live via symlink. New skills: `dot self update`. Restart the session if you changed a skill *description*.

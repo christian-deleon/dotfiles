@@ -16,7 +16,9 @@ CONTEXT = {"help_option_names": ["-h", "--help"], "max_content_width": 100}
 # Groups load on first use, so a hook calling `dot agent title` never imports the installer.
 GROUPS: dict[str, str] = {
     "ai": "dotcli.commands.ai:group",
+    "brew": "dotcli.commands.brew:group",
     "self": "dotcli.commands.self_:group",
+    "theme": "dotcli.commands.theme:group",
 }
 
 
@@ -24,18 +26,27 @@ class DotGroup(click.Group):
     """A group whose subcommands can load on demand.
 
     Run bare, it shows its menu (see ``run``). ``lazy`` maps subcommand names to
-    ``module:attribute`` paths imported on demand.
+    ``module:attribute`` paths imported on demand; ``aliases`` maps short names, left
+    out of the menu, to subcommands.
     """
 
-    def __init__(self, *args: Any, lazy: Mapping[str, str] | None = None, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        *args: Any,
+        lazy: Mapping[str, str] | None = None,
+        aliases: Mapping[str, str] | None = None,
+        **kwargs: Any,
+    ) -> None:
         kwargs.setdefault("context_settings", CONTEXT)
         super().__init__(*args, **kwargs)
         self._lazy = dict(lazy or {})
+        self._aliases = dict(aliases or {})
 
     def list_commands(self, ctx: click.Context) -> list[str]:
         return sorted({*super().list_commands(ctx), *self._lazy})
 
     def get_command(self, ctx: click.Context, cmd_name: str) -> click.Command | None:
+        cmd_name = self._aliases.get(cmd_name, cmd_name)
         if cmd_name in self._lazy and cmd_name not in self.commands:
             module, _, attr = self._lazy[cmd_name].partition(":")
             command = getattr(importlib.import_module(module), attr)

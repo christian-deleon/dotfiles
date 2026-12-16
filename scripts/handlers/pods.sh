@@ -1,6 +1,6 @@
 #!/bin/bash
 # Pods handler — referenced from manifest.yaml.
-# Sourced by scripts/lib.sh. Uses helpers: _info, _success, _warn.
+# Run by scripts/handler-run.sh. Uses helpers from scripts/handler-lib.sh: _info, _success, _warn.
 #
 # Pods' auto connect and its away-from-ear battery read BLE adverts through
 # BlueZ's advertisement monitor, which only exists with Experimental = true.

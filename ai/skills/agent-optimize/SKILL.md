@@ -173,9 +173,9 @@ Empty table → "Nothing durable to capture" and stop. That is success.
 |---|---|
 | Project file already in the repo | Done; user commits if they want |
 | Global body-only skill/rule (already symlinked) | Live; no install |
-| **New** global skill/rule/agent path | Remind: `dot update` |
+| **New** global skill/rule/agent path | Remind: `dot self update` |
 | Global skill **description** change | Restart session so catalogs reload |
-| MCP template | `dot mcp-regen` |
+| MCP template | `dot ai mcp` |
 
 Commit by the `git-flow` rule.
 

@@ -83,24 +83,6 @@ def resolve(manifest: Manifest, name: str) -> str | None:
     return None
 
 
-def _check_root(root: str) -> Path | None:
-    match root:
-        case "apps":
-            return Path("/Applications")
-        case "xdg_config":
-            return paths.xdg_config()
-        case "xdg_data":
-            return paths.xdg_data()
-        case "xdg_state":
-            return paths.xdg_state()
-        case "xdg_cache":
-            return paths.xdg_cache()
-        case "home":
-            return Path.home()
-        case _:
-            return None
-
-
 def item_present(item: Item) -> bool:
     """Its command is on PATH (release installs' bin dir included), or its
     ``install.check`` path exists."""
@@ -112,7 +94,7 @@ def item_present(item: Item) -> bool:
     if not check:
         return False
     root_name, _, rel = check.partition(":")
-    root = _check_root(root_name)
+    root = paths.named_root(root_name)
     return root is not None and (root / rel).exists()
 
 

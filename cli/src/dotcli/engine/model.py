@@ -8,6 +8,7 @@ and returns what it could read, so ``dot self check`` can report all files at on
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -263,6 +264,20 @@ def _release(data: dict[str, object], s: _Schema, prefix: str) -> Release:
         arch=s.string_map(data, "arch", prefix),
         auto_update=auto_update,
     )
+
+
+def parse_release(text: str, src: str = "release spec") -> Release:
+    """A release spec given as JSON, checked like a manifest ``install.release``."""
+    schema = _Schema(src)
+    try:
+        value: object = json.loads(text)
+    except ValueError as err:
+        raise DotError(f"{src}: not JSON: {err}") from err
+    data = schema.mapping(value, "release")
+    spec = _release(data, schema, "") if data is not None else Release()
+    if schema.errors:
+        raise DotError("\n".join(schema.errors))
+    return spec
 
 
 def _install(data: dict[str, object], s: _Schema, prefix: str) -> Install:

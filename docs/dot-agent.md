@@ -1,11 +1,11 @@
-# Dot Agent (`dot agent`)
+# Agent-file overlays (`dot agent`, `dot ai env`)
 
-> **Not the `agent-files` skill.** This doc covers the `dot agent` CLI and the
+> **Not the `agent-files` skill.** This doc covers `dot agent`, `dot ai env` and the
 > private `agent-files/` submodule (per-project / per-env AGENTS.md overlays).
 > For authoring skills/agents/rules under `~/.dotfiles/ai/`, use the
 > **`agent-files` skill** and [ai.md](ai.md).
 
-`dot agent` manages two kinds of overlay agent files sourced from the private `agent-files` submodule. The submodule is namespaced:
+`dot agent` (per-project) and `dot ai env` (per-env) manage two kinds of overlay agent files sourced from the private `agent-files` submodule. The submodule is namespaced:
 
 ```
 agent-files/
@@ -15,13 +15,13 @@ agent-files/
   env/<env-name>/mcp.json             # per-env MCP overlay (merged onto the roster)
 ```
 
-Commits inside the submodule are made automatically with a generated message; **push is always manual** (`cd ~/.dotfiles/agent-files && git push`) so remote sync stays an explicit decision. Once you bump the pointer, `git push` in `~/.dotfiles` pushes the submodule commits first (`push.recurseSubmodules=on-demand`, set repo-locally by the installer and `dot update`). If the parent still reaches origin ahead of the submodule (e.g. pushed from a machine without that setting), `dot update` elsewhere warns "recorded commit … is not on origin/main" instead of silently missing the new skill or overlay.
+Commits inside the submodule are made automatically with a generated message; **push is always manual** (`cd ~/.dotfiles/agent-files && git push`) so remote sync stays an explicit decision. Once you bump the pointer, `git push` in `~/.dotfiles` pushes the submodule commits first (`push.recurseSubmodules=on-demand`, set repo-locally by the installer and `dot self update`). If the parent still reaches origin ahead of the submodule (e.g. pushed from a machine without that setting), `dot self update` elsewhere warns "recorded commit … is not on origin/main" instead of silently missing the new skill or overlay.
 
-The implementation for both scopes lives in `scripts/dot/agent.sh` (`manage_agent_files`, `agent_*`, `agent_env_*` helpers) — sourced by `dot.sh`.
+Per-project is bash in `scripts/dot/agent.sh` (`manage_agent_files` and `agent_*` helpers), which `dot.sh` runs through `scripts/handler-run.sh` for `dot agent …`; `bin/dot` has no `agent` group yet, so call it as `~/.dotfiles/dot.sh agent …` when `dot` on `PATH` is `bin/dot`. Per-env is Python in `cli/src/dotcli/ai/env.py`.
 
 ## Submodule lazy-init
 
-`agent-files` is intentionally not initialized by the installer or by `dot update` — it's lazy-initialized the first time a `dot agent` subcommand needs it, and `dot update` only refreshes it if it's already initialized (over the shared SSH connection, see [architecture.md](architecture.md#network-and-1password)). This keeps locked-down machines (no SSH access to the private repo) working without errors.
+`agent-files` is intentionally not initialized by the installer or by `dot self update` — it's lazy-initialized the first time a `dot agent` or `dot ai env` subcommand needs it, and `dot self update` only refreshes it if it's already initialized (over the shared SSH connection, see [architecture.md](architecture.md#network-and-1password)). This keeps locked-down machines (no SSH access to the private repo) working without errors.
 
 ## Per-project — `dot agent link`
 
@@ -50,7 +50,7 @@ A leftover managed `CLAUDE.md → AGENTS.md` hop in the worktree is removed. Unt
 
 **Worktree removal** — no cleanup needed. Symlinks live inside the worktree dir, so `wto close` / `git worktree remove` takes them with the directory.
 
-## Per-env — `dot agent env link`
+## Per-env — `dot ai env link`
 
 For environment-scoped context that isn't tied to a single project — e.g. "this machine is a locked-down WSL VM behind a corp proxy." Content lives in `agent-files/env/<env-name>/AGENTS.md` and is linked straight into each enabled harness's user instructions file:
 
@@ -59,9 +59,9 @@ For environment-scoped context that isn't tied to a single project — e.g. "thi
 - `~/.claude/CLAUDE.md` (Claude Code)
 - `~/.gemini/config/AGENTS.md` (Antigravity CLI)
 
-Only enabled harnesses (`ai_harness_enabled`, see [architecture.md](architecture.md#ai-config-ai)) get a link or a parent `mkdir`, so `~/.claude` is never created on a profile without Claude.
+Only enabled harnesses (`ai/harness.py`, see [architecture.md](architecture.md#ai-config-ai)) get a link or a parent `mkdir`, so `~/.claude` is never created on a profile without Claude.
 
-`dot agent env link <name>` flow:
+`dot ai env link <name>` flow:
 
 1. Lazy-init submodule.
 2. If `env/<name>/AGENTS.md` doesn't exist: migrate the first existing target file we find, else create an empty stub with a header comment. Either way, commit in the submodule.
@@ -69,12 +69,12 @@ Only enabled harnesses (`ai_harness_enabled`, see [architecture.md](architecture
 4. Drop symlinks at every enabled target → `agent-files/env/<name>/AGENTS.md` (one source, N symlinks).
 5. Symlink each `env/<name>/skills/<skill>/` (one with a `SKILL.md`) into each enabled harness's skills dir (`~/.grok/skills/`, `~/.config/opencode/skills/`, `~/.claude/skills/`, `~/.gemini/config/skills/`). Links from a previously linked env are dropped first. A same-named skill from `ai/skills/` wins and the env one is skipped with a warning.
 
-`dot agent env link` (no arg) re-links the currently linked env — derives the name from the existing symlink, so it's a safe no-op refresh. `dot update` runs `agent_env_refresh` after reconciling the profile: it re-links the current env's targets and skills and removes legacy hops, so a skill added to the submodule or a harness added to the profile shows up on the next update. `clean_ai_symlinks` only removes links into `ai/`, so env skill links survive it.
+`dot ai env link` (no arg) re-links the currently linked env — derives the name from the existing symlink, so it's a safe no-op refresh. `dot self update` runs `env.refresh` after reconciling the profile: it re-links the current env's targets and skills and removes legacy hops, so a skill added to the submodule or a harness added to the profile shows up on the next update. `clean_ai_symlinks` only removes links into `ai/`, so env skill links survive it.
 
-`dot agent env status` lists every harness's target, marking ones whose harness is not enabled ("harness not enabled") and leftover hops ("legacy hop").
+`dot ai env status` lists every harness's target, marking ones whose harness is not enabled ("harness not enabled") and leftover hops ("legacy hop").
 
 Use env skills for workflows that only make sense on one machine (e.g. a GitLab MR skill on the work box). Author them like any skill — see the `agent-files` skill — but keep them in the private submodule, not `ai/skills/`.
 
 `env/<name>/mcp.json` is optional and is not symlinked. When this env is the one linked into a harness, `generate_mcp_configs` deep-merges it onto `ai/mcp-servers.json.tpl` before the profile's `mcp:` block is applied (`env` and `headers` merge key by key; only servers the roster already defines are kept). Use it for hosts, credential commands, and anything else that must not be in the public repo. Tokens stay in `~/.localrc`; point a `*_COMMAND` at them instead of pasting the secret into `mcp.json`.
 
-**The symlinks themselves are the state.** No `.localrc` flag, no marker file — `dot agent env status` resolves the symlinks to report which env is active. To opt out: `dot agent env unlink`.
+**The symlinks themselves are the state.** No `.localrc` flag, no marker file — `dot ai env status` resolves the symlinks to report which env is active. To opt out: `dot ai env unlink`.

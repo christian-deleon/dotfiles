@@ -52,6 +52,25 @@ def xdg_cache() -> Path:
     return _xdg("XDG_CACHE_HOME", ".cache")
 
 
+def named_root(name: str) -> Path | None:
+    """The directory an ``install.check`` or tombstone root name stands for."""
+    match name:
+        case "apps":
+            return Path("/Applications")
+        case "xdg_config":
+            return xdg_config()
+        case "xdg_data":
+            return xdg_data()
+        case "xdg_state":
+            return xdg_state()
+        case "xdg_cache":
+            return xdg_cache()
+        case "home":
+            return Path.home()
+        case _:
+            return None
+
+
 def bin_dir() -> Path:
     value = os.environ.get("DOTFILES_BIN_DIR")
     return Path(value) if value else Path.home() / ".local/bin"
@@ -60,6 +79,12 @@ def bin_dir() -> Path:
 def state_dir() -> Path:
     """dot's own state; ``dotfiles`` keeps the paths earlier versions wrote."""
     return xdg_state() / "dotfiles"
+
+
+def backup_dir() -> Path:
+    """Where files are copied before dot replaces them."""
+    value = os.environ.get("BACKUP_DIR")
+    return Path(value) if value else Path.home() / "dotfiles_backup"
 
 
 def localrc() -> Path:

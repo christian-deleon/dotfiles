@@ -4,22 +4,22 @@ Personal dotfiles for macOS, Linux (including [Omarchy](https://omarchy.org/) an
 
 ## Install
 
-Clone over HTTPS. On a fresh machine the 1Password SSH agent isn't set up yet, so an SSH clone would fail, and there is no need to switch later: `dot update` keeps fetching over HTTPS and sets an SSH push URL, so only pushes need the SSH key.
+Clone over HTTPS. On a fresh machine the 1Password SSH agent isn't set up yet, so an SSH clone would fail, and there is no need to switch later: `dot self update` keeps fetching over HTTPS and sets an SSH push URL, so only pushes need the SSH key.
 
 ```bash
 git clone https://github.com/christian-deleon/dotfiles.git ~/.dotfiles
 cd ~/.dotfiles
-./install.sh          # bare-minimum core, then pickers for everything else
+./install.sh          # sets up uv and the dot CLI, then core config and pickers
 ```
 
 For provisioning tools with no terminal, `./install.sh --profile <name>` installs that profile without the picker. It is safe to run again; see [docs/profiles.md](docs/profiles.md#unattended-install).
 
-Only the bare minimum runs unconditionally — shell config and the `dot` CLI. Then you pick:
+`install.sh` needs only git and curl: it installs [uv](https://docs.astral.sh/uv/), links `~/.local/bin/dot` to `bin/dot` (the Python CLI in `cli/`), and hands over to `dot self install`. Only the bare minimum runs unconditionally — shell config and the `dot` CLI. Then you pick:
 
 - **A profile** — a curated, hand-authored set of tools + configs for a specific machine context (`omarchy-personal`, `wsl-personal`, `wsl-work`, `macos-personal`, `dev-server`, …). Only profiles whose `requires:` predicates pass on the host appear in the picker.
 - **Manual selection** — ad-hoc picker of core extras + individual items from `manifest.yaml`. Use this on a brand-new machine type, then author a profile when you're ready to reproduce it elsewhere.
 
-On `dot update`, the active profile is reconciled (missing items get installed; profile reconcile is add-only). Residue from *retired* tools is cleaned via [`tombstones.yaml`](tombstones.yaml) — see [docs/tombstones.md](docs/tombstones.md).
+On `dot self update`, the active profile is reconciled (missing items get installed; profile reconcile is add-only). Residue from *retired* tools is cleaned via [`tombstones.yaml`](tombstones.yaml) — see [docs/tombstones.md](docs/tombstones.md).
 
 If `op` (1Password CLI) is missing, MCP servers that need secrets are skipped automatically; the keyless ones still install.
 
@@ -28,19 +28,23 @@ On a headless host without the 1Password app, put a service account token in `~/
 ## `dot` CLI
 
 ```bash
-dot edit                       # Open dotfiles in $EDITOR
-dot update                     # Pull, update submodules, clean up, reconcile profile, refresh AI
-dot install                    # Interactive: pick a profile or items manually
-dot install <name>...          # Install one or more items directly (binary + config for bundles)
-dot profile list               # Show profiles with compatibility / active markers
-dot profile show               # Print the currently active profile
-dot profile use <name>         # Switch active profile and run reconciliation
-dot mcp-regen                  # Rewrite every enabled AI harness's MCP servers from the profile
+dot self edit                  # Open dotfiles in $EDITOR
+dot self update [--dry-run]    # Pull, update submodules, clean up, reconcile profile, refresh AI
+dot self install               # Interactive: pick a profile or items manually
+dot self install <name>...     # Install one or more items directly (binary + config for bundles)
+dot self install --dry-run     # Show the install plan for the active profile (or given items)
+dot self profile list          # Show profiles with compatibility / active markers
+dot self profile show          # Print the currently active profile
+dot self profile use <name>    # Switch active profile and run reconciliation
+dot self doctor                # Read-only report: uv, dot link, profile, 1Password, sandbox policy
+dot self aliases [query]       # Browse aliases and functions with fzf; Enter copies the name
+dot ai tool [TOOL]             # Pick the AI CLI that tav, wtc and wta launch
+dot ai mcp                     # Rewrite every enabled AI harness's MCP servers from the profile
+dot ai env link <name>         # Symlink per-environment AGENTS.md into each AI harness
+dot ai env unlink|list|status
 dot agent link [name]          # Symlink per-project AGENTS.md (private overlay submodule)
 dot agent unlink               # Remove the per-project symlinks
 dot agent list|status|update   # List projects / show cwd state / pull latest agent-files
-dot agent env link <name>      # Symlink per-environment AGENTS.md into each AI harness
-dot agent env unlink|list|status
 dot theme add <url>            # Add an Omarchy theme submodule
 dot theme list                 # List installed Omarchy themes
 dot theme update               # Pull latest from all theme submodules
@@ -48,7 +52,7 @@ dot brew bundle <profile>      # macOS: install Homebrew packages (home/work)
 dot brew save <profile>        # macOS: save current Homebrew packages
 ```
 
-In an interactive shell, `dot update` also reloads your aliases, functions and completions, so new ones work without opening a new terminal. Changes to the environment, prompt or history settings still need a new shell.
+In an interactive shell, `dot self update` also reloads your aliases, functions and completions, so new ones work without opening a new terminal. Changes to the environment, prompt or history settings still need a new shell.
 
 ### Agent files (`dot agent`)
 
@@ -56,11 +60,11 @@ Two scopes of overlay agent files, sourced from the private `agent-files` submod
 
 **Per-project — `dot agent link`.** For projects where `AGENTS.md` can't be committed and `.gitignore` can't be modified. Content lives in `agent-files/projects/<project>/AGENTS.md`; the project gets a symlink excluded via the shared `.git/info/exclude`. An untracked leftover `CLAUDE.md` is migrated to `AGENTS.md`. `wtc` links every new session folder automatically.
 
-**Per-environment — `dot agent env link <name>`.** For machine- or environment-scoped context. Content lives in `agent-files/env/<env>/AGENTS.md` and is symlinked into the user instructions file of each AI harness on the machine (`~/.claude/CLAUDE.md`, `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.gemini/config/AGENTS.md`). Machine-only skills in `agent-files/env/<env>/skills/` link into each harness's skills dir. The symlinks themselves are the state. Opt out with `dot agent env unlink`.
+**Per-environment — `dot ai env link <name>`.** For machine- or environment-scoped context. Content lives in `agent-files/env/<env>/AGENTS.md` and is symlinked into the user instructions file of each AI harness on the machine (`~/.claude/CLAUDE.md`, `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.gemini/config/AGENTS.md`). Machine-only skills in `agent-files/env/<env>/skills/` link into each harness's skills dir. The symlinks themselves are the state. Opt out with `dot ai env unlink`.
 
 ## Lumos
 
-Interactive Bash 5+ shells load [Lumos](https://github.com/christian-deleon/lumos), a native Rust Readline plugin (`enable -f ~/.local/bin/lumos.so` or `~/.local/lib/lumos/lumos.so`) loaded at the end of `.commonrc` and auto-updated from GitHub Releases during `dot update`. Everything runs in-process with zero external dependencies and sub-0.05 ms redraws while keeping stock Readline, Starship, and Bash completions intact.
+Interactive Bash 5+ shells load [Lumos](https://github.com/christian-deleon/lumos), a native Rust Readline plugin (`enable -f ~/.local/bin/lumos.so` or `~/.local/lib/lumos/lumos.so`) loaded at the end of `.commonrc` and auto-updated from GitHub Releases during `dot self update`. Everything runs in-process with zero external dependencies and sub-0.05 ms redraws while keeping stock Readline, Starship, and Bash completions intact.
 
 - **Ghost & inline fuzzy suggestions** — frecency-ranked ghost autosuggestions across history, commands, subcommands, and paths. When no exact prefix matches, inline fuzzy matching (`kugesec` or `ku g sec` → `→ kubectl get secrets`) searches history, built-in CLI catalogs, and cached `--help` trees.
 - **Native inline fuzzy pickers** — `Ctrl+R` opens a pure-Rust inline drawer below the prompt (pre-filled from the current line, syntax-highlighted, with repo/directory scoping, sort toggles, catalog mode, and atomic history deletion); `Tab` opens a native completion picker when multiple candidates match; `Shift+Tab` fuzzy-searches multi-level `--help` subcommand trees with live streaming discovery.
@@ -102,11 +106,11 @@ cd ~/.dotfiles && ./install.sh
 
 ## Working on this repo
 
-`~/.dotfiles` is the production copy that everything links to, so nothing is edited there. Changes are made in [`wto`](bin/wto) worktrees of a second clone in your projects folder, one branch each, and go live when they land on `main` and `dot update` pulls them in. `dot` and `install.sh` refuse to run from a worktree; `bash scripts/check.sh` runs anywhere. Details in [docs/architecture.md](docs/architecture.md#production-checkout-and-worktrees).
+`~/.dotfiles` is the production copy that everything links to, so nothing is edited there. Changes are made in [`wto`](bin/wto) worktrees of a second clone in your projects folder, one branch each, and go live when they land on `main` and `dot self update` pulls them in. `install.sh` refuses to run from a worktree, and a worktree's `bin/dot` acts on that worktree (try it with a scratch `HOME`); `bash scripts/check.sh` runs anywhere. Details in [docs/architecture.md](docs/architecture.md#production-checkout-and-worktrees).
 
 ## App Configs
 
-App configs (`~/.config/`) are mostly managed via [GNU Stow](https://www.gnu.org/software/stow/) + [omadot](https://github.com/tomhayes/omadot). Stow packages must be **declared in `manifest.yaml`** (`config.type: stow`) — the installer does not auto-discover them from the filesystem. Profiles (or `dot install <name>`) select which items to install.
+App configs (`~/.config/`) are mostly managed via [GNU Stow](https://www.gnu.org/software/stow/) + [omadot](https://github.com/tomhayes/omadot). Stow packages must be **declared in `manifest.yaml`** (`config.type: stow`) — the installer does not auto-discover them from the filesystem. Profiles (or `dot self install <name>`) select which items to install.
 
 `hypr` and `omarchy` are the exception: Omarchy owns `~/.config/hypr` and `~/.config/omarchy`. This repo only copies personal overlays in (see [docs/architecture.md](docs/architecture.md)). Do not `omadot put hypr` or `omadot put omarchy`.
 
@@ -117,7 +121,7 @@ mkdir -p <package>/.config/<package>/
 # ...edit files in <package>/.config/<package>/...
 # add <package> to manifest.yaml with config.type: stow (and to profiles as needed)
 git add <package> manifest.yaml profiles/ && git commit
-# after it lands on main and `dot update` pulls it:
+# after it lands on main and `dot self update` pulls it:
 omadot put <package>     # creates symlink ~/.config/<package> -> ~/.dotfiles/<package>/.config/<package>
 ```
 
@@ -127,11 +131,11 @@ omadot put <package>     # creates symlink ~/.config/<package> -> ~/.dotfiles/<p
 mkdir -p <package>/.config && cp -r ~/.config/<package> <package>/.config/   # in a worktree
 # add manifest + profile entries if this is a new item
 git add <package> manifest.yaml profiles/ && git commit
-# after it lands on main and `dot update` pulls it:
+# after it lands on main and `dot self update` pulls it:
 omadot put <package>     # replace original with symlink to dotfiles
 ```
 
-Stale `~/.config/<pkg>` symlinks from packages that have since been dropped are cleaned automatically on every `./install.sh` and `dot update`. Non-stow residue (script installs, XDG data/cache, home files) is declared in `tombstones.yaml` and removed by the same entry points.
+Stale `~/.config/<pkg>` symlinks from packages that have since been dropped are cleaned automatically on every `./install.sh` and `dot self update`. Non-stow residue (script installs, XDG data/cache, home files) is declared in `tombstones.yaml` and removed by the same entry points.
 
 ## AI Config
 
@@ -142,9 +146,9 @@ Skills, agents, rules, hooks, and the MCP roster live once in `ai/` and feed fou
 - **OpenCode** — skills symlink into `~/.config/opencode/skills/`; agents, rules, and MCP are generated into `opencode.json`. Personal Bedrock ARNs use `{env:BEDROCK_AWS_ACCOUNT_ID}`; work GovCloud uses `WORK_BEDROCK_API_KEY` (not the personal `/connect` key). Aliases: `oc`, `oca`.
 - **Antigravity CLI** (`agy`) — installed to `~/.local/bin` without touching shell rc files; skills and agents land in `~/.gemini/config/`, rules are written there with an `always_on` trigger, hooks merge into `hooks.json`, MCP into `mcp_config.json`. Aliases: `ag`, `aga`.
 - **Models per job** — `ai/models.yaml` picks each harness's model and effort for planning, implementing, reviewing, small changes, and monitoring. The planner, implementer, reviewer and monitor subagents and `wtc` sessions use it; a profile can override it for one machine.
-- **MCP servers** — defined once in `ai/mcp-servers.json.tpl`, switched on per machine by the profile's `mcp:` block. A linked env may add `agent-files/env/<name>/mcp.json` for hosts and credential commands that stay out of this repo. 1Password secrets are injected only for enabled servers. `dot mcp-regen` rewrites every harness.
+- **MCP servers** — defined once in `ai/mcp-servers.json.tpl`, switched on per machine by the profile's `mcp:` block. A linked env may add `agent-files/env/<name>/mcp.json` for hosts and credential commands that stay out of this repo. 1Password secrets are injected only for enabled servers. `dot ai mcp` rewrites every harness.
 
-`dot update` re-links every harness on the profile. See [docs/ai.md](docs/ai.md).
+`dot self update` re-links every harness on the profile. See [docs/ai.md](docs/ai.md).
 
 **Coordinating worktree sessions.** `wtc` starts an agent session in a new worktree folder with a generated name, on the latest default branch; the session names its branch once the work is clear, and the tmux window shows that branch. `wto ls` lists every worktree with its git state, whether its agent is working, idle or blocked, and the model it runs; `wto claim` hands out shared resources. Sessions finish with `/closeout`; `/onboard` records a project's own rules. See [docs/ai.md](docs/ai.md#worktree-sessions).
 
@@ -160,7 +164,7 @@ Every item the repo knows about — tools, configs, bundles, handlers — is dec
 - [Profiles](docs/profiles.md) — curated per-machine install sets
 - [Tombstones](docs/tombstones.md) — desired-state absences for retired tools
 - [AI config](docs/ai.md) — skills, agents, rules, MCP for Claude Code, Grok, OpenCode, and Antigravity
-- [Dot agent overlays](docs/dot-agent.md) — per-project and per-env AGENTS.md via `dot agent`
+- [Dot agent overlays](docs/dot-agent.md) — per-project and per-env AGENTS.md via `dot agent` and `dot ai env`
 - [Functions reference](docs/functions.md)
 - [Aliases reference](docs/aliases.md)
 - [Shell style](docs/shell-style.md) — bash conventions for this repo

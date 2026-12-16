@@ -129,7 +129,7 @@ unknowns ("suspected — not confirmed") rather than guessing.
 
 - Cwd must be inside the target git repo (project is resolved from cwd).
 - `$AI_TOOL` / `$AI_TOOL_RESUME` must be set, in the environment or in
-  `~/.localrc` (else `wto new` errors — tell the user to run `dot ai-tool`).
+  `~/.localrc` (else `wto new` errors — tell the user to run `dot ai tool`).
 
 ### 3. Run `wto new` yourself (once, or once per task)
 

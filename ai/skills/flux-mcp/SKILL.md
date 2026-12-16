@@ -11,7 +11,7 @@ This skill governs the **MCP server**. For authoring Flux manifests (HelmRelease
 
 ## If the MCP server is not enabled
 
-If `mcp__flux__*` tools are not available, **stop and ask the user to enable the `flux` MCP server** before proceeding. Do not fall back to running `flux`/`kubectl` via Bash. It ships disabled by default (like `kubernetes` and `grafana`); the user enables it per session. The binary is `flux-operator-mcp` — if the server fails to start, the binary may not be installed (`dot install flux-operator-mcp`).
+If `mcp__flux__*` tools are not available, **stop and ask the user to enable the `flux` MCP server** before proceeding. Do not fall back to running `flux`/`kubectl` via Bash. It ships disabled by default (like `kubernetes` and `grafana`); the user enables it per session. The binary is `flux-operator-mcp` — if the server fails to start, the binary may not be installed (`dot self install flux-operator-mcp`).
 
 ## The tools
 

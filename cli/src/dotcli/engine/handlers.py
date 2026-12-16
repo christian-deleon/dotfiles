@@ -1,15 +1,20 @@
-"""Where ``config.handler`` and ``post_install`` names are implemented.
+"""Where ``config.handler`` and ``post_install`` names are implemented, and running them.
 
 A name in PYTHON_HANDLERS runs in-process; any other must be a function defined in
-scripts/handlers/*.sh.
+scripts/handlers/*.sh, run through scripts/handler-run.sh.
 """
 
 from __future__ import annotations
 
 import importlib
+import os
 import re
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
+
+from dotcli.core import changes, paths, proc, ui
+from dotcli.core.errors import DotError
 
 
 def _python(module: str, attr: str) -> Callable[[], object]:
@@ -36,23 +41,62 @@ _DEFINITION = re.compile(
 )
 
 
-def run_once(name: str) -> None:
-    """Run a handler unless it already ran in this process, however many items or
-    callers name it."""
-    if name in _ran:
-        return
-    _ran.add(name)
-    PYTHON_HANDLERS[name]()
+def bash_handlers(root: Path) -> dict[str, Path]:
+    """Functions defined at the start of a line in scripts/handlers/*.sh, and their
+    file; the first file in name order wins."""
+    found: dict[str, Path] = {}
+    for script in sorted((root / "scripts" / "handlers").glob("*.sh")):
+        for match in _DEFINITION.finditer(script.read_text(errors="replace")):
+            found.setdefault(match.group(1) or match.group(2), script)
+    return found
 
 
 def bash_functions(root: Path) -> set[str]:
-    """Functions defined at the start of a line in scripts/handlers/*.sh."""
-    found: set[str] = set()
-    for script in sorted((root / "scripts" / "handlers").glob("*.sh")):
-        for match in _DEFINITION.finditer(script.read_text(errors="replace")):
-            found.add(match.group(1) or match.group(2))
-    return found
+    return set(bash_handlers(root))
 
 
 def defined(name: str, bash: set[str]) -> bool:
     return name in PYTHON_HANDLERS or name in bash
+
+
+def ran(name: str) -> bool:
+    return name in _ran
+
+
+def run_bash(root: Path, file: Path, function: str, *args: str) -> bool:
+    """Run one bash handler function; the changes it notes join this run's."""
+    fd, name = tempfile.mkstemp(prefix="dot-changes.")
+    os.close(fd)
+    changes_file = Path(name)
+    env = {"DOTFILES_DIR": str(root), changes.CHANGES_FILE: str(changes_file)}
+    try:
+        code = proc.run(
+            ["bash", root / "scripts" / "handler-run.sh", file, function, *args],
+            env=env,
+            check=False,
+        )
+        changes.RECORDER.read_file(changes_file)
+    finally:
+        changes_file.unlink(missing_ok=True)
+    return code == 0
+
+
+def run_once(name: str, *, root: Path | None = None) -> bool:
+    """Run a handler unless it already ran in this process, however many items or
+    callers name it. False when it fails or is not defined anywhere."""
+    if name in _ran:
+        return True
+    _ran.add(name)
+    if name in PYTHON_HANDLERS:
+        try:
+            PYTHON_HANDLERS[name]()
+        except DotError as err:
+            ui.warn(err.message)
+            return False
+        return True
+    root = root or paths.dotfiles_dir()
+    file = bash_handlers(root).get(name)
+    if file is None:
+        ui.warn(f"Handler function not defined: {name}")
+        return False
+    return run_bash(root, file, name)

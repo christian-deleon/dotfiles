@@ -74,7 +74,7 @@ fi
 - Brewfiles: `Brewfile-profile` (`Brewfile-home`)
 
 **Functions:**
-- Descriptive names: `update_dotfiles()`, `install_items()`
+- Descriptive names: `install_hypr_config()`, `install_cargo_config()`
 - Kubernetes prefix: `k*` (`kcs`, `kn`, `kl`, `ke`, `kdp`)
 - Git prefix: `g*` (`gc`, `gcb`)
 - Many support fzf when called without arguments

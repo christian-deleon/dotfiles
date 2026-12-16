@@ -10,7 +10,7 @@
 # from `agy models`) to `agy --model`.
 #
 # A profile's `models:` block takes the same shape and replaces an entry for
-# one job and harness on that machine. Run `dot update` after editing.
+# one job and harness on that machine. Run `dot self update` after editing.
 
 plan:
   claude: { model: opus, effort: xhigh }

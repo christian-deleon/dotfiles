@@ -19,7 +19,5 @@ elif command -v apt-get &>/dev/null; then
 else
     # The latest release binary, checksum-verified, into the user bin dir.
     DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-    # shellcheck disable=SC1091
-    source "$DOTFILES_DIR/scripts/lib.sh"
-    release_install_spec --force gum '{"repo":"charmbracelet/gum","asset":"gum_{version}_{os}_{arch}.tar.gz","sums":"checksums.txt","os":{"linux":"Linux"},"arch":{"x86_64":"x86_64","aarch64":"arm64"}}'
+    "$DOTFILES_DIR/bin/dot" self release --force gum '{"repo":"charmbracelet/gum","asset":"gum_{version}_{os}_{arch}.tar.gz","sums":"checksums.txt","os":{"linux":"Linux"},"arch":{"x86_64":"x86_64","aarch64":"arm64"}}'
 fi

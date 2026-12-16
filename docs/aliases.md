@@ -250,7 +250,7 @@ Shortcuts for [`wto`](functions.md#wto-command) across a project's worktrees; `w
 
 ## Dotfiles
 
-- `dot help [query]` — Interactive fzf explorer for all functions and aliases — see [functions.md](functions.md#dotfiles)
+- `dot self aliases [query]` — Interactive fzf explorer for all functions and aliases — see [functions.md](functions.md#dotfiles)
 
 ---
 

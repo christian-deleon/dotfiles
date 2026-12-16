@@ -15,7 +15,7 @@ chromium-agent https://start.1password.com
 
 ### `dot [args...]`
 
-Runs the `dot` script, then after `dot update` re-sources `~/.aliases`, `~/.functions` and `completions.d/` in the current shell, so commands the update added work right away. It keeps `dot`'s exit status. Environment, prompt and history settings in `.commonrc` still need a new shell, and commands the update removed stay defined until then.
+Runs the `dot` CLI, then after `dot self update` re-sources `~/.aliases`, `~/.functions` and `completions.d/` in the current shell, so commands the update added work right away. It keeps `dot`'s exit status. Environment, prompt and history settings in `.commonrc` still need a new shell, and commands the update removed stay defined until then.
 
 ### `mkd <directory>`
 
@@ -74,7 +74,7 @@ histdedup
 
 ### `pkgup`
 
-Full OS package update and cleanup for the current host. Detects the package manager inline (no dependency on `scripts/lib.sh`). On Omarchy this is `omarchy update`, not a raw `pacman`/`yay -Syu` — Omarchy's alpm hook aborts direct system upgrades.
+Full OS package update and cleanup for the current host. Detects the package manager inline. On Omarchy this is `omarchy update`, not a raw `pacman`/`yay -Syu` — Omarchy's alpm hook aborts direct system upgrades.
 
 | Host | What runs |
 |------|-----------|
@@ -85,7 +85,7 @@ Full OS package update and cleanup for the current host. Detects the package man
 | Debian/Ubuntu | `apt-get update && upgrade && autoremove && autoclean` |
 | Amazon Linux / Fedora (`dnf`) | `dnf upgrade -y && dnf autoremove -y` |
 
-Not part of `dot update` — that command only refreshes this repo (pull, submodules, profile, AI configs). Use both when you want a full maintenance pass: `dot update && pkgup`.
+Not part of `dot self update` — that command only refreshes this repo (pull, submodules, profile, AI configs). Use both when you want a full maintenance pass: `dot self update && pkgup`.
 
 ```bash
 pkgup      # omarchy update on Omarchy; brew/yay/apt/dnf elsewhere
@@ -452,7 +452,7 @@ Open a 3-pane tmux layout in the current window: AI tool in the top-left (70% ta
 
 The AI pane is **respawned** with a non-interactive launcher (the harness shortcuts `cl`, `cca`, `gr`, `gra`, `oc`, `oca`, `ag`, `aga` expanded from `wto`'s own table, since the launcher runs outside an interactive shell; pending DA/OSC replies drained). Grok is started under `bin/tty-filter-da`, which drops Device Attributes / cursor-position replies (`0;2600;1c`, `84;0;0c`) before they reach the TUI — those keystrokes dismiss Grok’s welcome card permanently (not a session resume) and `C-u` can only clear the leftover prompt text. Neovim (and k9s in `tavk`) start ~2.5s later. For Grok only, a prompt scrub polls briefly and `C-u`s any DA body that slips through (in another harness, `C-u` would wipe text you typed). When the AI tool exits, that pane drops into a normal interactive `$SHELL`. The AI pane is tagged with tmux pane options for [`wto`](#wto-command): `@ai_tool` (`claude`, `grok`, `opencode`, `agy`), `@ai_wt` (the worktree root), and `@ai_state` / `@ai_state_at` (`starting`, then whatever the hooks in `ai/hooks/session_state.sh` report; `exited` once the AI tool returns). Claude Code sessions get `--name <project>/<branch or folder>` so other sessions can address them, and Claude, Grok, and Antigravity get the model and effort that [`wtc`](#agent-sessions) saved for the worktree. The current dir is pre-trusted for Grok, Claude Code, and Antigravity (same grants `wta`/`wtc` write), so none stops on a trust prompt.
 
-Bare positional arguments are the **initial prompt** — the AI tool launches straight into it (joined into a single argument, so quoting is optional; OpenCode gets it as `--prompt=` since its positional argument is a directory, and Antigravity gets `-i`). `-f`/`--prompt-file` reads the prompt from a file and leaves the file alone. The prompt reaches the agent through a private temp file that the launcher reads once and deletes, so any size and any quoting arrive intact. The tool defaults to `$AI_TOOL` (set from the profile's `ai.default` or via `dot ai-tool`; `tav` errors when it is unset); use `-t`/`--tool` to override it for one call. The override accepts a full command including flags (e.g. `-t "gra -c"`). Use `--` before a prompt that begins with a dash.
+Bare positional arguments are the **initial prompt** — the AI tool launches straight into it (joined into a single argument, so quoting is optional; OpenCode gets it as `--prompt=` since its positional argument is a directory, and Antigravity gets `-i`). `-f`/`--prompt-file` reads the prompt from a file and leaves the file alone. The prompt reaches the agent through a private temp file that the launcher reads once and deletes, so any size and any quoting arrive intact. The tool defaults to `$AI_TOOL` (set from the profile's `ai.default` or via `dot ai tool`; `tav` errors when it is unset); use `-t`/`--tool` to override it for one call. The override accepts a full command including flags (e.g. `-t "gra -c"`). Use `--` before a prompt that begins with a dash.
 
 ```bash
 tav                            # just the layout, uses $AI_TOOL
@@ -526,7 +526,7 @@ Pass `-p`/`--prompt` (or `-f`/`--prompt-file`) to start the agent on a prompt. P
 
 Pass `-j`/`--job` to use a job's model and effort from `ai/models.yaml` (`plan`, `implement`, `review`, `small`) for the harness in `$AI_TOOL`; `-m`/`--model` and `-e`/`--effort` override it. The choice is saved in the worktree's git directory (`ai-launch`), so every later launch there (`wta`, `tav`, a continued conversation) keeps it. OpenCode has no per-session flag and starts on its configured default; Antigravity passes only `--effort` from `-j` (its job entries hold subagent tiers, not `agy --model` names). A job spawn refuses the default branch itself.
 
-The project must be bare; a normal clone with its own checkout is refused (`wto ls` still works there). Requires `$AI_TOOL` / `$AI_TOOL_RESUME` — run `dot ai-tool` first.
+The project must be bare; a normal clone with its own checkout is refused (`wto ls` still works there). Requires `$AI_TOOL` / `$AI_TOOL_RESUME` — run `dot ai tool` first.
 
 ```bash
 wtc                                         # detached session on the latest default branch, jump to it
@@ -612,18 +612,18 @@ wto claim take deploy/api --note 'testing the login fix'   # then: wto claim fre
 
 ## Dotfiles
 
-### `dot help [query]` \*
+### `dot self aliases [query]` \*
 
-Interactive fzf explorer for all shell functions and aliases defined in `.functions` and `.aliases`. Implemented as the `dot help` subcommand (`scripts/dot/help.sh`), not a standalone shell function. Shows type, name, category, and description in the list; the preview pane shows the full function body or alias expansion.
+Interactive fzf explorer for all shell functions and aliases defined in `functions.d/` and `.aliases`. A `dot` subcommand (`cli/src/dotcli/aliases.py`), not a standalone shell function. Shows type, name, category, and description in the list; the preview pane shows the full function body or alias expansion.
 
 ```bash
-dot help          # Browse everything interactively
-dot help kube     # Pre-filter to Kubernetes shortcuts
+dot self aliases          # Browse everything interactively
+dot self aliases kube     # Pre-filter to Kubernetes shortcuts
 ```
 
 **Controls:**
-- Type to fuzzy-search across name, category, and description
-- `ENTER` — print the selected name to stdout
+- Type to fuzzy-search across name, category, description, and alias command
+- `ENTER` — copy the selected name to the clipboard (printed when no clipboard tool is found)
 - `Ctrl-H` — toggle the preview pane
 
 ---
@@ -646,7 +646,7 @@ Many of these commands tab-complete their arguments from a live source. Completi
 | `frh` | Flux HelmRelease names |
 | `wta` | worktree branch and folder names |
 | `wto` | subcommands, then branch and folder names |
-| `dot` | subcommands; `dot install <item>`; `dot profile use <name>` |
+| `dot` | subcommands and options; `dot self install <item>`; `dot self profile use <name>` (cached click completion, regenerated by `dot self update`) |
 
 Notes:
 - Remote sources are bounded (`--request-timeout=2s`) and fail silent — if the cluster is unreachable, completion just returns nothing and the function's fzf fallback still works.

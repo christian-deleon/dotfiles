@@ -73,3 +73,21 @@ def test_lazy_group_is_not_imported_until_used() -> None:
     assert "tests.lazy_demo" not in sys.modules
     assert run(make_root(), ["demo", "hello"]) == 0
     assert "tests.lazy_demo" in sys.modules
+
+
+def test_aliases_run_their_command_and_stay_out_of_the_menu(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    @click.group(cls=DotGroup, aliases={"ls": "list"})
+    def root() -> None:
+        """Root."""
+
+    @root.command("list")
+    def list_() -> None:
+        """List things."""
+        click.echo("listed")
+
+    assert run(root, ["ls"]) == 0
+    assert capsys.readouterr().out == "listed\n"
+    assert run(root, []) == 0
+    assert " ls " not in capsys.readouterr().out

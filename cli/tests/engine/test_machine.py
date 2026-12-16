@@ -1,0 +1,191 @@
+from __future__ import annotations
+
+from collections.abc import Iterable
+from pathlib import Path
+
+import pytest
+
+from dotcli.core import changes
+from dotcli.core.errors import DotError
+from dotcli.engine import install, machine
+from dotcli.engine.host import Host
+from dotcli.engine.model import Profile
+from tests.fixture_repo import make_repo
+
+DESK = Host(facts={"linux": True, "omarchy": True}, pkg_manager="arch")
+
+
+@pytest.fixture
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    root = make_repo(tmp_path / "dotfiles")
+    for name in (".commonrc", ".aliases", ".functions", ".bashrc", ".gitconfig.dotfiles"):
+        (root / name).write_text(f"# {name}\n")
+    (root / "bin").mkdir()
+    (root / "bin" / "dot").write_text("#!/bin/bash\n")
+    monkeypatch.setenv("DOTFILES_DIR", str(root))
+    monkeypatch.setattr(machine, "platform", lambda: "linux")
+    return root
+
+
+# ─── Shell config ─────────────────────────────────────────────────────────────
+
+
+def test_shell_config_links_and_appends_the_source_line(repo: Path) -> None:
+    home = Path.home()
+    (home / ".bashrc").write_text("# system\n")
+    machine.install_shell_config(repo)
+    for name in (".commonrc", ".aliases", ".functions"):
+        assert (home / name).resolve() == (repo / name).resolve()
+    text = (home / ".bashrc").read_text()
+    assert text.endswith(
+        '\n# Dotfiles customizations\n[[ -f "$HOME/.commonrc" ]] && source "$HOME/.commonrc"\n'
+    )
+    first = list(changes.RECORDER.entries)
+    machine.install_shell_config(repo)
+    assert changes.RECORDER.entries == first
+    assert (home / ".bashrc").read_text() == text
+
+
+def test_shell_config_installs_a_missing_bashrc(repo: Path) -> None:
+    machine.install_shell_config(repo)
+    assert (Path.home() / ".bashrc").read_text() == "# .bashrc\n"
+
+
+def test_shell_config_replaces_a_broken_bashrc_link(repo: Path) -> None:
+    (Path.home() / ".bashrc").symlink_to("/gone/.bashrc")
+    machine.install_shell_config(repo)
+    bashrc = Path.home() / ".bashrc"
+    assert not bashrc.is_symlink()
+    assert bashrc.read_text().startswith("# .bashrc\n")
+
+
+def test_macos_chains_bash_profile(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(machine, "platform", lambda: "darwin")
+    (Path.home() / ".bashrc").write_text(".commonrc\n")
+    machine.install_shell_config(repo)
+    assert ".bashrc" in (Path.home() / ".bash_profile").read_text()
+    assert "added .bashrc source line to ~/.bash_profile" in changes.RECORDER.entries
+
+
+# ─── dot on PATH ──────────────────────────────────────────────────────────────
+
+
+def test_link_dot_cli_links_dot_and_retires_wto(repo: Path, tmp_path: Path) -> None:
+    bins = Path.home() / ".local" / "bin"
+    bins.mkdir(parents=True)
+    (bins / "wto").symlink_to(repo / "bin" / "wto")
+    machine.link_dot_cli(repo)
+    assert (bins / "dot").resolve() == (repo / "bin" / "dot").resolve()
+    assert not (bins / "wto").is_symlink()
+    assert changes.RECORDER.entries == ["linked ~/.local/bin/dot", "removed ~/.local/bin/wto"]
+    machine.link_dot_cli(repo)
+    assert len(changes.RECORDER.entries) == 2
+
+
+def test_link_dot_cli_keeps_a_wto_from_elsewhere(repo: Path, tmp_path: Path) -> None:
+    bins = Path.home() / ".local" / "bin"
+    bins.mkdir(parents=True)
+    other = tmp_path / "other" / "bin" / "wto"
+    other.parent.mkdir(parents=True)
+    other.write_text("")
+    (bins / "wto").symlink_to(other)
+    machine.link_dot_cli(repo)
+    assert (bins / "wto").is_symlink()
+
+
+def test_link_dot_cli_retires_wto_from_another_dotfiles_checkout(
+    repo: Path, tmp_path: Path
+) -> None:
+    bins = Path.home() / ".local" / "bin"
+    bins.mkdir(parents=True)
+    other = make_repo(tmp_path / "old-checkout")
+    (bins / "wto").symlink_to(other / "bin" / "wto")
+    machine.link_dot_cli(repo)
+    assert not (bins / "wto").is_symlink()
+
+
+# ─── Link hygiene ─────────────────────────────────────────────────────────────
+
+
+def test_stale_links_into_the_repo_are_removed(repo: Path) -> None:
+    config = Path.home() / ".config"
+    config.mkdir()
+    (config / "gone").symlink_to(repo / "gone" / ".config" / "gone")
+    (config / "kept").symlink_to(repo / "manifest.yaml")
+    (config / "foreign").symlink_to("/nowhere")
+    machine.clean_stale_links(repo)
+    assert not (config / "gone").is_symlink()
+    assert (config / "kept").is_symlink()
+    assert (config / "foreign").is_symlink()
+    assert changes.RECORDER.entries == [f"removed stale link {config / 'gone'}"]
+
+
+def test_legacy_links_are_remapped_or_removed(repo: Path) -> None:
+    home = Path.home()
+    (home / ".commonrc").symlink_to(home / "dotfiles" / ".commonrc")
+    (home / ".old").symlink_to(home / "dotfiles" / "gone")
+    machine.migrate_legacy_links(repo)
+    assert (home / ".commonrc").readlink() == repo / ".commonrc"
+    assert not (home / ".old").is_symlink()
+
+
+# ─── SSH and git config ───────────────────────────────────────────────────────
+
+
+def test_ssh_config_is_generated_once(repo: Path) -> None:
+    machine.ssh_config(repo)
+    cfg = Path.home() / ".ssh" / "config"
+    text = cfg.read_text()
+    assert 'IdentityAgent "~/.1password/agent.sock"' in text
+    assert f"Include {repo}/.ssh/config" in text
+    assert cfg.stat().st_mode & 0o777 == 0o600
+    assert changes.RECORDER.entries == ["generated ~/.ssh/config"]
+    machine.ssh_config(repo)
+    assert changes.RECORDER.entries == ["generated ~/.ssh/config"]
+
+
+def test_git_config_without_a_terminal_only_links(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    machine.git_config(repo)
+    assert (Path.home() / ".gitconfig").is_symlink()
+    assert "No terminal to ask for Git name/email" in capsys.readouterr().err
+
+
+# ─── Profiles ─────────────────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def ran(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    log: list[str] = []
+
+    def items(names: Iterable[str], **kwargs: object) -> bool:
+        profile = kwargs.get("profile")
+        assert isinstance(profile, Profile)
+        log.append(f"items {' '.join(names)} as {profile.name}")
+        return True
+
+    monkeypatch.setattr(install, "install_items", items)
+    for extra in machine.EXTRAS:
+        monkeypatch.setitem(
+            machine.EXTRAS, extra, lambda root, profile, name=extra: log.append(f"extra {name}")
+        )
+    return log
+
+
+def test_install_profile_runs_extras_items_then_ai_tool(repo: Path, ran: list[str]) -> None:
+    assert machine.install_profile(repo, "desk", DESK)
+    assert ran == ["extra git-config", "items jq rg neovim hypr claude as desk", "extra ai-tool"]
+    assert (repo / ".active-profile").read_text() == "desk\n"
+
+
+def test_install_profile_refuses_an_incompatible_host(repo: Path, ran: list[str]) -> None:
+    with pytest.raises(DotError, match="requirements not met"):
+        machine.install_profile(repo, "server", DESK)
+    assert not (repo / ".active-profile").exists()
+
+
+def test_install_profile_respects_a_pin(repo: Path, ran: list[str]) -> None:
+    (Path.home() / ".localrc").write_text('export DOTFILES_PROFILE="server"\n')
+    with pytest.raises(DotError, match="pinned"):
+        machine.install_profile(repo, "desk", DESK)

@@ -1,12 +1,12 @@
 # Category: General
 
-# Run dot; reload aliases and functions after dot update
+# Run dot; reload shell definitions after dot self update
 function dot() {
     # Only the definition files: re-sourcing .commonrc in a live shell would
-    # reload ble.sh and stack another `history -a` onto PROMPT_COMMAND.
+    # stack another `history -a` onto PROMPT_COMMAND.
     local rc=0 _f
     command dot "$@" || rc=$?
-    if [[ ${1-} == update ]]; then
+    if [[ ${1-} == update || ${1-} == self && ${2-} == update ]]; then
         [[ -f $HOME/.aliases ]] && source "$HOME/.aliases"
         [[ -f $HOME/.functions ]] && source "$HOME/.functions"
         for _f in "$HOME/.dotfiles/completions.d"/*.sh; do
@@ -137,7 +137,7 @@ function histdedup() {
             so="$HOME/.local/bin/lumos.so"
         fi
         if [[ -z "$so" ]] || ! enable -f "$so" lumos 2>/dev/null; then
-            echo "histdedup: lumos plugin not installed (run: dot install lumos)" >&2
+            echo "histdedup: lumos plugin not installed (run: dot self install lumos)" >&2
             return 1
         fi
     fi

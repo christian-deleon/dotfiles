@@ -246,3 +246,14 @@ def test_models_schema_errors(tmp_path: Path, text: str, where: str) -> None:
     message = load_error(model.load_models, write(tmp_path, "ai/models.yaml", text))
     assert "ai/models.yaml" in message
     assert where in message
+
+
+def test_parse_release_reads_a_json_spec() -> None:
+    spec = model.parse_release('{"repo": "o/r", "asset": "t.tgz", "arch": {"x86_64": "amd64"}}')
+    assert (spec.repo, spec.asset, spec.arch) == ("o/r", "t.tgz", {"x86_64": "amd64"})
+
+
+@pytest.mark.parametrize("text", ["[]", "{not json", '{"repo": "o/r", "colour": 1}'])
+def test_parse_release_rejects_bad_specs(text: str) -> None:
+    with pytest.raises(DotError):
+        model.parse_release(text)

@@ -4,28 +4,28 @@ Guidelines for AI coding agents working in this personal dotfiles repo. Manages 
 
 ## Repository Overview
 
-**Location:** production checkout at `~/.dotfiles/`; changes are made in worktrees (rule 10). **Primary languages:** Bash, YAML (`manifest.yaml`, `profiles/*.yaml`), configuration files.
+**Location:** production checkout at `~/.dotfiles/`; changes are made in worktrees (rule 10). **Primary languages:** Python (the `dot` CLI in `cli/`), Bash, YAML (`manifest.yaml`, `profiles/*.yaml`), configuration files.
 
 **Key components:**
 - Shell configs: `.commonrc` (cross-platform Bash 5+ with `lumos`), `.bashrc` (reference only — never symlinked). Whenever a conversation touches `lumos` (even for design discussion), locate the local `christian-deleon/lumos` checkout, **read its `AGENTS.md` first** before answering or planning, and work directly there (running `just check && just install-local`) rather than asking the user to open a separate session.
 - Omarchy desktop: personal Hypr/Omarchy overlays via handlers; other app configs via GNU Stow + omadot (alacritty, btop, lazygit, nvim, tmux, starship, …)
-- AI config: `ai/` (skills, agents, hooks, rules); MCP roster at `ai/mcp-servers.json.tpl`. Claude Code, Grok, OpenCode and Antigravity CLI (`agy`) are peers, each installed straight from `ai/` (`scripts/handlers/ai*.sh`); never make one harness read another's tree. The profile's `items` pick the harnesses (Claude Code must never be on `wsl-work`), its `mcp:` block is the only source of enabled MCP servers, and `ai.default` sets `AI_TOOL`. Models live only in `ai/models.yaml` (per job, per harness; profile `models:` overrides): agents set `job:` and skills name jobs, never a model. See [docs/ai.md](docs/ai.md).
-- Package + config management: `manifest.yaml` + `profiles/*.yaml` + `scripts/lib.sh` (loader for `scripts/lib/*.sh`, layout in [docs/architecture.md](docs/architecture.md#library--scriptslibsh)) + `scripts/handlers/*.sh`. `install.sh` is only the bootstrap; `dot.sh` never sources it.
-- Desired absences for retired tools: `tombstones.yaml` (applied by `apply_tombstones` on `dot update` / install)
+- AI config: `ai/` (skills, agents, hooks, rules); MCP roster at `ai/mcp-servers.json.tpl`. Claude Code, Grok, OpenCode and Antigravity CLI (`agy`) are peers, each installed straight from `ai/` (`cli/src/dotcli/ai/`); never make one harness read another's tree. The profile's `items` pick the harnesses (Claude Code must never be on `wsl-work`), its `mcp:` block is the only source of enabled MCP servers, and `ai.default` sets `AI_TOOL`. Models live only in `ai/models.yaml` (per job, per harness; profile `models:` overrides): agents set `job:` and skills name jobs, never a model. See [docs/ai.md](docs/ai.md).
+- Package + config management: `manifest.yaml` + `profiles/*.yaml` + the `dotcli` engine in `cli/` (run through `bin/dot`; layout in [docs/architecture.md](docs/architecture.md)) + the bash handlers in `scripts/handlers/*.sh`. `install.sh` is only the bootstrap; `dot.sh` is a temporary shim mapping old command names to `bin/dot`.
+- Desired absences for retired tools: `tombstones.yaml` (applied by `apply_tombstones` on `dot self update` / install)
 - Windows bootstrap: `windows/bootstrap.ps1`
 
 ## Core principles (read first)
 
-1. **Source into, never replace.** `~/.bashrc` is system-owned (Omarchy/Ubuntu/etc.). `install.sh` injects `source ~/.commonrc`; we never symlink `.bashrc`. The same rule applies to `~/.config/hypr` and `~/.config/omarchy` — Omarchy owns those directories; this repo only copies personal overlays in. Machine-specific config goes in untracked `~/.localrc`.
+1. **Source into, never replace.** `~/.bashrc` is system-owned (Omarchy/Ubuntu/etc.). The installer injects `source ~/.commonrc`; we never symlink `.bashrc`. The same rule applies to `~/.config/hypr` and `~/.config/omarchy` — Omarchy owns those directories; this repo only copies personal overlays in. Machine-specific config goes in untracked `~/.localrc`.
 2. **Most `~/.config/<tool>/` is managed via omadot/Stow.** Exceptions: `hypr` and `omarchy` (handlers). See "CRITICAL" section below.
-3. **Idempotent.** Every install module must be safe to re-run and change nothing when nothing is missing: leave links that are already right alone, check before stowing, clean stale symlinks. Record each on-disk change with `note_change` (it feeds the `dot update` summary; a clean second run prints "No changes").
+3. **Idempotent.** Every install module must be safe to re-run and change nothing when nothing is missing: leave links that are already right alone, check before stowing, clean stale symlinks. Record each on-disk change (`note_change` in bash handlers, the change recorder in `core/changes.py` in Python); it feeds the `dot self update` summary, and a clean second run prints "No changes".
 4. **OS-aware.** Detect with `$OSTYPE` and `requires:` predicates. Supports macOS, Omarchy/Arch, Ubuntu/Pop!_OS, Debian, and headless Amazon Linux 2023 (dnf; no stow, so stow packages are symlinked directly). Omarchy is documented heavily because of its unique integration points — that does **not** mean the user is on Omarchy. Always check the actual environment.
 5. **Privacy.** Never commit secrets, tokens, or credentials.
 6. **Persist OS settings in the repo.** When you change an Omarchy/Hyprland default or a hardware-specific setting, put it in a tracked file that the installer applies. Don't leave it only in `~/.config` or a live IPC call. Omarchy shell settings (`~/.config/omarchy/shell.json`: idle timings, plugin settings such as `omarchy-shell lock setBlankDelay`) go in `omarchy/shell.overlay.json`, which is merged by key; plugin entries are matched by `id`. After changing a setting live, copy it into the overlay as well. If a setting has no tracked home yet, add one or ask the user.
-7. **bash 3.2.** `install.sh`, `dot.sh`, `scripts/lib*`, `scripts/handlers/*` and `scripts/dot/*` run under macOS `/bin/bash`: no `mapfile`, `declare -A`, `local -n`, `${x,,}`, `[[ -v`, `wait -n`; jq 1.6 features only.
-8. **No TDD.** Do not add tests, a test runner, or a red/green cycle. Prove changes by running the real command (`bash -n`, `dot`, `claude mcp list` / `grok mcp doctor`, a new shell). Leave existing `ai/scripts/test_*.py` files alone unless asked.
+7. **bash 3.2.** `install.sh`, `dot.sh`, `bin/dot`, `scripts/*.sh`, `scripts/handlers/*` and `scripts/dot/agent.sh` run under macOS `/bin/bash`: no `mapfile`, `declare -A`, `local -n`, `${x,,}`, `[[ -v`, `wait -n`; jq 1.6 features only.
+8. **No TDD for shell and config.** Do not add tests, a test runner, or a red/green cycle for shell or config. Prove changes by running the real command (`bash -n`, `bin/dot`, `claude mcp list` / `grok mcp doctor`, a new shell). Leave existing `ai/scripts/test_*.py` files alone unless asked. Python under `cli/` is the exception: its pytest suite runs in `check.sh`, and tests go test-first with the code they cover.
 9. **Public repo: private submodule bumps get vague messages.** This repo is public; `agent-files` is private (work-specific). When you commit a bump of that pointer, use exactly `chore(agent-files): bump overlay`. No body, and never what the overlay change was about: no tools, services, employer or project names, or workflows. Applies to any commit message touching a private submodule, and to PR titles and descriptions.
-10. **`~/.dotfiles` is production; work in worktrees.** Never edit, commit or switch branches in `~/.dotfiles`. Make every change in a `wto` worktree of this repo's clone in the projects folder, on its own branch, like any other project. It reaches `origin/main` only through a reviewed merge request (`.agents/profile.md`), and goes live when `dot update` pulls it into `~/.dotfiles`. `dot.sh` and `install.sh` refuse to run from a worktree: check work there with `bash scripts/check.sh`, or try it with `DOTFILES_DIR=<worktree>` and a scratch `HOME`. Exception: `dot agent` and `/onboard` write the private `agent-files` submodule in production; worktrees don't check out submodules.
+10. **`~/.dotfiles` is production; work in worktrees.** Never edit, commit or switch branches in `~/.dotfiles`. Make every change in a `wto` worktree of this repo's clone in the projects folder, on its own branch, like any other project. It reaches `origin/main` only through a reviewed merge request (`.agents/profile.md`), and goes live when `dot self update` pulls it into `~/.dotfiles`. `install.sh` refuses to run from a worktree, and `bin/dot` acts on the checkout it lives in: check work with `bash scripts/check.sh`, or run the worktree's `bin/dot` with a scratch `HOME`. Exception: `dot agent` and `/onboard` write the private `agent-files` submodule in production; worktrees don't check out submodules.
 
 ## Agent context (`ai/`): what goes where
 
@@ -60,7 +60,7 @@ Guidelines for AI coding agents working in this personal dotfiles repo. Manages 
 | `completions.d/*.sh` | Tab-completion fragments — not symlinked, sourced from the repo by a loop in `.commonrc`. See [docs/common-operations.md](docs/common-operations.md) |
 | `.gitconfig.dotfiles` → `~/.gitconfig` | Shared git config |
 
-Not symlinked: `~/.bashrc` (system-owned), `~/.ssh/config` (generated by `install.sh`).
+Not symlinked: `~/.bashrc` (system-owned), `~/.ssh/config` (generated by `dot self install`).
 Not tracked (machine-specific): `~/.localrc`, `~/.gitconfig.local`.
 
 ## Omadot stow packages
@@ -73,15 +73,16 @@ Not tracked (machine-specific): `~/.localrc`, `~/.gitconfig.local`.
 ## Build / Test / Run
 
 ```bash
-# All checks (bash -n, descriptions, YAML parses, shellcheck on the installer core)
+# All checks (ruff, pyright, pytest, dot self check, bash -n, descriptions, shellcheck)
 bash scripts/check.sh
 
 # Install / manage
-./install.sh                          # Interactive: pick profile or items manually
+./install.sh                          # Bootstrap uv + bin/dot, then dot self install
 ./install.sh --profile <name>         # No picker; runs without a terminal
-dot install [<name>...]               # Picker, or install specific items
-dot update                            # Pull + submodules + cleanup + reconcile active profile + AI refresh
-dot profile list | show | use <name>
+dot self install [<name>...] [--dry-run]  # Picker, or install specific items; --dry-run shows the plan
+dot self update [--dry-run]           # Pull + submodules + cleanup + reconcile active profile + AI refresh
+dot self profile list | show | use <name>
+dot self doctor                       # Read-only health report
 dot agent link [name]                 # See docs/dot-agent.md
 omadot put <pkg>                      # Stow a config (never `--all`)
 ```
@@ -94,10 +95,10 @@ When you change behavior, also update: `README.md` (high-level), `docs/functions
 
 Before committing:
 
-- [ ] `bash scripts/check.sh` passes (syntax for every script, descriptions, YAML parses for the manifest, profiles, tombstones and `ai/models.yaml`, shellcheck on `install.sh`, `dot.sh`, `scripts/lib/`)
+- [ ] `bash scripts/check.sh` passes (ruff, pyright and pytest in `cli/`; `bin/dot self check` schemas for the manifest, profiles, tombstones and `ai/models.yaml`; `bash -n` on every script; descriptions; shellcheck on `install.sh`, `dot.sh`, `bin/dot`, `scripts/*.sh`, `scripts/handlers/*.sh`)
 - [ ] `source .functions && <function-name>` works; aliases work in new shell
 - [ ] New aliases/functions evaluated for `HISTIGNORE` in `.commonrc` — add high-frequency, low-recall-value ones (navigation, list/status, fire-and-forget toggles, picker/AI launchers). A **bare** pattern (`name`) only filters the no-arg form and keeps `name <args>` recallable; use `name *` (or escaped `\&\&` for compounds) only when the args themselves are noise. Don't add mutating commands you'd want for audit/repeat.
-- [ ] Every `config.handler` references a function in `scripts/handlers/*.sh`
+- [ ] Every `config.handler` references a function in `scripts/handlers/*.sh` or a Python handler in `engine/handlers.py`
 - [ ] A tool with no package on some host gets an `install.release` entry (and `install.check` when it has no command on `PATH`); add a `scripts/tools/install-*.sh` only for a custom upstream installer. See [docs/manifest.md](docs/manifest.md)
 - [ ] Tombstone path names are single segments only
 - [ ] New stow packages are declared in `manifest.yaml` (`config.type: stow`) AND follow `<dir>/.config/<dir>/` layout. Do not add `hypr` or `omarchy` as stow packages.
@@ -109,10 +110,10 @@ Before committing:
 ## Docs index — load when relevant
 
 - [docs/architecture.md](docs/architecture.md) — installer flow, omadot mechanics, Omarchy specifics, SSH, submodules, AI config plumbing, methodologies. **Load when changing how the installer or config plumbing works.**
-- [docs/common-operations.md](docs/common-operations.md) — step-by-step for adding aliases / functions / manifest items / app configs and for modifying `install.sh` / `dot.sh` / `.commonrc`. **Load when doing any of those.**
+- [docs/common-operations.md](docs/common-operations.md) — step-by-step for adding aliases / functions / manifest items / app configs and for modifying the `dot` CLI / `install.sh` / bash handlers / `.commonrc`. **Load when doing any of those.**
 - [docs/shell-style.md](docs/shell-style.md) — shell script standards and naming conventions. **Load when writing shell.**
 - [docs/windows-bootstrap.md](docs/windows-bootstrap.md) — `windows/bootstrap.ps1` internals. **Load only when editing the Windows bootstrap.**
-- [docs/dot-agent.md](docs/dot-agent.md) — `dot agent` (per-project and per-env AGENTS.md overlays). **Load only when editing `scripts/dot/agent.sh` or related.** Not the same as the `agent-files` skill (authoring under `ai/`).
+- [docs/dot-agent.md](docs/dot-agent.md) — `dot agent` and `dot ai env` (per-project and per-env AGENTS.md overlays). **Load only when editing `scripts/dot/agent.sh`, `cli/src/dotcli/ai/env.py` or related.** Not the same as the `agent-files` skill (authoring under `ai/`).
 - [docs/manifest.md](docs/manifest.md) — `manifest.yaml` schema reference
 - [docs/profiles.md](docs/profiles.md) — `profiles/*.yaml` schema reference
 - [docs/tombstones.md](docs/tombstones.md) — desired-state absences for retired tools. **Load when retiring an item or changing update cleanup.**
@@ -123,7 +124,7 @@ Before committing:
 ## Important reminders
 
 - **Personal repo** — changes reflect personal preferences
-- **Backup first** — `install.sh` auto-backs up to `~/dotfiles_backup`
+- **Backup first** — the installer backs up replaced files to `~/dotfiles_backup`
 - **Test before push** — validate in safe environment
 - **Stow-aware** — never use `omadot put --all` (would try to stow `brew/`, `scripts/`, `docs/`, etc.)
 
@@ -144,7 +145,7 @@ Before committing:
 | `omarchy/shell.overlay.json` | merged into `~/.config/omarchy/shell.json` (keys only; never replaces the file) |
 | `omarchy/systemd/<unit>.d/*.conf` | `~/.config/systemd/user/<unit>.d/` (drop-ins, e.g. Dropbox waits for the bar's tray) |
 
-Do **not** `omadot put hypr` or `omadot put omarchy`. Do **not** commit files just because they appeared under `~/.config/hypr` or `~/.config/omarchy` after an Omarchy update. Stock templates stay in `/usr/share/omarchy/config/`. `omarchy refresh hyprland` is safe; `dot update` / the post-update hook re-applies overlays.
+Do **not** `omadot put hypr` or `omadot put omarchy`. Do **not** commit files just because they appeared under `~/.config/hypr` or `~/.config/omarchy` after an Omarchy update. Stock templates stay in `/usr/share/omarchy/config/`. `omarchy refresh hyprland` is safe; `dot self update` / the post-update hook re-applies overlays.
 
 When asked to add or update a config for any **other** tool:
 
@@ -152,7 +153,7 @@ When asked to add or update a config for any **other** tool:
 2. **Add a manifest entry** to `manifest.yaml` with `config.type: stow` (see [docs/manifest.md](docs/manifest.md))
 3. **Add to relevant profiles** (`profiles/*.yaml` → `items:` list) for machines that should install it
 4. **Commit** the new/updated files: `<tool>/`, `manifest.yaml`, modified profiles
-5. **Stow it** once it lands: `dot update` (or `omadot put <tool>`) creates the symlink `~/.config/<tool>` → `~/.dotfiles/<tool>/.config/<tool>/`
+5. **Stow it** once it lands: `dot self update` (or `omadot put <tool>`) creates the symlink `~/.config/<tool>` → `~/.dotfiles/<tool>/.config/<tool>/`
 
 Structure for stow packages:
 ```

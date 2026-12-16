@@ -82,7 +82,7 @@ Usage: wto <command> [args]
 
 A <name> is a branch or a worktree folder name.
 
-Agent commands come from ~/.localrc (`dot ai-tool`, falling back to $AI_TOOL /
+Agent commands come from ~/.localrc (`dot ai tool`, falling back to $AI_TOOL /
 $AI_TOOL_RESUME); the shortcuts cl, cca, gr, gra, oc, oca, ag and aga mean what .aliases says.
 
 Exit codes for send to one target: 4 no session, 5 exited, 6 blocked on a
@@ -1198,9 +1198,9 @@ wto_home() {
 # here would probe the terminal and leak replies into the agent's input.
 readonly PLACEHOLDER='sleep 600'
 
-# Read AI_TOOL / AI_TOOL_RESUME from ~/.localrc (where `dot ai-tool` writes
+# Read AI_TOOL / AI_TOOL_RESUME from ~/.localrc (where `dot ai tool` writes
 # them), falling back to the inherited environment. Preferring ~/.localrc means
-# switching harnesses with `dot ai-tool` takes effect immediately in already-open
+# switching harnesses with `dot ai tool` takes effect immediately in already-open
 # shells, tmux panes, and running agent sessions.
 load_ai_tool() {
     local line value file_tool="" file_resume=""
@@ -1218,7 +1218,7 @@ load_ai_tool() {
     AI_TOOL=${file_tool:-${AI_TOOL:-}}
     AI_TOOL_RESUME=${file_resume:-${AI_TOOL_RESUME:-}}
     [[ -n ${AI_TOOL:-} && -n ${AI_TOOL_RESUME:-} ]] \
-        || die "AI_TOOL / AI_TOOL_RESUME unset; run dot ai-tool"
+        || die "AI_TOOL / AI_TOOL_RESUME unset; run dot ai tool"
 }
 
 # The harness shortcuts, as .aliases defines them for people. Launches run
@@ -1341,7 +1341,7 @@ launch_save() {
 job_settings() {
     local job=$1 file harness
     file=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/ai-models.json
-    [[ -f $file ]] || die "new: no job table at $file; run dot update"
+    [[ -f $file ]] || die "new: no job table at $file; run dot self update"
     jq -e --arg j "$job" 'has($j)' "$file" >/dev/null \
         || die "new: unknown job '$job' (jobs: $(jq -r 'keys | join(", ")' "$file"))"
     harness=$(tool_harness "$AI_TOOL") \
@@ -2059,8 +2059,9 @@ cmd_new() {
     if [[ -n $harness || -n $model || -n $effort ]]; then
         launch_save "$wt_path" "$harness" "$model" "$effort" || die "new: could not save launch settings in $wt_path"
     fi
-    if command -v dot >/dev/null 2>&1; then
-        (cd -- "$wt_path" && dot agent link >/dev/null) \
+    local dot_sh=${DOTFILES_DIR:-$HOME/.dotfiles}/dot.sh
+    if [[ -x $dot_sh ]]; then
+        (cd -- "$wt_path" && "$dot_sh" agent link >/dev/null) \
             || warn "dot agent link failed in $wt_path; the session starts without the project's agent files"
     fi
     pf=$(prompt_arg "$text" "$file")
