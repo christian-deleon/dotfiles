@@ -27,28 +27,7 @@ labels' own names. Read them, do not guess.
 
 ## 1. Find the forge and repo
 
-```bash
-git remote -v
-```
-
-- Use `origin` by default. If there is also an `upstream` (or several remotes on
-  different hosts) and it is unclear where issues belong, ask one question.
-- Parse host and `owner/repo` (GitLab may nest: `group/subgroup/repo`) from the
-  URL. No remote → stop and say so.
-
-Match the host against what is installed and logged in:
-
-| Forge | Detect | Tool |
-|---|---|---|
-| GitHub (github.com or Enterprise) | host is `github.com`, or listed in `gh auth status` | `gh` |
-| Gitea / Forgejo | `gt auth status --host <host>` shows an account | `gitea` MCP server if this session has it (per the `gitea-mcp` skill), else `gt` |
-| GitLab (gitlab.com or self-hosted) | host is `gitlab.com`, or listed in `glab auth status` | `glab` |
-
-If no CLI claims the host, stop and tell the user which login to run
-(`gh auth login`, `gt auth login --host <host>`, `glab auth login --hostname
-<host>`). Do not fall back to raw API calls or go looking for tokens. If the
-Gitea host does not respond, follow the `gitea-mcp` skill (tell the user to
-reconnect Netbird and stop).
+Follow [the issue skill's forges.md](../issue/forges.md).
 
 ## 2. Find the priority labels
 

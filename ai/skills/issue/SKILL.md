@@ -20,43 +20,20 @@ forge they use. A second failure is an issue that only makes sense with this
 chat open ("fix the thing we discussed"). A third is filing against the wrong
 remote — a fork's `origin` instead of `upstream`, or a mirror.
 
-## 1. Find the forge and repo
+## 1. Find the forge, repo and tool
 
-```bash
-git remote -v
-```
+Follow [forges.md](forges.md).
 
-- Use `origin` by default. If there is also an `upstream` (or several remotes on
-  different hosts) and it's unclear where issues belong, ask — one question.
-- Parse host and `owner/repo` (GitLab may nest: `group/subgroup/repo`) from the URL (SSH `git@host:owner/repo.git`,
-  `ssh://git@host:port/owner/repo.git`, or HTTPS).
-- No remote → stop and say so. Don't create the repo.
+## 2. Dotfiles issues go to the dotfiles repo
 
-**Dotfiles issues** (global rules, skills, agents, hooks, MCP, shell or desktop
+Issues about global agent context or machine setup (global rules, skills, agents, hooks, MCP, shell or desktop
 config — see the always-on `agent-context` rule) go to the dotfiles repo, not
 the current one: read the remote with `git -C ~/.dotfiles remote -v` and carry
-on from step 2 with that repo. It is public, so step 6 always shows the draft,
+on with that repo, finding its tool as in step 1. It is public, so step 6 always shows the draft,
 and the title, body and labels are sanitized and generalized: nothing that
 names or describes the project this session is in, and no code, config, logs
 or text copied from it. Invent a generic example where one helps. The same
 goes for the terms used to search for duplicates.
-
-## 2. Pick the tool
-
-Match the host against what's installed and logged in. Check, don't assume — a
-self-hosted host name tells you nothing until a CLI claims it.
-
-| Forge | Detect | Tool |
-|---|---|---|
-| GitHub (github.com or Enterprise) | host is `github.com`, or listed in `gh auth status` | `gh` |
-| Gitea / Forgejo | `gt auth status --host <host>` shows an account | `gitea` MCP server if this session has it (per the `gitea-mcp` skill), else `gt` |
-| GitLab (gitlab.com or self-hosted) | host is `gitlab.com`, or listed in `glab auth status` | `glab` |
-
-If no CLI claims the host, stop and tell the user which CLI to install or log
-into (`gh auth login`, `gt auth login --host <host>`, `glab auth login --hostname <host>`).
-Do not fall back to raw API calls or go looking for tokens. If the Gitea host
-doesn't respond, follow the `gitea-mcp` skill (likely a VPN/Netbird disconnect —
-tell the user, don't retry).
 
 ## 3. Read the repo's conventions (read-only)
 

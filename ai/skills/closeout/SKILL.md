@@ -81,7 +81,7 @@ body names the branch, if there is one; otherwise skip this step. The work
 has landed, so the issue is done; leaving it open is the failure this step
 prevents.
 
-1. **Tracker:** find the forge and tool as the `issue` skill's steps 1–2 do;
+1. **Tracker:** find the forge and tool with the `issue` skill's `forges.md`;
    the profile's `Issues:` line wins over the git remote.
 2. **Draft the closing comment** for a reader who never saw this session: what
    landed, the default branch's new short sha, and how it was verified. Two to four

@@ -32,14 +32,8 @@ git status --short
 - Use `origin` unless it is unclear where the request belongs (fork with an
   `upstream`); then ask one question.
 
-| Forge | Detect | Tool |
-|---|---|---|
-| GitHub | host is `github.com` or listed in `gh auth status` | `gh pr create` |
-| Gitea / Forgejo | `gt auth status --host <host>` shows an account | `gitea` MCP server if present (per the `gitea-mcp` skill), else `gt pr create` |
-| GitLab | host is `gitlab.com` or listed in `glab auth status` | `glab mr create` |
-
-No CLI claims the host: stop and tell the user which login to run. No raw API
-calls, no hunting for tokens. If a repo has its own template
+Find the forge and its tool with [the issue skill's forges.md](../issue/forges.md);
+the create commands are in step 5. If a repo has its own template
 (`.github/PULL_REQUEST_TEMPLATE*`, `.gitea/`, `.gitlab/merge_request_templates/`),
 read it and tell the user it exists; the section layout below still applies
 unless they say otherwise.
