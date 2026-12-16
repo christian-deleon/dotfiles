@@ -15,6 +15,7 @@ CONTEXT = {"help_option_names": ["-h", "--help"], "max_content_width": 100}
 
 # Groups load on first use, so a hook calling `dot agent title` never imports the installer.
 GROUPS: dict[str, str] = {
+    "ai": "dotcli.commands.ai:group",
     "self": "dotcli.commands.self_:group",
 }
 

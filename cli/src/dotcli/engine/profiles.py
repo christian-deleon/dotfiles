@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import os
-import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from dotcli.core import paths
+from dotcli.core import localrc
 from dotcli.core.errors import DotError
 from dotcli.engine.host import Host
 from dotcli.engine.model import Profile, load_profile
@@ -29,8 +28,6 @@ CORE_EXTRAS = (
     CoreExtra("omarchy-themes", ("omarchy",), "Choose Omarchy theme submodules to install"),
     CoreExtra("default-terminal", ("omarchy",), "Set Alacritty as the Omarchy default terminal"),
 )
-
-_PIN = re.compile(r'^export DOTFILES_PROFILE="?([^"]*)"?$')
 
 
 def directory(root: Path) -> Path:
@@ -89,21 +86,11 @@ def active(root: Path) -> Profile | None:
     return load_profile(path(root, name))
 
 
-def pinned(localrc: Path | None = None) -> str | None:
-    """The profile ``~/.localrc`` pins with ``export DOTFILES_PROFILE=``; its last line wins."""
-    try:
-        text = (localrc or paths.localrc()).read_text()
-    except FileNotFoundError:
-        return None
-    found = [m.group(1) for line in text.splitlines() if (m := _PIN.match(line))]
-    return found[-1] if found and found[-1] else None
-
-
 def for_install(root: Path, name: str, host: Host) -> Profile:
     """The profile ``name`` once it may be installed here: it exists, no other is pinned,
     and this host meets its ``requires``."""
     profile = load(root, name)
-    pin = pinned()
+    pin = localrc.pinned_profile()
     if pin and pin != name:
         raise DotError(
             f"DOTFILES_PROFILE={pin} is pinned in ~/.localrc — change it there before "

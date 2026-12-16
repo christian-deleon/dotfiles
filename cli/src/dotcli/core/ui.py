@@ -42,5 +42,65 @@ def table(rows: Sequence[Sequence[str]], gap: int = 2) -> str:
     return "\n".join(lines)
 
 
+def _read_answer(prompt: str) -> str | None:
+    """One line from stdin after ``prompt`` on stderr; None at end of input."""
+    print(prompt, end="", file=sys.stderr, flush=True)
+    line = sys.stdin.readline()
+    return line.strip() if line else None
+
+
+def confirm(question: str) -> bool:
+    """Ask a yes/no question that defaults to no."""
+    answer = _read_answer(f"{question} (y/N): ")
+    return answer is not None and answer.lower() == "y"
+
+
+def pick(prompt: str, options: Sequence[str]) -> int | None:
+    """The index the user chose from ``options``; None when they cancel.
+
+    Uses fzf when it is installed, else a numbered list read from stdin.
+    """
+    import shutil
+    import subprocess
+
+    if not options:
+        return None
+    if shutil.which("fzf"):
+        lines = "".join(f"{i}\t{option}\n" for i, option in enumerate(options, 1))
+        chosen = subprocess.run(
+            [
+                "fzf",
+                "--prompt",
+                f"{prompt} ",
+                "--delimiter",
+                "\t",
+                "--with-nth",
+                "2..",
+                "--height",
+                str(min(len(options), 10) + 2),
+                "--layout",
+                "reverse",
+                "--no-multi",
+            ],
+            input=lines,
+            stdout=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        number = chosen.stdout.partition("\t")[0]
+        if chosen.returncode != 0 or not number.isdigit():
+            return None
+        return int(number) - 1
+
+    for i, option in enumerate(options, 1):
+        info(f"  {i}) {option}")
+    while True:
+        answer = _read_answer(f"{prompt} [1-{len(options)}, Enter to cancel]: ")
+        if not answer:
+            return None
+        if answer.isdigit() and 1 <= int(answer) <= len(options):
+            return int(answer) - 1
+
+
 def color_enabled(stream: Any = sys.stderr) -> bool:
     return hasattr(stream, "isatty") and stream.isatty() and "NO_COLOR" not in os.environ

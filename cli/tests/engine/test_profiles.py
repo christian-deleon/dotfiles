@@ -90,27 +90,6 @@ def test_active_profile_whose_file_is_gone_is_none(
     assert profiles.active(repo) is None
 
 
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        ("", None),
-        ('export DOTFILES_PROFILE="desk"\n', "desk"),
-        ("export DOTFILES_PROFILE=desk\n", "desk"),
-        ('export DOTFILES_PROFILE="desk"\nexport DOTFILES_PROFILE=server\n', "server"),
-        ('export DOTFILES_PROFILE=desk\nexport DOTFILES_PROFILE=""\n', None),
-        ("# export DOTFILES_PROFILE=desk\nDOTFILES_PROFILE=desk\n", None),
-    ],
-)
-def test_localrc_pin(tmp_path: Path, text: str, expected: str | None) -> None:
-    localrc = tmp_path / ".localrc"
-    localrc.write_text(text)
-    assert profiles.pinned(localrc) == expected
-
-
-def test_no_localrc_means_no_pin(tmp_path: Path) -> None:
-    assert profiles.pinned(tmp_path / ".localrc") is None
-
-
 def test_for_install_checks_existence_pin_and_compatibility(repo: Path) -> None:
     assert profiles.for_install(repo, "desk", OMARCHY).name == "desk"
     with pytest.raises(DotError, match="Profile not found: nope"):
