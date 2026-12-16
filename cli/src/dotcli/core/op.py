@@ -45,7 +45,7 @@ def _load_service_account() -> bool:
     if os.environ.get(TOKEN):
         return True
     try:
-        token = token_file().read_text()
+        token = token_file().read_text().rstrip("\n")
     except OSError:
         return False
     if not token:

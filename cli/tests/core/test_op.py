@@ -97,6 +97,18 @@ def test_service_account_from_the_token_file(fake_op: Path, tmp_path: Path) -> N
     assert calls(fake_op) == ["user get --me", "inject"]
 
 
+@pytest.mark.parametrize(("content", "token"), [("good\n", "good"), ("\n\n", None)])
+def test_token_file_trailing_newlines_are_dropped(
+    fake_op: Path, tmp_path: Path, content: str, token: str | None
+) -> None:
+    path = tmp_path / ".config" / "op" / "service-account-token"
+    path.parent.mkdir(parents=True)
+    path.write_text(content)
+    found = op.session()
+    assert os.environ.get("OP_SERVICE_ACCOUNT_TOKEN") == token
+    assert found is not None and found.service == (token is not None)
+
+
 def test_rejected_service_token(fake_op: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("OP_SERVICE_ACCOUNT_TOKEN", "bad")
     assert op.session() is None
