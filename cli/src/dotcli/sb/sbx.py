@@ -62,11 +62,15 @@ def plan(cfg: Config, export: Path) -> None:
     _run(_env_argv("plan", cfg, export))
 
 
+def agent_env(agent: Path | None) -> dict[str, str | None]:
+    """sbx hands ``SSH_AUTH_SOCK`` to the ssh-agent kit, so it is the bot's agent or
+    nothing: never the user's own keys."""
+    return {"SSH_AUTH_SOCK": str(agent) if agent else None}
+
+
 def create(cfg: Config, export: Path, *, yes: bool, agent: Path | None) -> None:
-    """Create the sandbox. sbx hands ``SSH_AUTH_SOCK`` to the ssh-agent kit, so it is the
-    bot's agent or nothing: never the user's own keys."""
     flags = ["--force"] if yes else []
-    env: dict[str, str | None] = {"SSH_AUTH_SOCK": str(agent) if agent else None}
+    env = agent_env(agent)
     if cfg.disk:
         env["DOCKER_SANDBOXES_DOCKER_SIZE"] = cfg.disk
     _run(_env_argv("create", cfg, export, *flags), env=env)
@@ -82,9 +86,9 @@ def stop(name: str) -> None:
     _run(["sbx", "stop", name])
 
 
-def start(name: str) -> None:
+def start(name: str, agent: Path | None) -> None:
     """sbx has no start: running anything in a stopped sandbox starts it."""
-    _run(["sbx", "exec", name, "true"])
+    _run(["sbx", "exec", name, "true"], env=agent_env(agent))
 
 
 def listing() -> list[dict[str, Any]]:

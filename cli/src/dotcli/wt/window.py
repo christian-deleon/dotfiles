@@ -15,6 +15,7 @@ from pathlib import Path
 from dotcli.ai import harness
 from dotcli.core import git, paths, tmux, ui
 from dotcli.core.errors import DotError
+from dotcli.sb import config
 from dotcli.wt import launch, roster, trust
 
 PLACEHOLDER = "sleep 600"
@@ -170,21 +171,16 @@ true"""
     tmux.run("run-shell", "-b", script)
 
 
-def placed(command: str, folder: Path, *, prompt: bool, sandbox: bool) -> str:
-    """The agent command where it runs: ``dot sb agent`` when the project has a sandbox,
-    which starts the harness there the way ``command`` would here. A window opened with
-    ``--no-sandbox`` (``sandbox`` False, then saved for the worktree) stays on the host,
-    and so does a command that is not a known harness."""
-    from dotcli.sb import config
-
-    saved = launch.read(folder)
-    if not sandbox or (saved and not saved.sandbox) or not config.configured(folder):
-        return command
+def placed(tool: str, command: str, folder: Path, *, prompt: bool) -> str:
+    """Where the agent runs: ``command`` (``tool`` built for the host) when the folder
+    is not sandboxed or ``tool`` is no known harness; else ``dot sb agent``, which builds
+    ``tool`` in the sandbox the same way."""
     binary = command.split(" ", 1)[0].rpartition("/")[2]
     name = harness.of_command(binary)
-    if name is None:
+    if name is None or not config.sandboxed(folder):
         return command
-    line = f"{shlex.quote(str(paths.dotfiles_dir() / 'bin/dot'))} sb agent {name}"
+    dot = shlex.quote(str(paths.dotfiles_dir() / "bin/dot"))
+    line = f"{dot} sb agent --tool {shlex.quote(tool)} {name}"
     if prompt:
         line += f" -- {harness.prompt_arg(binary, launch.PROMPT_VAR)}"
     return line
@@ -237,15 +233,11 @@ def runs_agent(pane: str) -> bool:
     return bool(pid) and roster.runs_harness(pid or "")
 
 
-def lay_out(
-    pane: str, folder: Path, tool: str, prompt: Path | None, *, k9s: bool, sandbox: bool
-) -> None:
-    """Split ``pane`` into the agent layout and start the agent in it; with ``k9s``, k9s
-    below the editor. ``sandbox`` False keeps this worktree's agents on the host."""
+def lay_out(pane: str, folder: Path, tool: str, prompt: Path | None, *, k9s: bool) -> None:
+    """Split ``pane`` into the agent layout and start the agent in it, in the folder's
+    sandbox when it has one; with ``k9s``, k9s below the editor."""
     built = launch.build(tool, folder, prompt=prompt is not None)
-    if not sandbox:
-        launch.save(folder, None, sandbox=False)
-    command = placed(built, folder, prompt=prompt is not None, sandbox=sandbox)
+    command = placed(tool, built, folder, prompt=prompt is not None)
     trust.all_harnesses(folder)
     right = tmux.output(
         "split-window",
@@ -335,7 +327,6 @@ def ensure(
     *,
     ai_tool: tuple[str, str],
     here: bool = False,
-    sandbox: bool = True,
 ) -> Opened:
     """Create the worktree's window and start its layout, unless it has one. With
     ``here``, the layout takes over the caller's window, which ends this process."""
@@ -350,7 +341,11 @@ def ensure(
             ui.warn(f"{label} already has a window; the prompt was not sent")
         ui.out(f"  skip    {session}:{label} (already has a window)")
         return Opened(session, window)
-    tool = launch.window_tool(worktree, *ai_tool)
+    if config.sandboxed(worktree):
+        # The sandbox keeps its own conversations; dot sb agent continues them there.
+        tool = harness.auto(launch.chosen_tool(worktree, *ai_tool)[0])
+    else:
+        tool = launch.window_tool(worktree, *ai_tool)
     if launch.read(worktree) is None:
         found = harness.of_command(tool)
         if found:
@@ -362,7 +357,7 @@ def ensure(
         tmux.unset_option(caller, "automatic-rename")
         _restore_title(caller, worktree)
         ui.out(f"  here    {session}:{label}  ({tool})")
-        lay_out(caller, worktree, tool, pane_file, k9s=False, sandbox=sandbox)
+        lay_out(caller, worktree, tool, pane_file, k9s=False)
         return Opened(session, None)
     x, y = _geometry()
     if not tmux.run("has-session", "-t", f"={session}"):
@@ -408,7 +403,7 @@ def ensure(
     tmux.set_option(pane, "@ai_wt", str(worktree))
     _restore_title(pane, worktree)
     window = tmux.output("display-message", "-p", "-t", pane, "#{window_id}")
-    lay_out(pane, worktree, tool, pane_file, k9s=False, sandbox=sandbox)
+    lay_out(pane, worktree, tool, pane_file, k9s=False)
     ui.out(f"  create  {session}:{label}  ({tool})")
     return Opened(session, window)
 

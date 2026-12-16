@@ -12,7 +12,7 @@ import random
 from pathlib import Path
 
 from dotcli.ai import history
-from dotcli.core import proc
+from dotcli.core import git, proc
 from dotcli.core.errors import DotError
 
 ADJECTIVES = (
@@ -146,7 +146,11 @@ def _free(root: Path, name: str, taken: _Taken) -> bool:
     path = root / name
     if path.exists() or path.is_symlink():
         return False
-    if proc.ok(["git", "show-ref", "--verify", "--quiet", f"refs/heads/{name}"], cwd=root):
+    if proc.ok(
+        ["git", "show-ref", "--verify", "--quiet", f"refs/heads/{name}"],
+        cwd=root,
+        env=git.safe_env(),
+    ):
         return False
     if history.claude_project_dir(path).exists() or history.grok_sessions_dir(path).exists():
         return False

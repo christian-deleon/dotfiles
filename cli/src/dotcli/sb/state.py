@@ -1,5 +1,6 @@
 """dot's record of its sandboxes, under ``$XDG_STATE_HOME/dotfiles/sb``: each sandbox's
-bridge token and project root, and the tmux panes whose agents run in one.
+bridge token and project root, the tmux panes whose agents run in one, and the
+worktrees kept on the host with ``--no-sandbox``.
 
 The bridge trusts only what is here: a token names the sandbox, and a pane counts as
 the caller's only while it is registered to that sandbox and its process lives.
@@ -7,6 +8,7 @@ the caller's only while it is registered to that sandbox and its process lives.
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
 import os
@@ -17,13 +19,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
-from dotcli.core import fs, paths
+from dotcli.core import fs, git, paths
 
 _PANE = re.compile(r"%([0-9]+)")
 
 
+def _home() -> Path:
+    return paths.state_dir() / "sb"
+
+
 def home() -> Path:
-    path = paths.state_dir() / "sb"
+    path = _home()
     path.mkdir(parents=True, exist_ok=True)
     path.chmod(0o700)
     return path
@@ -54,16 +60,62 @@ def _read(path: Path) -> str | None:
 
 
 def token(name: str) -> str | None:
-    return _read(sandbox_dir(name) / "token")
+    return _read(_home() / "sandboxes" / name / "token")
 
 
 def root(name: str) -> Path | None:
-    found = _read(sandbox_dir(name) / "root")
+    found = _read(_home() / "sandboxes" / name / "root")
     return Path(found) if found else None
 
 
+def covering(folder: Path) -> Path | None:
+    """The recorded project root that holds ``folder``, the innermost when roots nest."""
+    real = Path(os.path.realpath(folder))
+    found: list[Path] = []
+    for name in names():
+        top = root(name)
+        if top is None:
+            continue
+        top = Path(os.path.realpath(top))
+        if real == top or top in real.parents:
+            found.append(top)
+    return max(found, key=lambda p: len(p.parts), default=None)
+
+
+def guard(folder: Path) -> None:
+    """Refuse git in ``folder`` when it lies in a sandboxed project and its git links
+    do not lead to that project's own git dir (see ``git.check_links``)."""
+    top = covering(folder)
+    if top is not None:
+        git.check_links(folder, top)
+
+
+def _host_file(folder: Path) -> Path:
+    key = hashlib.sha256(os.fsencode(os.path.realpath(folder))).hexdigest()[:24]
+    return _home() / "on-host" / key
+
+
+def keep_on_host(folder: Path, on: bool) -> None:
+    """Record ``--no-sandbox`` (``on``) or ``--sandbox`` for a worktree: its agents stay
+    on the host until the other flag. Kept here, by the worktree's real path, since the
+    sandbox can write anything in the worktree and its git dir."""
+    file = _host_file(folder)
+    if on:
+        home()
+        file.parent.mkdir(exist_ok=True)
+        fs.atomic_write(file, f"{os.path.realpath(folder)}\n")
+    else:
+        file.unlink(missing_ok=True)
+
+
+def on_host(folder: Path) -> bool:
+    """Whether ``folder``, or a folder holding it, was kept on the host."""
+    real = Path(os.path.realpath(folder))
+    return any(_host_file(f).is_file() for f in (real, *real.parents))
+
+
 def names() -> list[str]:
-    folder = home() / "sandboxes"
+    folder = _home() / "sandboxes"
     return sorted(p.name for p in folder.iterdir() if p.is_dir()) if folder.is_dir() else []
 
 

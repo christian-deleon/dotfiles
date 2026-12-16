@@ -29,7 +29,9 @@ _DETACHED_DELAY = 2
 
 
 def _git(*args: str | Path, cwd: Path) -> str | None:
-    done = proc.capture(["git", *args], cwd=cwd, check=False, stderr=True, errors="replace")
+    done = proc.capture(
+        ["git", *args], cwd=cwd, env=git.safe_env(), check=False, stderr=True, errors="replace"
+    )
     return done.stdout.rstrip("\n") if done.returncode == 0 else None
 
 
@@ -241,8 +243,9 @@ def _windows_of(entry: Entry) -> set[str]:
 
 
 def _hand_on(project: Project, entry: Entry) -> list[str]:
-    """Free what the worktree holds and drop its queued requests, while it still exists:
-    once the last worktree is gone the ledger can no longer be checked against them."""
+    """Free what the last worktree holds and drop its queued requests while it still
+    exists: once it is gone the ledger can no longer be checked against any worktree.
+    Any other worktree's claims are dropped by the gc after its removal."""
     from dotcli.agent.claims import Claims
 
     entries = roster.load(project, fast=True)
@@ -289,16 +292,19 @@ def apply(project: Project, entry: Entry, *, keep_window: str | None = None) -> 
         )
     for window in sorted(windows - {keep_window}):
         tmux.run("kill-window", "-t", window)
-    try:
-        handed = _hand_on(project, entry)
-    except DotError as err:
-        handed = []
-        ui.warn(f"claims of {label} not handed over yet ({err.message}); run dot agent claim gc")
+    last = [fs.canonical(t.path) for t in git.worktrees(cwd)] == [entry.path]
+    handed: list[str] = []
+    if last:
+        try:
+            handed = _hand_on(project, entry)
+        except DotError as err:
+            ui.warn(f"claims of {label} not handed over ({err.message}); run dot agent claim gc")
     if proc.run(
         ["git", f"--git-dir={project.common_dir}", "worktree", "remove", entry.path], check=False
     ):
+        kept = "the worktree remains" if last else "the worktree and its claims remain"
         raise DotError(
-            "close: git worktree remove failed; the window is closed but the worktree remains "
+            f"close: git worktree remove failed; the window is closed but {kept} "
             f"(dot wt open {label})"
         )
     deleted = ""

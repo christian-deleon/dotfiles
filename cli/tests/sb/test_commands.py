@@ -12,7 +12,7 @@ import pytest
 
 from dotcli.core import paths
 from dotcli.main import cli, run
-from dotcli.sb import bridge, export, sbx, service, state
+from dotcli.sb import botagent, bridge, config, export, sbx, service, state
 from tests.git_fixtures import git
 from tests.sb.conftest import FakeSbx
 
@@ -21,6 +21,7 @@ class Exec(Exception):
     def __init__(self, argv: list[str]) -> None:
         super().__init__(argv)
         self.argv = argv
+        self.ssh_auth_sock = os.environ.get("SSH_AUTH_SOCK")
 
 
 @pytest.fixture
@@ -57,9 +58,33 @@ def never(port: int) -> bool:
 
 
 def run_exec(args: list[str]) -> list[str]:
+    return exec_of(args).argv
+
+
+def exec_of(args: list[str]) -> Exec:
     with pytest.raises(Exec) as done:
         run(cli, args)
-    return done.value.argv
+    return done.value
+
+
+@pytest.fixture
+def bot_agent(configured: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """A signing key in the project file and a fake bot ssh-agent: the keys it was asked
+    to hold."""
+    configured.write_text(
+        configured.read_text().replace(
+            "args:\n", "args:\n  signingKey:\n    default: op://Agents/bot/key\n"
+        )
+    )
+    asked: list[str] = []
+
+    def ensure(key: str) -> Path:
+        asked.append(key)
+        return tmp_path / "bot.sock"
+
+    monkeypatch.setattr(botagent, "ensure", ensure)
+    monkeypatch.setenv("SSH_AUTH_SOCK", "/run/user/me/ssh-agent.sock")
+    return asked
 
 
 # ─── init / edit ────────────────────────────────────────────────────────────
@@ -83,6 +108,7 @@ def test_init_writes_the_template_and_commits_it(
     )
     assert git("status", "--porcelain", cwd=agent_files) == ""
     assert "dot sb up" in capsys.readouterr().err
+    assert config.sandboxed(proj / "amber")
 
     assert run(cli, ["sb", "init"]) == 1
     assert "already has a sandbox" in capsys.readouterr().err
@@ -145,6 +171,34 @@ def test_up_creates_once_then_starts(
     assert run(cli, ["sb", "up"]) == 0
     assert [a for a in fake_sbx.argv()[before:] if a[0] in ("env", "exec")] == []
     capsys.readouterr()
+
+
+def test_up_and_restart_hand_sbx_the_bots_agent_every_time(
+    proj: Path, bot_agent: list[str], fake_sbx: FakeSbx, exported: Path, bridge_up: list[int],
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    monkeypatch.chdir(proj / "main")
+    fake_sbx.reply("policy-check", json.dumps({"allowed": False}))
+    fake_sbx.sandboxes({"name": "my-proj", "status": "running"})
+    assert run(cli, ["sb", "up"]) == 0
+    assert bot_agent == ["op://Agents/bot/key"]
+    fake_sbx.sandboxes({"name": "my-proj", "status": "stopped"})
+    assert run(cli, ["sb", "up"]) == 0
+    assert run(cli, ["sb", "restart"]) == 0
+    starts = [c for c in fake_sbx.calls() if c["argv"][:1] == ["exec"]]
+    assert [c["env"]["SSH_AUTH_SOCK"] for c in starts] == [str(tmp_path / "bot.sock")] * 2
+
+
+def test_without_a_signing_key_sbx_gets_no_agent(
+    proj: Path, configured: Path, fake_sbx: FakeSbx, exported: Path, bridge_up: list[int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    monkeypatch.chdir(proj / "main")
+    monkeypatch.setenv("SSH_AUTH_SOCK", "/run/user/me/ssh-agent.sock")
+    fake_sbx.reply("policy-check", json.dumps({"allowed": False}))
+    fake_sbx.sandboxes({"name": "my-proj", "status": "stopped"})
+    assert run(cli, ["sb", "up"]) == 0
+    assert fake_sbx.calls()[-1]["env"]["SSH_AUTH_SOCK"] is None
 
 
 def test_up_warns_about_the_bridge_and_an_open_policy(
@@ -282,6 +336,50 @@ def test_agent_runs_the_harness_through_the_guest_launcher(
     assert state.pane("%9") == state.Pane("my-proj", "/tmp/tmux-1/default,7,0", os.getpid())
 
 
+def test_agent_runs_a_windows_whole_tool(running: Path, execs: None) -> None:
+    argv = run_exec(["sb", "agent", "--tool", "/opt/bin/claude --add-dir /x", "claude", "--", "go"])
+    launcher = argv.index(str(export.guest_launch(running)))
+    assert argv[launcher + 1 :] == [
+        "claude",
+        "claude",
+        "--permission-mode",
+        "bypassPermissions",
+        "--add-dir",
+        "/x",
+        "--name",
+        "My.Proj/feat",
+        "go",
+    ]
+
+
+def test_agent_sessions_get_the_bots_agent_and_never_the_users(
+    running: Path, bot_agent: list[str], execs: None, tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    done = exec_of(["sb", "agent", "claude"])
+    assert (bot_agent, done.ssh_auth_sock) == (["op://Agents/bot/key"], str(tmp_path / "bot.sock"))
+    assert exec_of(["sb", "sh"]).ssh_auth_sock == str(tmp_path / "bot.sock")
+
+
+def test_a_shell_without_a_signing_key_gets_no_agent(
+    running: Path, execs: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SSH_AUTH_SOCK", "/run/user/me/ssh-agent.sock")
+    assert exec_of(["sb", "sh"]).ssh_auth_sock is None
+
+
+def test_agent_brings_a_missing_sandbox_up_and_keeps_the_prompt(
+    proj: Path, configured: Path, fake_sbx: FakeSbx, exported: Path, bridge_up: list[int],
+    execs: None, monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    monkeypatch.chdir(proj / "amber")
+    fake_sbx.reply("policy-check", json.dumps({"allowed": False}))
+    argv = run_exec(["sb", "agent", "claude", "--", "fix the parser"])
+    creates = [a for a in fake_sbx.argv() if a[:2] == ["env", "create"]]
+    assert len(creates) == 1 and "--force" in creates[0]
+    assert argv[-1] == "fix the parser"
+
+
 def test_agent_defaults_to_the_saved_harness_then_ai_tool(
     running: Path, proj: Path, execs: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -297,13 +395,8 @@ def test_agent_defaults_to_the_saved_harness_then_ai_tool(
     assert argv[launcher + 1 : launcher + 3] == ["opencode", "opencode"]
 
 
-def test_agent_refuses_an_unknown_harness_and_a_missing_sandbox(
-    running: Path, fake_sbx: FakeSbx, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_agent_refuses_an_unknown_harness(running: Path) -> None:
     assert run(cli, ["sb", "agent", "vim"]) == 64
-    fake_sbx.sandboxes()
-    assert run(cli, ["sb", "agent", "claude"]) == 1
-    assert "dot sb up" in capsys.readouterr().err
 
 
 def test_outside_the_project_the_session_starts_at_its_root(

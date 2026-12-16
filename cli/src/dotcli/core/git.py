@@ -8,17 +8,101 @@ import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NoReturn
 
 from dotcli.core import proc, ui
 from dotcli.core.errors import DotError
 
 type Where = Path | None
 
+_SAFE_CONFIG = (
+    ("core.fsmonitor", "false"),
+    ("core.hooksPath", "/dev/null"),
+    ("safe.bareRepository", "explicit"),
+    ("log.showSignature", "false"),
+)
+"""What a repository's own config could make a read-only query run: an fsmonitor hook
+(status, diff), hooks, a bare repository planted inside a worktree, and gpg through
+signature display in log. Command-scope config outranks the repository's files.
+Diff, filter and merge drivers are chosen by name, so no override reaches them: the diff
+queries pass --no-ext-diff and --no-textconv, and in a sandboxed project check_links
+keeps git on the project's own config, which the sandbox mounts read-only."""
+
+
+def safe_env() -> dict[str, str]:
+    """``GIT_CONFIG_*`` variables that add ``_SAFE_CONFIG`` after any already set, for
+    every git dot runs to read state, and for the bridge's dot processes."""
+    found = os.environ.get("GIT_CONFIG_COUNT", "")
+    base = int(found) if found.isdigit() else 0
+    env = {"GIT_CONFIG_COUNT": str(base + len(_SAFE_CONFIG))}
+    for i, (key, value) in enumerate(_SAFE_CONFIG, base):
+        env[f"GIT_CONFIG_KEY_{i}"] = key
+        env[f"GIT_CONFIG_VALUE_{i}"] = value
+    return env
+
 
 def _git(*args: str | Path, cwd: Where = None) -> str | None:
     """stdout without its trailing newline, or None when git fails."""
-    result = proc.capture(["git", *args], cwd=cwd, check=False, stderr=True)
+    result = proc.capture(["git", *args], cwd=cwd, env=safe_env(), check=False, stderr=True)
     return result.stdout.rstrip("\n") if result.returncode == 0 else None
+
+
+def _real(path: Path) -> Path:
+    return Path(os.path.realpath(path))
+
+
+def _link(file: Path, prefix: str = "") -> Path | None:
+    """The path ``file`` holds (after ``prefix``), resolved against its folder."""
+    try:
+        if file.is_symlink() or not file.is_file():
+            return None
+        line = file.read_text().split("\n", 1)[0]
+    except OSError:
+        return None
+    if not line.startswith(prefix) or len(line) == len(prefix):
+        return None
+    return _real(file.parent / line.removeprefix(prefix))
+
+
+def check_links(folder: Path, root: Path) -> None:
+    """Refuse to let git run in ``folder`` unless it reaches ``root``'s own git dir.
+
+    A sandbox can write a worktree's ``.git`` file and the files under
+    ``.git/worktrees/<n>``; pointed at a git dir of its making, git on the host would
+    read that dir's config and run the commands it names. So the nearest ``.git`` above
+    ``folder`` must be ``root/.git`` itself, or a file naming ``root/.git/worktrees/<n>``
+    whose ``commondir`` is ``root/.git`` and whose ``gitdir`` names that file back; and
+    git started in ``folder`` must find ``root/.git``.
+    """
+    top, common = _real(root), _real(root / ".git")
+    here = _real(folder)
+    where = here
+    while not os.path.lexists(where / ".git"):
+        if where == where.parent:
+            raise DotError(f"{here}: no git links lead to {common}; not running git there")
+        where = where.parent
+    dotgit = where / ".git"
+
+    def refuse(why: str) -> NoReturn:
+        raise DotError(
+            f"{where}: its git links {why}, not {common}; a sandboxed agent may have "
+            "rewritten them, so dot runs no git there (git worktree repair restores them)"
+        )
+
+    if where == top:
+        if dotgit.is_symlink() or not dotgit.is_dir():
+            refuse("are not the project's own .git folder")
+    else:
+        own = _link(dotgit, "gitdir: ")
+        if own is None or own.parent != common / "worktrees":
+            refuse(f"point at {own or 'something unreadable'}")
+        if _link(own / "commondir") != common:
+            refuse(f"share {_link(own / 'commondir') or 'an unreadable folder'}")
+        if _link(own / "gitdir") != _real(dotgit):
+            refuse(f"belong to {_link(own / 'gitdir') or 'an unreadable folder'}")
+    found = _git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=here)
+    if found is None or _real(Path(found)) != common:
+        refuse(f"lead git to {found or 'no repository'}")
 
 
 def require_merge_tree() -> None:
@@ -98,7 +182,9 @@ def operation(gitdir: Path) -> str | None:
 
 
 def is_tracked(worktree: Path, name: str) -> bool:
-    return proc.ok(["git", "-C", worktree, "ls-files", "--error-unmatch", "--", name])
+    return proc.ok(
+        ["git", "-C", worktree, "ls-files", "--error-unmatch", "--", name], env=safe_env()
+    )
 
 
 @dataclass(frozen=True)
@@ -139,7 +225,7 @@ def default_branch(cwd: Where = None) -> str | None:
     if ref:
         return ref.removeprefix("origin/")
     for branch in ("main", "master"):
-        if proc.ok(["git", "show-ref", "--verify", "--quiet", f"refs/heads/{branch}"], cwd=cwd):
+        if _git("show-ref", "--verify", "--quiet", f"refs/heads/{branch}", cwd=cwd) is not None:
             return branch
     return _git(f"--git-dir={common_dir(cwd)}", "symbolic-ref", "-q", "--short", "HEAD") or None
 
@@ -174,7 +260,7 @@ def fetch_origin(cwd: Where = None) -> None:
 
 
 def _is_ancestor(a: str, b: str, cwd: Where) -> bool:
-    return proc.ok(["git", "merge-base", "--is-ancestor", a, b], cwd=cwd)
+    return _git("merge-base", "--is-ancestor", a, b, cwd=cwd) is not None
 
 
 def sync_default(branch: str, cwd: Where = None) -> str:
@@ -233,6 +319,7 @@ def integration(head: str, target: str, cwd: Where = None, *, ahead: int | None 
     merged = proc.capture(
         ["git", "merge-tree", "--write-tree", "--no-messages", target, head],
         cwd=cwd,
+        env=safe_env(),
         check=False,
         stderr=True,
     )
@@ -247,12 +334,14 @@ def integration(head: str, target: str, cwd: Where = None, *, ahead: int | None 
 
 def _patch_ids(diff: Sequence[str], cwd: Where) -> list[str]:
     """``git patch-id --stable`` of the output of git ``diff``: the first field of each line."""
+    env = {**os.environ, **safe_env()}
     with subprocess.Popen(
-        ["git", *diff], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+        ["git", *diff], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
     ) as source:
         ids = subprocess.run(
             ["git", "patch-id", "--stable"],
             cwd=cwd,
+            env=env,
             stdin=source.stdout,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -268,9 +357,10 @@ def _patch_in(head: str, target: str, cwd: Where) -> bool:
     base = _git("merge-base", target, head, cwd=cwd)
     if not base:
         return False
-    squashed = _patch_ids(["diff", base, head], cwd)
+    plain = ["--no-ext-diff", "--no-textconv"]
+    squashed = _patch_ids(["diff", *plain, base, head], cwd)
     if squashed and squashed[0] in _patch_ids(
-        ["log", "--no-merges", "-n", "200", "-p", f"{base}..{target}"], cwd
+        ["log", *plain, "--no-merges", "-n", "200", "-p", f"{base}..{target}"], cwd
     ):
         return True
     cherry = _git("cherry", target, head, cwd=cwd)

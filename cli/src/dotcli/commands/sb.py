@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 import shlex
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import click
@@ -58,7 +57,7 @@ def init() -> None:
     """
     from dotcli.core import agentfiles, paths, ui
     from dotcli.projects.project import Project
-    from dotcli.sb import config
+    from dotcli.sb import config, state
 
     project = Project.detect()
     root = agentfiles.ensure()
@@ -81,6 +80,7 @@ def init() -> None:
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(text)
     ui.info(f"Created {target}")
+    state.ensure(config.name_for(project.name), project.root)
     agentfiles.commit(
         root, f"projects/{project.name}/sandbox", f"feat({project.name}): add sandbox config"
     )
@@ -106,68 +106,27 @@ def plan() -> None:
     sbx.plan(cfg, export.refresh())
 
 
-def _prepare(cfg: Config) -> Path:
-    """Folders the config mounts, the export, and the sandbox's token."""
-    from dotcli.sb import export, state
-
-    for sub in ("hooks", "orchestrate/claims"):
-        (cfg.root / ".git" / sub).mkdir(parents=True, exist_ok=True)
-    out = export.refresh()
-    state.ensure(cfg.name, cfg.root)
-    return out
-
-
-def _warn_bridge_and_policy() -> None:
-    from dotcli.core import ui
-    from dotcli.sb import sbx, service
-
-    port = sbx.bridge_port()
-    if not service.ensure_running(port):
-        ui.warn(
-            f"the bridge does not answer on port {port}: sandboxed agents cannot reach "
-            "dot or tmux on the host (dot self install sbx sets up its service; "
-            "dot sb bridge serve runs it in the foreground)"
-        )
-    denies, detail = sbx.policy_check()
-    if not denies:
-        ui.warn(f"sbx {detail}: every sandbox can reach any host (docs/sandbox.md)")
-
-
-def _create(cfg: Config, out: Path, *, yes: bool) -> None:
-    from dotcli.core import ui
-    from dotcli.sb import botagent, sbx
-
-    if not yes and not ui.interactive():
-        raise DotError(f"{cfg.name} does not exist yet; dot sb up -y creates it", USAGE)
-    agent = botagent.ensure(cfg.signing_key) if cfg.signing_key else None
-    sbx.create(cfg, out, yes=yes, agent=agent)
-
-
 @group.command()
 @click.option("-y", "--yes", is_flag=True, help="Create without showing the plan first.")
 def up(yes: bool) -> None:
-    """Create the sandbox, or start it; refresh the export and check the bridge.
+    """Create the sandbox, or start it; refresh the export, check the bridge, and start
+    the bot's ssh-agent again when it is gone.
 
     Creating shows sbx's plan and asks first, unless -y.
     """
     from dotcli.core import ui
-    from dotcli.sb import sbx
+    from dotcli.sb import lifecycle
 
     cfg = _config()
-    out = _prepare(cfg)
-    _warn_bridge_and_policy()
-    current = sbx.status(cfg.name)
-    if current is None:
-        _create(cfg, out, yes=yes)
-    elif current != "running":
-        sbx.start(cfg.name)
+    lifecycle.up(cfg, yes=yes)
     ui.info(f"{cfg.name} is up")
 
 
 @group.command(context_settings=_ARGS)
+@click.option("--tool", hidden=True, help="The command line a worktree window would run.")
 @click.argument("name", required=False)
 @click.argument("args", nargs=-1, type=click.UNPROCESSED)
-def agent(name: str | None, args: tuple[str, ...]) -> None:
+def agent(tool: str | None, name: str | None, args: tuple[str, ...]) -> None:
     """Run an agent harness in the sandbox, in this folder.
 
     NAME is claude, grok, opencode or antigravity (or a shortcut such as cca); without
@@ -185,7 +144,7 @@ def agent(name: str | None, args: tuple[str, ...]) -> None:
     if found is None:
         raise DotError(f"agent: unknown harness '{name}'", USAGE)
     extra = list(args[1:] if args[:1] == ("--",) else args)
-    command = session.harness_command(found, where)
+    command = session.harness_command(found, where, tool)
     session.run(cfg, found, [*command, *extra], resume=True)
 
 
@@ -220,11 +179,11 @@ def stop() -> None:
 @group.command()
 def restart() -> None:
     """Stop and start the sandbox."""
-    from dotcli.sb import sbx
+    from dotcli.sb import lifecycle, sbx
 
-    name = _config().name
-    sbx.stop(name)
-    sbx.start(name)
+    cfg = _config()
+    sbx.stop(cfg.name)
+    sbx.start(cfg.name, lifecycle.agent(cfg))
 
 
 @group.command()
@@ -232,15 +191,15 @@ def restart() -> None:
 def rebuild(yes: bool) -> None:
     """Remove the sandbox and create it again from the config (what config changes to
     kits, mounts, secrets and options need). Its own disk and installs are lost."""
-    from dotcli.sb import sbx
+    from dotcli.sb import lifecycle, sbx
 
     cfg = _config()
     _confirm(f"Rebuild {cfg.name}? Its disk and installs are lost.", yes, "-y")
-    out = _prepare(cfg)
-    _warn_bridge_and_policy()
+    out = lifecycle.prepare(cfg)
+    lifecycle.check_bridge_and_policy()
     if sbx.status(cfg.name) is not None:
         sbx.remove(cfg, out)
-    _create(cfg, out, yes=True)
+    lifecycle.create(cfg, out, yes=True)
 
 
 @group.command()

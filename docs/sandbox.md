@@ -52,13 +52,13 @@ Inside the sandbox, `dot` and `tmux` are shims that call `dot sb bridge serve` o
 
 - the tmux forms the agent hooks use, on the caller's own pane (the status dots and window names keep working);
 - `dot agent claim`, `title`, `header`, and `send` to sessions in the same sandbox;
-- `dot project profile|default|dir` and `dot wt ls --json`, for the sandbox's project.
+- `dot project profile|default|dir` (`default --refresh` fetches origin) and `dot wt ls --json`, for the sandbox's project.
 
-Everything else is refused with exit 77. `dot sb up` starts the bridge when it is down and warns when it cannot.
+Everything else is refused with exit 77, and so is a request from a folder whose git links lead anywhere but the project's own `.git`. `dot sb up` starts the bridge when it is down, and restarts it when it still runs code an update has since changed; `dot self update` does the same.
 
 ## Worktree windows
 
-Once a project has a sandbox config, `dot wt new` and `dot wt open` (and `wtc`, `wta`) start its agents in the sandbox. `--no-sandbox` keeps one window's agent on the host, and the choice is saved for that worktree.
+Once `dot sb init` or `dot sb up` has recorded a project's root, `dot wt new`, `open` and `layout` (and `wtc`, `wta`) start its agents in the sandbox, creating the sandbox first when it does not exist yet. `--no-sandbox` keeps a worktree's agents on the host until `--sandbox`. dot decides from its own state on the host, never from the worktree or its git files, which the sandbox can write.
 
 ## One-time setup
 
@@ -72,5 +72,5 @@ These change live systems, so they are yours to do:
 
 ## Limits
 
-- The worktree is shared: anything an agent writes there runs if you run it on the host (a script, a `just` recipe).
+- The worktree is shared, `.git` included. Tools you run on the host in a sandboxed worktree trust files the agent wrote: LazyGit and git in Neovim, `just` recipes, test runs, scripts, and git itself, which runs hooks, filters and drivers its config names. dot's own git calls ignore those settings and refuse a worktree whose git links were redirected; nothing else does.
 - `git push -u` cannot record the upstream, since `.git/config` is read-only; name the branch on each push.

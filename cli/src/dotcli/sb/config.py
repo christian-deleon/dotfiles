@@ -20,7 +20,7 @@ from typing import Any, cast
 
 from dotcli.core import paths
 from dotcli.core.errors import DotError
-from dotcli.projects.project import Project
+from dotcli.projects.project import Project, home_of
 
 PUBLIC = Path("sbx/defaults.sbxenv.yaml")
 _UNSAFE = re.compile(r"[^a-z0-9]+")
@@ -34,8 +34,12 @@ def name_for(project: str) -> str:
     return name
 
 
+def _file_of(name: str) -> Path:
+    return home_of(name) / "sandbox" / "sbxenv.yaml"
+
+
 def project_file(project: Project) -> Path:
-    return project.home / "sandbox" / "sbxenv.yaml"
+    return _file_of(project.name)
 
 
 def private_defaults() -> Path:
@@ -116,9 +120,12 @@ def require(project: Project) -> Config:
     return found
 
 
-def configured(folder: Path) -> bool:
-    """Whether the project ``folder`` is in has a sandbox file."""
-    try:
-        return project_file(Project.detect(folder)).is_file()
-    except DotError:
-        return False
+def sandboxed(folder: Path) -> bool:
+    """Whether agents for ``folder`` run in a sandbox: it lies under a project root dot
+    recorded for one (dot sb init and up do), that project still has its sandbox file,
+    and no --no-sandbox keeps the folder on the host. Only host state decides, never
+    git or anything else the sandbox can write."""
+    from dotcli.sb import state
+
+    top = state.covering(folder)
+    return top is not None and _file_of(top.name).is_file() and not state.on_host(folder)

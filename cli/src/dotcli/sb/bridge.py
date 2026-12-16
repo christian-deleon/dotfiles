@@ -4,7 +4,9 @@ A request carries its sandbox's token (``X-Dot-Token``), the caller's tmux pane
 (``X-Dot-Pane``) and folder (``X-Dot-Cwd``); the body is ``X-Dot-Argc`` NUL-terminated
 arguments, then stdin. The token alone decides the sandbox. The pane counts only while
 dot registered it to that sandbox, and the folder only inside the sandbox's project; else
-the command runs at the project root, outside tmux.
+the command runs at the project root, outside tmux. A folder whose git links lead
+anywhere but the project's own git dir is refused (``git.check_links``), and every git
+the command runs ignores config that would run a program (``git.safe_env``).
 
 ``POST /dot`` runs an allowed ``dot`` command and answers ``X-Dot-Exit`` and
 ``X-Dot-Stdout-Length``, with stdout then stderr as the body. Each runs as its own
@@ -16,6 +18,7 @@ caller's own pane and answers tmux's stdout.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import subprocess
@@ -23,9 +26,24 @@ import sys
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import cast
 
-from dotcli.core import paths
+from dotcli.core import git, paths
+from dotcli.core.errors import DotError
 from dotcli.sb import state
+
+_PACKAGE = Path(__file__).resolve().parent.parent
+
+
+def code_hash(package: Path = _PACKAGE) -> str:
+    """A digest of dot's Python files: a running bridge reports the one it started
+    with, so its service can tell it runs code its checkout no longer holds."""
+    digest = hashlib.sha256()
+    for file in sorted(package.rglob("*.py")):
+        digest.update(f"{file.relative_to(package)}\0".encode())
+        digest.update(file.read_bytes())
+    return digest.hexdigest()[:16]
+
 
 REFUSED = 77
 """EX_NOPERM: a command a sandbox may not run."""
@@ -36,7 +54,7 @@ ALLOWED = (
     "dot agent header",
     "dot agent send …",
     "dot project profile [--path]",
-    "dot project default",
+    "dot project default [--refresh]",
     "dot project dir",
     "dot wt ls --json [--files]",
 )
@@ -61,7 +79,7 @@ def allowed(argv: list[str]) -> bool:
             return not any(a == "-f" or a.startswith(("-f", "--file")) for a in rest)
         case ["project", "profile"] | ["project", "profile", "--path"]:
             return True
-        case ["project", "default"] | ["project", "dir"]:
+        case ["project", "default"] | ["project", "default", "--refresh"] | ["project", "dir"]:
             return True
         case ["wt", "ls", *rest]:
             return "--json" in rest and set(rest) <= {"--json", "--files"}
@@ -158,7 +176,8 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         if self.path == "/health":
-            self._reply(200, b"dot sb bridge\n")
+            code = cast(Server, self.server).code
+            self._reply(200, f"dot sb bridge\ncode {code}\n".encode())
         else:
             self._reply(404, b"not found\n")
 
@@ -217,7 +236,14 @@ class _Handler(BaseHTTPRequestHandler):
         if root is None:
             self._result(1, b"", f"dot: no project recorded for {sandbox}\n".encode())
             return
+        cwd = _within(self.headers.get("X-Dot-Cwd", ""), root)
+        try:
+            git.check_links(cwd, root)
+        except DotError as err:
+            self._result(REFUSED, b"", f"dot: {err.message}\n".encode())
+            return
         env = {k: v for k, v in os.environ.items() if k not in ("TMUX", "TMUX_PANE")}
+        env.update(git.safe_env())
         env["DOT_SB_SANDBOX"] = sandbox
         env["DOTFILES_DIR"] = str(paths.dotfiles_dir())
         if pane is not None and pane_id is not None and pane.tmux:
@@ -225,7 +251,7 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             done = subprocess.run(
                 [*dot_command(), *argv],
-                cwd=_within(self.headers.get("X-Dot-Cwd", ""), root),
+                cwd=cwd,
                 env=env,
                 input=stdin,
                 capture_output=True,
@@ -259,10 +285,16 @@ class _Handler(BaseHTTPRequestHandler):
         self._reply(200 if done.returncode == 0 else 502, done.stdout)
 
 
-def make_server(port: int, host: str = "127.0.0.1") -> ThreadingHTTPServer:
-    server = ThreadingHTTPServer((host, port), _Handler)
-    server.daemon_threads = True
-    return server
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, address: tuple[str, int]) -> None:
+        super().__init__(address, _Handler)
+        self.code = code_hash()
+
+
+def make_server(port: int, host: str = "127.0.0.1") -> Server:
+    return Server((host, port))
 
 
 def serve(port: int) -> None:
@@ -273,9 +305,18 @@ def serve(port: int) -> None:
         server.server_close()
 
 
-def healthy(port: int) -> bool:
+def running_code(port: int) -> str | None:
+    """The code hash the bridge on ``port`` reports; empty for a bridge from before it
+    reported one, None when no bridge answers."""
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2) as reply:
-            return reply.read() == b"dot sb bridge\n"
+            lines = reply.read().decode(errors="replace").splitlines()
     except OSError:
-        return False
+        return None
+    if not lines or lines[0] != "dot sb bridge":
+        return None
+    return next((line.removeprefix("code ") for line in lines[1:] if line.startswith("code ")), "")
+
+
+def healthy(port: int) -> bool:
+    return running_code(port) is not None

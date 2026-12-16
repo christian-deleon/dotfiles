@@ -368,9 +368,15 @@ def _profile_text(project: Project) -> str | None:
     project-wide, so every worktree must see one list, whatever it has checked out."""
     branch = project.default_branch()
     spec = f"refs/heads/{branch}:.agents/profile.md"
-    if branch and proc.ok(["git", "cat-file", "-e", spec], cwd=project.here):
+    env = git.safe_env()
+    if branch and proc.ok(["git", "cat-file", "-e", spec], cwd=project.here, env=env):
         shown = proc.capture(
-            ["git", "show", spec], cwd=project.here, check=False, stderr=True, errors="replace"
+            ["git", "show", "--no-textconv", spec],
+            cwd=project.here,
+            env=env,
+            check=False,
+            stderr=True,
+            errors="replace",
         )
         if shown.returncode == 0:
             return shown.stdout

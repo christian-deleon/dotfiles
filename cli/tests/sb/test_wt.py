@@ -16,32 +16,82 @@ from dotcli.core import paths
 from dotcli.main import cli, run
 from dotcli.projects.project import Project
 from dotcli.sb import export, state
-from dotcli.wt import launch, roster, window
+from dotcli.wt import roster, window
 from tests.conftest import TmuxServer, system_path
-from tests.git_fixtures import git
+from tests.git_fixtures import git, make_bare_project
 from tests.sb.conftest import FakeSbx
 
 DOT = shlex.quote(str(paths.dotfiles_dir() / "bin/dot"))
 CLAUDE = "claude --permission-mode bypassPermissions --name proj/x"
 
 
-def test_placed_runs_the_agent_in_the_sandbox(proj: Path, configured: Path) -> None:
-    amber = proj / "amber"
-    assert window.placed(CLAUDE, amber, prompt=False, sandbox=True) == f"{DOT} sb agent claude"
-    assert window.placed(CLAUDE + ' "$DOT_PROMPT"', amber, prompt=True, sandbox=True) == (
-        f'{DOT} sb agent claude -- "$DOT_PROMPT"'
-    )
-    assert window.placed("opencode", amber, prompt=True, sandbox=True) == (
-        f'{DOT} sb agent opencode -- --prompt="$DOT_PROMPT"'
-    )
-    assert window.placed(CLAUDE, amber, prompt=False, sandbox=False) == CLAUDE
-    assert window.placed("my-wrapper --x", amber, prompt=False, sandbox=True) == "my-wrapper --x"
-    launch.save(amber, "claude", sandbox=False)
-    assert window.placed(CLAUDE, amber, prompt=False, sandbox=True) == CLAUDE
+@pytest.fixture
+def recorded(proj: Path, configured: Path) -> Path:
+    """``proj`` configured, with the root ``dot sb up`` records."""
+    state.ensure("my-proj", proj)
+    return proj
 
 
-def test_placed_without_a_sandbox_config(proj: Path, agent_files: Path) -> None:
-    assert window.placed(CLAUDE, proj / "amber", prompt=False, sandbox=True) == CLAUDE
+def test_placed_runs_the_agent_in_the_sandbox(recorded: Path) -> None:
+    amber = recorded / "amber"
+    assert window.placed("cca", CLAUDE, amber, prompt=False) == f"{DOT} sb agent --tool cca claude"
+    assert window.placed("cca", CLAUDE + ' "$DOT_PROMPT"', amber, prompt=True) == (
+        f'{DOT} sb agent --tool cca claude -- "$DOT_PROMPT"'
+    )
+    assert window.placed("oca", "opencode --auto", amber, prompt=True) == (
+        f'{DOT} sb agent --tool oca opencode -- --prompt="$DOT_PROMPT"'
+    )
+    assert window.placed("my-wrapper --x", "my-wrapper --x", amber, prompt=False) == (
+        "my-wrapper --x"
+    )
+
+
+def test_placed_passes_the_whole_tool_through(recorded: Path) -> None:
+    line = window.placed("cca --add-dir /x", CLAUDE + " --add-dir /x", recorded / "amber",
+                         prompt=False)  # fmt: skip
+    assert line == f"{DOT} sb agent --tool 'cca --add-dir /x' claude"
+
+
+def test_no_sandbox_is_kept_on_the_host_until_sandbox(recorded: Path) -> None:
+    amber = recorded / "amber"
+    state.keep_on_host(amber, True)
+    assert window.placed("cca", CLAUDE, amber, prompt=False) == CLAUDE
+    assert window.placed("cca", CLAUDE, recorded / "main", prompt=False) != CLAUDE
+    state.keep_on_host(amber, False)
+    assert window.placed("cca", CLAUDE, amber, prompt=False) != CLAUDE
+
+
+def test_the_worktree_cannot_move_its_agent_to_the_host(recorded: Path, tmp_path: Path) -> None:
+    """Nothing the sandbox can write decides: not ai-launch, not the .git links."""
+    amber = recorded / "amber"
+    (recorded / ".git/worktrees/amber/ai-launch").write_text(
+        "harness=claude\nmodel=\neffort=\nsandbox=off\n"
+    )
+    other = make_bare_project(tmp_path / "o", "other")
+    (amber / ".git").write_text(f"gitdir: {other}/.git/worktrees/amber\n")
+    assert window.placed("cca", CLAUDE, amber, prompt=False) == f"{DOT} sb agent --tool cca claude"
+
+
+def test_placed_without_a_sandbox(proj: Path, configured: Path, agent_files: Path) -> None:
+    assert window.placed("cca", CLAUDE, proj / "amber", prompt=False) == CLAUDE
+    state.ensure("my-proj", proj)
+    configured.unlink()
+    assert window.placed("cca", CLAUDE, proj / "amber", prompt=False) == CLAUDE
+
+
+def test_the_flags_set_and_clear_the_hosts_record(
+    recorded: Path, tmux_absent: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (Path.home() / ".localrc").write_text('export AI_TOOL="cca"\nexport AI_TOOL_RESUME="cca -c"\n')
+    monkeypatch.chdir(recorded)
+    assert run(cli, ["wt", "new", "--no-window", "--no-sandbox", "b"]) == 0
+    wt = _new_worktree(recorded, {"main", "amber"})
+    assert state.on_host(wt)
+    assert "sandbox" not in (recorded / f".git/worktrees/{wt.name}/ai-launch").read_text()
+    assert run(cli, ["wt", "new", "--no-window", "b"]) == 0
+    assert state.on_host(wt)
+    assert run(cli, ["wt", "new", "--no-window", "--sandbox", "b"]) == 0
+    assert not state.on_host(wt)
 
 
 # ─── through dot wt new, on a private tmux server ───────────────────────────
@@ -91,6 +141,7 @@ def windows(
     monkeypatch.setattr(export, "render", render)
     export.refresh()
     fake_sbx.sandboxes({"name": "my-proj", "status": "running"})
+    state.ensure("my-proj", proj)
     (Path.home() / ".localrc").write_text('export AI_TOOL="cca"\nexport AI_TOOL_RESUME="cca -c"\n')
     for name in ("nvim", "k9s"):
         (stubs / name).write_text("#!/bin/sh\nsleep 600\n")
@@ -156,8 +207,7 @@ def test_no_sandbox_keeps_the_window_on_the_host(
     monkeypatch.chdir(proj)
     assert run(cli, ["wt", "new", "--no-sandbox"]) == 0
     wt = _new_worktree(proj, {"main", "amber"})
-    saved = launch.read(wt)
-    assert saved is not None and not saved.sandbox
+    assert state.on_host(wt)
     pane = _agent_pane(windows, wt)
     pid = windows("display-message", "-p", "-t", pane, "#{pane_pid}")
 

@@ -274,6 +274,17 @@ def test_an_untagged_harness_and_a_sandboxed_one(
     )
 
 
+def test_a_sandbox_shell_is_no_agent_session(
+    project: Path, tmux_server: TmuxServer, stubs: Path
+) -> None:
+    shell = tmux_server.pane(
+        f"{stubs}/sbx exec -it -w /work proj-box /exp/sbx/guest/launch shell bash -l",
+        project / "fresh",
+    )
+    wait_for_command(tmux_server, shell, "sbx")
+    assert by_name(roster.load(Project.detect(project)))["fresh"].session is None
+
+
 def test_a_live_session_beats_a_leftover_pane(
     project: Path, tmux_server: TmuxServer, stubs: Path
 ) -> None:
@@ -332,3 +343,16 @@ def test_runs_harness_looks_under_the_pane(
         assert time.monotonic() < deadline
         time.sleep(0.05)
     assert not roster.runs_harness(tmux_server("display-message", "-p", "-t", shell, "#{pane_pid}"))
+
+
+def test_reading_the_roster_runs_no_command_the_repository_config_names(
+    project: Path, tmp_path: Path, tmux_absent: Path
+) -> None:
+    marker = tmp_path / "ran"
+    script = tmp_path / "fsmonitor.sh"
+    script.write_text(f"#!/bin/sh\ntouch {marker}\nexit 1\n")
+    script.chmod(0o755)
+    git("config", "core.fsmonitor", str(script), cwd=project)
+    (project / "amber/a").write_text("changed\n")
+    assert by_name(roster.load(Project.detect(project)))["amber"].dirty is True
+    assert not marker.exists()

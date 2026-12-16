@@ -80,6 +80,56 @@ else
     echo "launch: no harness config in dot's export yet ($rendered); run dot sb up on the host" >&2
 fi
 
+# Pre-accept the folder-trust question Claude Code and Antigravity ask in a new
+# folder, which would hold an unattended agent. Running sessions rewrite these
+# files, so ours replaces one only while it is unchanged since it was read.
+json_trust() {
+    file=$1 test=$2 change=$3
+    for try in 1 2 3 4 5; do
+        [ "$try" = 1 ] || sleep 0.2
+        if [ -s "$file" ]; then
+            jq -e --arg d "$here" "$test" "$file" >/dev/null 2>&1 && return 0
+            before=$(cksum <"$file")
+        else
+            before=
+        fi
+        { if [ -s "$file" ]; then cat "$file"; else printf '{}'; fi; } \
+            | jq --arg d "$here" "$change" >"$file.dot-tmp" || break
+        now=
+        [ ! -s "$file" ] || now=$(cksum <"$file")
+        if [ "$now" = "$before" ]; then
+            chmod 600 "$file.dot-tmp" && mv "$file.dot-tmp" "$file" && return 0
+        fi
+    done
+    rm -f "$file.dot-tmp"
+}
+
+# shellcheck disable=SC2016 # jq's variables
+trust_here() {
+    here=$(pwd -P)
+    case $here in / | "$HOME") return 0 ;; esac
+    claude_json=${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json
+    agy_json=$HOME/.gemini/antigravity-cli/settings.json
+    mkdir -p "${agy_json%/*}"
+    if ! command -v jq >/dev/null 2>&1; then
+        if [ ! -e "$agy_json" ]; then
+            quoted=$(printf '%s' "$here" | sed 's/[\\"]/\\&/g')
+            printf '{"trustedWorkspaces": ["%s"]}\n' "$quoted" >"$agy_json"
+        fi
+        echo "launch: no jq in this sandbox; Claude Code may ask whether to trust $here" >&2
+        return 0
+    fi
+    # A fresh ~/.claude.json is Claude's to write at its first login.
+    if [ -s "$claude_json" ]; then
+        json_trust "$claude_json" '.projects[$d].hasTrustDialogAccepted == true' \
+            '.projects[$d].hasTrustDialogAccepted = true'
+    fi
+    json_trust "$agy_json" '(.trustedWorkspaces // []) | index($d) != null' \
+        '.trustedWorkspaces = ((.trustedWorkspaces // []) + [$d])'
+}
+
+[ "$harness" = shell ] || trust_here
+
 if [ -n "${DOT_BOT_NAME:-}" ]; then
     export GIT_AUTHOR_NAME="$DOT_BOT_NAME ($harness)" GIT_COMMITTER_NAME="$DOT_BOT_NAME ($harness)"
 fi

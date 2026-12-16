@@ -34,7 +34,7 @@ def test_a_name_with_nothing_usable_is_refused() -> None:
 def test_no_project_file_means_no_sandbox(proj: Path, agent_files: Path) -> None:
     project = Project.detect(proj / "main")
     assert config.load(project) is None
-    assert not config.configured(proj / "amber")
+    assert not config.sandboxed(proj / "amber")
     with pytest.raises(DotError, match="dot sb init"):
         config.require(project)
 
@@ -47,7 +47,6 @@ def test_the_files_merge_public_then_private_then_project(
     found = config.require(project)
     assert found.name == "my-proj"
     assert found.files == (public, configured)
-    assert config.configured(proj / "main")
 
     private = agent_files / "sandbox/defaults.sbxenv.yaml"
     private.parent.mkdir()

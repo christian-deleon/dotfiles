@@ -17,6 +17,11 @@ from dotcli.core import git, paths
 _LEGACY_HEADING = re.compile(rb"## Project profile[ \t\n\r\f\v]*")
 
 
+def home_of(name: str) -> Path:
+    """The private home of the project named ``name``."""
+    return paths.agent_files_dir() / "projects" / name
+
+
 @dataclass(frozen=True)
 class Project:
     root: Path
@@ -27,6 +32,14 @@ class Project:
 
     @classmethod
     def detect(cls, cwd: Path | None = None) -> Project:
+        from dotcli.sb import state
+
+        try:
+            here = cwd or Path.cwd()
+        except FileNotFoundError:
+            here = None  # a deleted folder, which git below reports
+        if here is not None:
+            state.guard(here)
         common = git.common_dir(cwd)
         return cls(
             root=Path(os.path.realpath(common)).parent,
@@ -42,7 +55,7 @@ class Project:
     @property
     def home(self) -> Path:
         """The private home: agent-files/projects/<name>/."""
-        return paths.agent_files_dir() / "projects" / self.name
+        return home_of(self.name)
 
     @property
     def here(self) -> Path:

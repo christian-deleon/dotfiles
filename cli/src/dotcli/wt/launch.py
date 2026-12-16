@@ -22,8 +22,6 @@ class Launch:
     harness: str | None
     model: str | None
     effort: str | None
-    sandbox: bool = True
-    """False once a window was opened with --no-sandbox: its agents stay on the host."""
 
 
 def read(worktree: Path) -> Launch | None:
@@ -39,17 +37,11 @@ def read(worktree: Path) -> Launch | None:
         values.get("harness") or None,
         values.get("model") or None,
         values.get("effort") or None,
-        values.get("sandbox") != "off",
     )
 
 
 def save(
-    worktree: Path,
-    name: str | None,
-    model: str | None = None,
-    effort: str | None = None,
-    *,
-    sandbox: bool | None = None,
+    worktree: Path, name: str | None, model: str | None = None, effort: str | None = None
 ) -> None:
     """Save settings for later launches. An unset value keeps the saved one; another
     harness drops the saved model and effort, which belonged to the old one."""
@@ -58,12 +50,11 @@ def save(
         raise DotError(f"could not save launch settings in {worktree}")
     old = read(worktree) or Launch(None, None, None)
     if name and old.harness and name != old.harness:
-        old = Launch(old.harness, None, None, old.sandbox)
-    boxed = old.sandbox if sandbox is None else sandbox
+        old = Launch(old.harness, None, None)
     file.write_text(
         f"harness={name or old.harness or ''}\n"
         f"model={model or old.model or ''}\n"
-        f"effort={effort or old.effort or ''}\n" + ("" if boxed else "sandbox=off\n")
+        f"effort={effort or old.effort or ''}\n"
     )
 
 
@@ -127,13 +118,18 @@ def build(tool: str, folder: Path, *, prompt: bool) -> str:
     return command
 
 
-def window_tool(worktree: Path, ai_tool: str, ai_resume: str) -> str:
-    """The tool a worktree window runs: the saved harness when there is one, continuing
-    the folder's conversation when there is one to continue."""
-    tool, resume = ai_tool, ai_resume
+def chosen_tool(worktree: Path, ai_tool: str, ai_resume: str) -> tuple[str, str]:
+    """AI_TOOL and AI_TOOL_RESUME, or the saved harness's own pair when it is another."""
     saved = read(worktree)
     if saved and saved.harness and saved.harness != harness.of_command(ai_tool):
-        tool, resume = harness.cli(saved.harness)
+        return harness.cli(saved.harness)
+    return ai_tool, ai_resume
+
+
+def window_tool(worktree: Path, ai_tool: str, ai_resume: str) -> str:
+    """The tool a worktree window runs on the host: the saved harness when there is one,
+    continuing the folder's conversation when there is one to continue."""
+    tool, resume = chosen_tool(worktree, ai_tool, ai_resume)
     name = harness.of_command(tool)
     if name in ("grok", "opencode"):
         session = (

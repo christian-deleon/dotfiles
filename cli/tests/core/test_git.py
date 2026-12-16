@@ -340,3 +340,67 @@ def test_merge_tree_needs_git_2_38(version: str, ok: bool, monkeypatch: pytest.M
     else:
         with pytest.raises(DotError, match=r"git 2\.38 or newer is required \(found "):
             git.require_merge_tree()
+
+
+# ─── git a sandbox could have redirected ─────────────────────────────────────
+
+
+def test_the_safe_config_keeps_settings_already_in_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "user.name")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "bot")
+    env = git.safe_env()
+    count = int(env["GIT_CONFIG_COUNT"])
+    pairs = {env[f"GIT_CONFIG_KEY_{i}"]: env[f"GIT_CONFIG_VALUE_{i}"] for i in range(1, count)}
+    assert "GIT_CONFIG_KEY_0" not in env
+    assert pairs["core.fsmonitor"] == "false"
+    assert pairs["core.hooksPath"] == "/dev/null"
+    assert pairs["safe.bareRepository"] == "explicit"
+
+
+def test_untouched_links_pass(tmp_path: Path) -> None:
+    root = make_bare_project(tmp_path / "p")
+    (root / "amber/src").mkdir()
+    for folder in (root, root / "main", root / "amber", root / "amber/src"):
+        git.check_links(folder, root)
+    clone = make_clone(tmp_path / "c")
+    git.check_links(clone, clone)
+
+
+def _other_project(tmp_path: Path) -> Path:
+    return make_bare_project(tmp_path / "o", "other")
+
+
+@pytest.mark.parametrize(
+    "tamper",
+    ["dotgit-elsewhere", "commondir", "gitdir-back", "nested", "nested-bare", "symlink"],
+)
+def test_redirected_links_are_refused(tmp_path: Path, tamper: str) -> None:
+    root = make_bare_project(tmp_path / "p")
+    amber = root / "amber"
+    folder = amber
+    match tamper:
+        case "dotgit-elsewhere":
+            other = _other_project(tmp_path)
+            (amber / ".git").write_text(f"gitdir: {other}/.git/worktrees/amber\n")
+        case "commondir":
+            fake = tmp_path / "fake"
+            run_git("init", "-q", "--bare", fake)
+            (root / ".git/worktrees/amber/commondir").write_text(f"{fake}\n")
+        case "gitdir-back":
+            (root / ".git/worktrees/amber/gitdir").write_text(f"{root}/main/.git\n")
+        case "nested":
+            other = _other_project(tmp_path)
+            folder = amber / "x"
+            folder.mkdir()
+            (folder / ".git").write_text(f"gitdir: {other}/.git\n")
+        case "nested-bare":
+            folder = amber / "x"
+            run_git("init", "-q", "--bare", folder)
+        case _:
+            (amber / ".git").unlink()
+            (amber / ".git").symlink_to(root / "main/.git")
+    with pytest.raises(DotError, match=r"amber.*git links"):
+        git.check_links(folder, root)

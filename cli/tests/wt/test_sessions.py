@@ -263,6 +263,19 @@ def test_open_skips_a_worktree_with_a_window_and_warns_about_the_prompt(
     assert "feat already has a window; the prompt was not sent" in err
 
 
+def test_new_and_open_accept_the_old_no_switch_flag(
+    proj: Path,
+    launcher: TmuxServer,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.chdir(proj / "main")
+    assert run(cli, ["wt", "open", "-n", "feat"]) == 0
+    assert run(cli, ["wt", "open", "--switch", "--no-switch", "feat"]) == 0
+    assert run(cli, ["wt", "new", "-n", "--no-window", "b"]) == 0
+    assert "staying put" in capsys.readouterr().out
+
+
 def test_open_all_opens_every_worktree_and_resumes_with_the_saved_harness(
     proj: Path,
     launcher: TmuxServer,
@@ -382,6 +395,48 @@ def test_the_close_picker_refuses_rows_and_previews_each_worktree(
     assert preview.startswith("## feat")
     assert "\n\n" in preview
     assert preview.rstrip().splitlines()[-1].endswith(" one")
+
+
+def _hold_db(proj: Path, wt: Path) -> Path:
+    claims = proj / ".git/orchestrate/claims"
+    claims.mkdir(parents=True, exist_ok=True)
+    (claims / "state.json").write_text(
+        json.dumps(
+            {
+                "holders": {"db": {"wt": str(wt), "branch": "feat", "acked_at": 1}},
+                "queue": [],
+                "seq": 0,
+                "log": [],
+            }
+        )
+    )
+    return claims / "state.json"
+
+
+def test_a_failed_removal_keeps_the_worktrees_claims(
+    proj: Path,
+    launcher: TmuxServer,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from dotcli.core import proc
+
+    ledger = _hold_db(proj, proj / "amber")
+    real = proc.run
+
+    def run_cmd(cmd: Sequence[object], **kwargs: Any) -> int:
+        if "remove" in [str(c) for c in cmd]:
+            return 1
+        return real(cmd, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(proc, "run", run_cmd)
+    monkeypatch.chdir(proj / "main")
+    assert run(cli, ["wt", "close", "amber"]) == 1
+    assert "the worktree and its claims remain" in capsys.readouterr().err
+    assert list(json.loads(ledger.read_text())["holders"]) == ["db"]
+    monkeypatch.setattr(proc, "run", real)
+    assert run(cli, ["wt", "close", "amber"]) == 0
+    assert json.loads(ledger.read_text())["holders"] == {}
 
 
 def test_closing_the_last_worktree_frees_its_claims(

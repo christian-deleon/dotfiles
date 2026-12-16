@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, cast
 
-from dotcli.core import proc
+from dotcli.core import git, proc
 
 _TIMEOUT = 5
 _LIMIT = "5"
@@ -17,7 +17,13 @@ _LIMIT = "5"
 
 def origin_host_repo(cwd: Path) -> tuple[str, str] | None:
     """origin's host and ``owner/repo`` (no ``.git``); None for a local path or no origin."""
-    done = proc.capture(["git", "remote", "get-url", "origin"], cwd=cwd, check=False, stderr=True)
+    done = proc.capture(
+        ["git", "remote", "get-url", "origin"],
+        cwd=cwd,
+        env=git.safe_env(),
+        check=False,
+        stderr=True,
+    )
     url = done.stdout.strip() if done.returncode == 0 else ""
     if url.startswith(("http://", "https://", "ssh://")):
         rest = url.partition("://")[2]
@@ -110,6 +116,8 @@ def merged_home(
     for number, sha, base in _rows(forge, host, repo, branch, cwd):
         if not number or not sha or (only_default and base != default):
             continue
-        if sha == head or proc.ok(["git", "merge-base", "--is-ancestor", head, sha], cwd=cwd):
+        if sha == head or proc.ok(
+            ["git", "merge-base", "--is-ancestor", head, sha], cwd=cwd, env=git.safe_env()
+        ):
             return f"{base or default} via {kind}{number}"
     return None

@@ -10,9 +10,9 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from dotcli.ai import harness
-from dotcli.core import fs
+from dotcli.core import fs, ui
 from dotcli.core.errors import USAGE, DotError
-from dotcli.sb import config, export, sbx, state
+from dotcli.sb import config, export, lifecycle, sbx, state
 
 SHELL = "shell"
 """What ``launch`` is told runs when it is not a harness; commits made there are signed
@@ -40,11 +40,16 @@ def default_harness(where: Path) -> str:
     return found
 
 
-def harness_command(name: str, where: Path) -> list[str]:
-    """The harness's command line, as a worktree window would start it on the host."""
+def harness_command(name: str, where: Path, tool: str | None = None) -> list[str]:
+    """The harness's command line, as a worktree window would start it on the host:
+    from ``tool`` (AI_TOOL or a window's -t, with its own arguments) when given, its
+    first word swapped for the harness's alias, since the sandbox has none of the
+    host's paths or wrappers."""
     from dotcli.wt import launch
 
-    return shlex.split(launch.build(harness.cli(name)[0], where, prompt=False))
+    alias = harness.cli(name)[0]
+    _, sep, rest = (tool or "").partition(" ")
+    return shlex.split(launch.build(alias + sep + rest, where, prompt=False))
 
 
 def _env_file(name: str, token: str) -> Path:
@@ -54,13 +59,20 @@ def _env_file(name: str, token: str) -> Path:
 
 
 def run(cfg: config.Config, tool: str, command: Sequence[str], *, resume: bool = False) -> None:
-    """Replace this process with ``sbx exec`` of ``command`` in the sandbox. The process
-    stays the one tmux started in the pane, so registering the pane to it lasts exactly
-    as long as the session."""
+    """Replace this process with ``sbx exec`` of ``command`` in the sandbox, creating the
+    sandbox first when it does not exist (a window's prompt is in ``command``). The
+    process stays the one tmux started in the pane, so registering the pane to it lasts
+    exactly as long as the session."""
     if sbx.status(cfg.name) is None:
-        raise DotError(f"{cfg.name} has no sandbox yet; run dot sb up")
+        ui.info(f"{cfg.name} has no sandbox yet; creating it (the first time takes minutes)")
+        lifecycle.up(cfg, yes=True)
     out = export.refresh()
     token = state.ensure(cfg.name, cfg.root)
+    for key, value in sbx.agent_env(lifecycle.agent(cfg)).items():
+        if value is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = value
     env = {"DOT_BRIDGE": f"http://host.docker.internal:{sbx.bridge_port()}"}
     if resume:
         env["DOT_RESUME"] = "1"

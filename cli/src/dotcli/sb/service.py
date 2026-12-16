@@ -1,6 +1,7 @@
 """The bridge as a login service: a systemd user unit on Linux, a LaunchAgent on macOS.
 ``install`` is the ``sbx`` item's config step; ``ensure_running`` is what ``dot sb up``
-does when the bridge does not answer."""
+does when the bridge does not answer. Both restart a bridge that still runs the code it
+started with after an update changed it."""
 
 from __future__ import annotations
 
@@ -15,6 +16,8 @@ from dotcli.sb import bridge, sbx
 
 UNIT = "dot-sb-bridge.service"
 LABEL = "dev.dotfiles.sb-bridge"
+WAIT = 5
+"""Seconds to wait for a started or restarted bridge to answer."""
 
 
 def _dot() -> Path:
@@ -133,24 +136,50 @@ def install() -> None:
         _macos()
     else:
         _linux()
+    port = sbx.bridge_port()
+    if bridge.running_code(port) not in (None, bridge.code_hash()) and _ours():
+        _kick(restart=True)
     denies, detail = sbx.policy_check()
     if not denies:
         ui.warn(f"sbx {detail}; dot's sandboxes expect it to deny them (docs/sandbox.md)")
 
 
-def ensure_running(port: int) -> bool:
-    """Whether the bridge answers, starting its service when it is installed."""
-    if bridge.healthy(port):
-        return True
+def _ours() -> bool:
+    """The installed service runs this checkout's dot."""
+    try:
+        if machine.platform().startswith("darwin"):
+            return plist_path().read_text() == plist_text()
+        return unit_path().read_text() == unit_text()
+    except OSError:
+        return False
+
+
+def _kick(*, restart: bool) -> bool:
     if machine.platform().startswith("darwin"):
-        started = plist_path().is_file() and proc.ok(
-            ["launchctl", "kickstart", f"{launchd_domain()}/{LABEL}"]
+        flags = ["-k"] if restart else []
+        return plist_path().is_file() and proc.ok(
+            ["launchctl", "kickstart", *flags, f"{launchd_domain()}/{LABEL}"]
         )
-    else:
-        started = unit_path().is_file() and proc.ok(["systemctl", "--user", "start", UNIT])
-    deadline = time.monotonic() + 5
-    while started and time.monotonic() < deadline:
-        if bridge.healthy(port):
+    verb = "restart" if restart else "start"
+    return unit_path().is_file() and proc.ok(["systemctl", "--user", verb, UNIT])
+
+
+def ensure_running(port: int) -> bool:
+    """Whether the bridge answers, starting its service when it is installed, and
+    restarting it when it runs older code than this checkout's (a bridge started by
+    another checkout's service is left alone)."""
+    want = bridge.code_hash() if _ours() else None
+    found = bridge.running_code(port)
+    if found is not None and (want is None or found == want):
+        return True
+    kicked = _kick(restart=found is not None)
+    deadline = time.monotonic() + WAIT
+    while kicked and time.monotonic() < deadline:
+        found = bridge.running_code(port)
+        if found is not None and (want is None or found == want):
             return True
         time.sleep(0.2)
+    if found is not None:
+        ui.warn(f"the bridge on port {port} still runs older code than {paths.dotfiles_dir()}")
+        return True
     return False

@@ -30,7 +30,8 @@ class Result:
 
 
 def _git(*args: str | Path, cwd: Path | None = None) -> str:
-    return proc.capture(["git", *args], cwd=cwd, check=False, stderr=True).stdout.rstrip("\n")
+    done = proc.capture(["git", *args], cwd=cwd, env=git.safe_env(), check=False, stderr=True)
+    return done.stdout.rstrip("\n")
 
 
 def _skip(label: str, why: str) -> Result:

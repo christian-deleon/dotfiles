@@ -91,10 +91,16 @@ def test_an_unreadable_list_is_an_error(fake_sbx: FakeSbx) -> None:
         sbx.listing()
 
 
-def test_stop_and_start(fake_sbx: FakeSbx) -> None:
+def test_stop_and_start(fake_sbx: FakeSbx, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SSH_AUTH_SOCK", "/run/user/me/ssh-agent.sock")
     sbx.stop("my-proj")
-    sbx.start("my-proj")
-    assert fake_sbx.argv() == [["stop", "my-proj"], ["exec", "my-proj", "true"]]
+    sbx.start("my-proj", tmp_path / "bot.sock")
+    sbx.start("my-proj", None)
+    assert fake_sbx.argv() == [["stop", "my-proj"], *[["exec", "my-proj", "true"]] * 2]
+    assert [c["env"]["SSH_AUTH_SOCK"] for c in fake_sbx.calls()[1:]] == [
+        str(tmp_path / "bot.sock"),
+        None,
+    ]
 
 
 def test_exec_line(tmp_path: Path) -> None:

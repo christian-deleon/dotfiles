@@ -32,18 +32,6 @@ def test_save_keeps_unset_values_and_drops_them_with_another_harness(root: Path)
     assert launch.read(wt) == Launch("grok", "grok-4", None)
 
 
-def test_a_window_kept_out_of_the_sandbox_stays_out(root: Path) -> None:
-    wt = root / "amber"
-    file = root / ".git/worktrees/amber/ai-launch"
-    launch.save(wt, "claude", sandbox=False)
-    assert file.read_text() == "harness=claude\nmodel=\neffort=\nsandbox=off\n"
-    launch.save(wt, "grok", "grok-4", None)
-    assert launch.read(wt) == Launch("grok", "grok-4", None, sandbox=False)
-    launch.save(wt, None, sandbox=True)
-    assert file.read_text() == "harness=grok\nmodel=grok-4\neffort=\n"
-    assert launch.read(wt) == Launch("grok", "grok-4", None)
-
-
 def test_save_without_a_git_dir(tmp_path: Path) -> None:
     with pytest.raises(DotError, match="could not save launch settings"):
         launch.save(tmp_path, "claude")

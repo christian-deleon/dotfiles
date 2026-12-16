@@ -15,6 +15,7 @@ import pytest
 
 from dotcli.sb import bridge, state
 from tests.conftest import TmuxServer
+from tests.git_fixtures import make_bare_project
 
 
 @pytest.mark.parametrize(
@@ -30,6 +31,7 @@ from tests.conftest import TmuxServer
         ["project", "profile"],
         ["project", "profile", "--path"],
         ["project", "default"],
+        ["project", "default", "--refresh"],
         ["project", "dir"],
         ["wt", "ls", "--json"],
         ["wt", "ls", "--files", "--json"],
@@ -48,7 +50,7 @@ def test_allowed_commands(argv: list[str]) -> None:
         ["agent", "header", "x"],
         ["agent", "send", "-f", "/etc/passwd", "amber"],
         ["agent", "send", "--file=/etc/passwd", "amber"],
-        ["project", "default", "--refresh"],
+        ["project", "default", "--refresh", "x"],
         ["project", "edit"],
         ["project", "profile", "--help"],
         ["wt", "ls"],
@@ -173,7 +175,7 @@ def fake_dot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     script.write_text(
         "#!/usr/bin/env python3\n"
         "import json, os, sys\n"
-        "keys = ('TMUX', 'TMUX_PANE', 'DOT_SB_SANDBOX', 'DOT_BRIDGE_TOKEN')\n"
+        "keys = ('TMUX', 'TMUX_PANE', 'DOT_SB_SANDBOX', 'DOT_BRIDGE_TOKEN', 'GIT_CONFIG_COUNT')\n"
         "print(json.dumps({'argv': sys.argv[1:], 'cwd': os.getcwd(),\n"
         "  'stdin': sys.stdin.read(), 'env': {k: os.environ.get(k) for k in keys}}))\n"
         "print('a warning', file=sys.stderr)\n"
@@ -198,16 +200,30 @@ def served() -> Iterator[Bridge]:
 
 @pytest.fixture
 def sandbox(tmp_path: Path) -> tuple[str, Path]:
-    root = tmp_path / "proj"
-    (root / "main/src").mkdir(parents=True)
+    root = make_bare_project(tmp_path)
+    (root / "main/src").mkdir()
     return state.ensure("proj", root), root
 
 
-def test_health(served: Bridge) -> None:
+def test_health_reports_the_code_the_bridge_runs(served: Bridge) -> None:
     with urllib.request.urlopen(served.url + "/health", timeout=5) as reply:
-        assert reply.read() == b"dot sb bridge\n"
-    assert bridge.healthy(int(served.url.rpartition(":")[2]))
+        assert reply.read() == f"dot sb bridge\ncode {bridge.code_hash()}\n".encode()
+    port = int(served.url.rpartition(":")[2])
+    assert bridge.healthy(port)
+    assert bridge.running_code(port) == bridge.code_hash()
     assert not bridge.healthy(1)
+    assert bridge.running_code(1) is None
+
+
+def test_the_code_hash_follows_the_files(tmp_path: Path) -> None:
+    package = tmp_path / "pkg"
+    (package / "sub").mkdir(parents=True)
+    (package / "a.py").write_text("x = 1\n")
+    (package / "sub/b.py").write_text("y = 2\n")
+    first = bridge.code_hash(package)
+    assert bridge.code_hash(package) == first
+    (package / "sub/b.py").write_text("y = 3\n")
+    assert bridge.code_hash(package) != first
 
 
 def test_a_bad_token_is_refused(served: Bridge, sandbox: tuple[str, Path]) -> None:
@@ -234,6 +250,7 @@ def test_an_allowed_command_runs_in_the_callers_folder(
         "TMUX_PANE": "%5",
         "DOT_SB_SANDBOX": "proj",
         "DOT_BRIDGE_TOKEN": None,
+        "GIT_CONFIG_COUNT": "4",
     }
 
 
@@ -313,3 +330,22 @@ def test_tmux_forms_reach_the_callers_pane_only(
     )
     assert status == 403
     assert tmux_server("show-options", "-pqv", "-t", other, "@ai_state") == ""
+
+
+def test_a_folder_whose_git_leads_elsewhere_is_refused(
+    served: Bridge, proj: Path, fake_dot: Path, tmp_path: Path
+) -> None:
+    token = state.ensure("my-proj", proj)
+    other = make_bare_project(tmp_path / "o", "other")
+    nested = proj / "amber/x"
+    nested.mkdir()
+    (nested / ".git").write_text(f"gitdir: {other}/.git\n")
+    code, out, err = served.dot(["project", "dir"], token, cwd=str(nested))
+    assert (code, out) == (bridge.REFUSED, "")
+    assert "amber/x: its git links" in err
+    (proj / "amber/.git").write_text(f"gitdir: {other}/.git/worktrees/amber\n")
+    code, _, err = served.dot(["wt", "ls", "--json"], token, cwd=str(proj / "amber"))
+    assert code == bridge.REFUSED
+    assert "amber: its git links" in err
+    code, out, _ = served.dot(["project", "dir"], token, cwd=str(proj / "main"))
+    assert code == 3

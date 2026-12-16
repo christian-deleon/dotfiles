@@ -94,8 +94,19 @@ _PROMPT_FILE = click.option(
     help="Read the first prompt from FILE (wins over -p).",
 )
 _SWITCH = click.option("--switch", is_flag=True, help="Go to the window (default: stay put).")
-_NO_SANDBOX = click.option(
-    "--no-sandbox", is_flag=True, help="Run this window's agent on the host, not in a sandbox."
+_NO_SWITCH = click.option(
+    "-n",
+    "--no-switch",
+    "no_switch",
+    is_flag=True,
+    hidden=True,
+    help="Stay put, even with --switch.",
+)
+_SANDBOX = click.option(
+    "--sandbox/--no-sandbox",
+    default=None,
+    help="Run this worktree's agents in the project's sandbox (the default when it has "
+    "one), or on the host; kept for the worktree until the other flag.",
 )
 
 
@@ -108,7 +119,8 @@ _NO_SANDBOX = click.option(
 @_PROMPT
 @_PROMPT_FILE
 @_SWITCH
-@_NO_SANDBOX
+@_NO_SWITCH
+@_SANDBOX
 @click.option("--no-window", is_flag=True, help="Create only the worktree; print its path.")
 def new(
     branch: str | None,
@@ -119,7 +131,8 @@ def new(
     text: str | None,
     file: Path | None,
     switch: bool,
-    no_sandbox: bool,
+    no_switch: bool,
+    sandbox: bool | None,
     no_window: bool,
 ) -> None:
     """Open a session in a new codename folder beside the others (a bare project only).
@@ -140,8 +153,8 @@ def new(
         model=model,
         effort=effort,
         prompt=Prompt(text, file),
-        switch=switch,
-        sandbox=not no_sandbox,
+        switch=switch and not no_switch,
+        sandbox=sandbox,
         with_window=not no_window,
     )
 
@@ -152,14 +165,16 @@ def new(
 @_PROMPT
 @_PROMPT_FILE
 @_SWITCH
-@_NO_SANDBOX
+@_NO_SWITCH
+@_SANDBOX
 def open_(
     name: str | None,
     all_: bool,
     text: str | None,
     file: Path | None,
     switch: bool,
-    no_sandbox: bool,
+    no_switch: bool,
+    sandbox: bool | None,
 ) -> None:
     """Open a worktree's window, continuing its conversation with its saved harness.
 
@@ -169,7 +184,13 @@ def open_(
     from dotcli.wt.start import Prompt
     from dotcli.wt.start import open_ as start_open
 
-    start_open(name, all_=all_, prompt=Prompt(text, file), switch=switch, sandbox=not no_sandbox)
+    start_open(
+        name,
+        all_=all_,
+        prompt=Prompt(text, file),
+        switch=switch and not no_switch,
+        sandbox=sandbox,
+    )
 
 
 @group.command()
@@ -224,15 +245,21 @@ def close(
 @click.option("-t", "--tool", help="The agent command (default: AI_TOOL).")
 @_PROMPT
 @_PROMPT_FILE
+@_SANDBOX
 def layout(
-    words: tuple[str, ...], k9s: bool, tool: str | None, text: str | None, file: Path | None
+    words: tuple[str, ...],
+    k9s: bool,
+    tool: str | None,
+    text: str | None,
+    file: Path | None,
+    sandbox: bool | None,
 ) -> None:
     """Lay out the calling tmux pane: the agent, a shell below it, and nvim with LazyGit
     on the right. WORDS are the prompt."""
     from dotcli.wt.start import Prompt
     from dotcli.wt.start import layout as start_layout
 
-    start_layout(tool, Prompt(" ".join(words) if words else text, file), k9s=k9s)
+    start_layout(tool, Prompt(" ".join(words) if words else text, file), k9s=k9s, sandbox=sandbox)
 
 
 @group.command("session-name", hidden=True)

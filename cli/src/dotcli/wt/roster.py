@@ -20,6 +20,7 @@ from dotcli.ai import harness
 from dotcli.core import fs, git, proc, tmux
 from dotcli.core.errors import DotError
 from dotcli.projects.project import Project
+from dotcli.sb import state
 from dotcli.wt import launch
 from dotcli.wt.launch import Launch
 
@@ -106,7 +107,7 @@ class _Facts:
 def _status(path: Path) -> str | None:
     done = proc.capture(
         ["git", "-C", path, "status", "--porcelain"],
-        env={"GIT_OPTIONAL_LOCKS": "0"},
+        env={**git.safe_env(), "GIT_OPTIONAL_LOCKS": "0"},
         check=False,
         stderr=True,
         errors="replace",
@@ -120,6 +121,7 @@ def _fresh(path: Path, gitdir: Path | None) -> bool:
         return _WORK.search((gitdir / "logs/HEAD").read_bytes()) is None
     log = proc.capture(
         ["git", "-C", path, "reflog", "show", "--format=%gs", "HEAD"],
+        env=git.safe_env(),
         check=False,
         stderr=True,
         errors="replace",
@@ -143,6 +145,7 @@ def _facts(wt: git.Worktree, default_ref: str | None, cwd: Path) -> _Facts:
     counts = proc.capture(
         ["git", "rev-list", "--left-right", "--count", f"{default_ref}...{wt.head}"],
         cwd=cwd,
+        env=git.safe_env(),
         check=False,
         stderr=True,
     )
@@ -193,13 +196,13 @@ class _Pane:
 
 
 def _sandboxed(args: str) -> str | None:
-    """The harness ``sbx exec … <export>/sbx/guest/launch <harness>`` runs."""
+    """The harness ``sbx exec … <export>/sbx/guest/launch <harness>`` runs; None for a
+    shell or command (``dot sb sh``, ``dot sb exec``), which is no agent session."""
     words = args.split()
     for i, word in enumerate(words[:-1]):
         if word.endswith(_SANDBOX_LAUNCH):
-            name = words[i + 1]
-            found = harness.normalize(name)
-            return harness.binary(found) if found else name
+            found = harness.normalize(words[i + 1])
+            return harness.binary(found) if found else None
     return None
 
 
@@ -299,9 +302,17 @@ def load(project: Project, *, fast: bool = False) -> list[Entry]:
     cwd = project.here
     default = project.default_branch()
     default_ref = None
-    if default and proc.ok(["git", "show-ref", "--verify", "--quiet", f"refs/heads/{default}"]):
+    if default and proc.ok(
+        ["git", "show-ref", "--verify", "--quiet", f"refs/heads/{default}"],
+        cwd=cwd,
+        env=git.safe_env(),
+    ):
         default_ref = f"refs/heads/{default}"
     trees = git.worktrees(cwd)
+    if state.covering(project.root) is not None:
+        for tree in trees:
+            if tree.path.is_dir():
+                git.check_links(tree.path, project.root)
     if fast:
         all_facts = [_Facts(fs.canonical(w.path), w.head, w.branch) for w in trees]
     else:
@@ -391,7 +402,10 @@ def conflict_files(entries: list[Entry], cwd: Path) -> dict[Path, list[str] | No
         if not entry.rebase_conflicts:
             continue
         head = proc.capture(
-            ["git", "-C", entry.path, "rev-parse", "HEAD"], check=False, stderr=True
+            ["git", "-C", entry.path, "rev-parse", "HEAD"],
+            env=git.safe_env(),
+            check=False,
+            stderr=True,
         )
         if head.returncode != 0:
             continue
@@ -406,6 +420,7 @@ def conflict_files(entries: list[Entry], cwd: Path) -> dict[Path, list[str] | No
                 head.stdout.strip(),
             ],
             cwd=cwd,
+            env=git.safe_env(),
             check=False,
             stderr=True,
         )

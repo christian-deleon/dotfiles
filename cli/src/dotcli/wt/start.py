@@ -50,24 +50,29 @@ def _add(folder: Path, branch: str | None, base: str | None, start: str, cwd: Pa
         return proc.run(["git", *args], cwd=cwd, check=False) == 0
 
     def exists(ref: str) -> bool:
-        return proc.ok(["git", "show-ref", "--verify", "--quiet", ref], cwd=cwd)
+        return proc.ok(["git", "show-ref", "--verify", "--quiet", ref], cwd=cwd, env=git.safe_env())
 
     if branch is None:
         return git_ok("worktree", "add", "--quiet", "--detach", folder, start)
     if exists(f"refs/heads/{branch}"):
         if base:
             ui.warn(f"{branch} already exists; ignoring base {base}")
-        local = proc.output(["git", "rev-parse", f"refs/heads/{branch}"], cwd=cwd)
+        local = proc.output(
+            ["git", "rev-parse", f"refs/heads/{branch}"], cwd=cwd, env=git.safe_env()
+        )
         theirs = proc.capture(
             ["git", "rev-parse", "-q", "--verify", f"refs/remotes/origin/{branch}^{{commit}}"],
             cwd=cwd,
+            env=git.safe_env(),
             check=False,
             stderr=True,
         ).stdout.strip()
         if (
             theirs
             and theirs != local
-            and proc.ok(["git", "merge-base", "--is-ancestor", local, theirs], cwd=cwd)
+            and proc.ok(
+                ["git", "merge-base", "--is-ancestor", local, theirs], cwd=cwd, env=git.safe_env()
+            )
             and not git_ok(
                 "fetch", "--quiet", ".", f"refs/remotes/origin/{branch}:refs/heads/{branch}"
             )
@@ -81,6 +86,20 @@ def _add(folder: Path, branch: str | None, base: str | None, start: str, cwd: Pa
             "worktree", "add", "--quiet", "--track", "-b", branch, folder, f"origin/{branch}"
         )
     return git_ok("worktree", "add", "--quiet", "--no-track", "-b", branch, folder, base or start)
+
+
+def _choose_sandbox(worktree: Path, sandbox: bool | None) -> None:
+    """Apply --sandbox (True) or --no-sandbox (False) to the worktree; None keeps its
+    last choice."""
+    if sandbox is None:
+        return
+    from dotcli.sb import config, state
+
+    state.keep_on_host(worktree, not sandbox)
+    if sandbox and not config.sandboxed(worktree):
+        ui.warn(
+            f"{worktree.name} has no sandbox (dot sb init, then dot sb up); its agent runs here"
+        )
 
 
 def _link_agent_files(worktree: Path) -> None:
@@ -105,7 +124,7 @@ def new(
     effort: str | None,
     prompt: Prompt,
     switch: bool,
-    sandbox: bool,
+    sandbox: bool | None,
     with_window: bool,
 ) -> None:
     """Open a session in a new codename folder; without a branch, detached at the latest
@@ -163,16 +182,19 @@ def new(
         if name or model or effort:
             launch.save(worktree, name, model, effort)
         _link_agent_files(worktree)
+    _choose_sandbox(worktree, sandbox)
     if not with_window:
         if text:
             ui.warn("--no-window starts no agent; the prompt was not sent")
         ui.out(str(worktree))
         return
-    opened = window.ensure(worktree, text, ai_tool=ai_tool, here=here, sandbox=sandbox)
+    opened = window.ensure(worktree, text, ai_tool=ai_tool, here=here)
     window.report(worktree, opened, switch=switch)
 
 
-def open_(name: str | None, *, all_: bool, prompt: Prompt, switch: bool, sandbox: bool) -> None:
+def open_(
+    name: str | None, *, all_: bool, prompt: Prompt, switch: bool, sandbox: bool | None
+) -> None:
     """Open a worktree's window, continuing its conversation with its saved harness."""
     window.require()
     if all_ and (name or prompt.text or prompt.file):
@@ -199,26 +221,32 @@ def open_(name: str | None, *, all_: bool, prompt: Prompt, switch: bool, sandbox
     else:
         raise DotError("open: name the branch or folder (a picker needs a terminal)")
     text = prompt.read()
+    _choose_sandbox(worktree, sandbox)
     here = switch and window.caller_free(project.root)
-    opened = window.ensure(worktree, text, ai_tool=ai_tool, here=here, sandbox=sandbox)
+    opened = window.ensure(worktree, text, ai_tool=ai_tool, here=here)
     window.report(worktree, opened, switch=switch)
 
 
 def _open_all(
-    entries: Sequence[roster.Entry], ai_tool: tuple[str, str], *, switch: bool, sandbox: bool
+    entries: Sequence[roster.Entry],
+    ai_tool: tuple[str, str],
+    *,
+    switch: bool,
+    sandbox: bool | None,
 ) -> None:
     first: window.Opened | None = None
     for entry in sorted(entries, key=lambda e: (e.branch or "~", e.name)):
         if not entry.path.is_dir():
             ui.out(f"  skip    {entry.name} (folder is gone; git worktree prune drops it)")
             continue
-        opened = window.ensure(entry.path, None, ai_tool=ai_tool, sandbox=sandbox)
+        _choose_sandbox(entry.path, sandbox)
+        opened = window.ensure(entry.path, None, ai_tool=ai_tool)
         first = first or opened
     if switch and first:
         window.goto(first.session, first.window)
 
 
-def layout(tool_command: str | None, prompt: Prompt, *, k9s: bool) -> None:
+def layout(tool_command: str | None, prompt: Prompt, *, k9s: bool, sandbox: bool | None) -> None:
     """Lay out the calling pane: agent, editor, shell."""
     pane = window.inside()
     if pane is None:
@@ -227,5 +255,6 @@ def layout(tool_command: str | None, prompt: Prompt, *, k9s: bool) -> None:
         raise DotError("layout: an agent runs in this pane; laying it out would end it")
     command = tool_command or tool.current()[0]
     folder = Path.cwd()
+    _choose_sandbox(git.toplevel(folder) or folder, sandbox)
     pane_file = window.write_prompt(prompt.read())
-    window.lay_out(pane, folder, command, pane_file, k9s=k9s, sandbox=True)
+    window.lay_out(pane, folder, command, pane_file, k9s=k9s)
