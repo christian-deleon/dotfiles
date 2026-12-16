@@ -11,6 +11,7 @@ from dotcli.ai import mcp, opencode
 from dotcli.core import op
 from dotcli.engine import handlers
 from tests.ai.conftest import ROSTER, MakeTarget, write
+from tests.conftest import system_path
 from tests.core.test_op import FAKE_OP
 
 PROFILE = """\
@@ -56,9 +57,12 @@ def fake_op(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     bin_dir.mkdir()
     (bin_dir / "op").write_text(FAKE_OP)
     (bin_dir / "op").chmod(0o755)
+    # No OpenCode service is running, so nothing reloads.
+    (bin_dir / "opencode").write_text("#!/bin/sh\nexit 1\n")
+    (bin_dir / "opencode").chmod(0o755)
     log = tmp_path / "op.log"
     log.touch()
-    monkeypatch.setenv("PATH", f"{bin_dir}:/usr/bin:/bin")
+    monkeypatch.setenv("PATH", system_path(bin_dir))
     monkeypatch.setenv("OP_LOG", str(log))
     monkeypatch.setenv("OP_SERVICE_ACCOUNT_TOKEN", "good")
     op.reset()

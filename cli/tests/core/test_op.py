@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from dotcli.core import op
+from tests.conftest import system_path
 
 FAKE_OP = r"""#!/bin/bash
 printf '%s\n' "$*" >> "$OP_LOG"
@@ -56,7 +57,7 @@ def fake_op(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     script.chmod(0o755)
     log = tmp_path / "op.log"
     log.touch()
-    monkeypatch.setenv("PATH", f"{bin_dir}:/usr/bin:/bin")
+    monkeypatch.setenv("PATH", system_path(bin_dir))
     monkeypatch.setenv("OP_LOG", str(log))
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.delenv("OP_SERVICE_ACCOUNT_TOKEN", raising=False)

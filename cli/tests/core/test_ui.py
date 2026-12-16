@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from dotcli.core import ui
+from tests.conftest import system_path
 
 FAKE_FZF = """#!/bin/bash
 cat > "$FZF_INPUT"
@@ -50,7 +51,7 @@ def test_fzf_returns_the_chosen_index(tmp_path: Path, monkeypatch: pytest.Monkey
     fzf = tmp_path / "fzf"
     fzf.write_text(FAKE_FZF)
     fzf.chmod(0o755)
-    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    monkeypatch.setenv("PATH", system_path(tmp_path))
     monkeypatch.setenv("FZF_INPUT", str(tmp_path / "in"))
     monkeypatch.setenv("FZF_ARGS", str(tmp_path / "args"))
     assert ui.pick("Choose:", ["same", "same", "other"]) == 1

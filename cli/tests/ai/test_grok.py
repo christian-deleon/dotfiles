@@ -8,6 +8,7 @@ import pytest
 
 from dotcli.ai import grok, grok_toml
 from tests.ai.conftest import MakeTarget, write
+from tests.conftest import system_path
 
 SEED = '[cli]\nauto_update = true\n\n[ui]\ntheme = "tokyonight"\n'
 BASE = '[model."grok-4.7"]\ncontext_window = 500000\n'
@@ -38,7 +39,7 @@ def fake_grok(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         '#!/bin/sh\n[ "$1 $2" = "completions bash" ] && echo "complete -F _grok grok"\n'
     )
     script.chmod(0o755)
-    monkeypatch.setenv("PATH", f"{bin_dir}:/usr/bin:/bin")
+    monkeypatch.setenv("PATH", system_path(bin_dir))
     return bin_dir
 
 

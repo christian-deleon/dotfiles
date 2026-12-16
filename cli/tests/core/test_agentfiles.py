@@ -7,6 +7,7 @@ import pytest
 
 from dotcli.core import agentfiles, paths
 from dotcli.core.errors import DotError
+from tests.conftest import system_path
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -70,7 +71,7 @@ esac
 """
     )
     fake.chmod(0o755)
-    monkeypatch.setenv("PATH", f"{fake.parent}:/usr/bin:/bin")
+    monkeypatch.setenv("PATH", system_path(fake.parent))
     monkeypatch.delenv("DOT_AGENT_FILES", raising=False)
     monkeypatch.setattr(paths, "PRODUCTION", production)
     assert agentfiles.ensure() == production / "agent-files"

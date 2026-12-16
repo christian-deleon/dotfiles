@@ -8,6 +8,7 @@ import pytest
 
 from dotcli.ai import opencode
 from tests.ai.conftest import MakeTarget, write
+from tests.conftest import system_path
 
 TEMPLATE = {
     "$schema": "https://opencode.ai/config.json",
@@ -39,7 +40,7 @@ def oc_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     script.chmod(0o755)
     log = tmp_path / "oc.log"
     log.touch()
-    monkeypatch.setenv("PATH", f"{bin_dir}:/usr/bin:/bin")
+    monkeypatch.setenv("PATH", system_path(bin_dir))
     monkeypatch.setenv("OC_LOG", str(log))
     monkeypatch.setattr(opencode, "_reload_pending", False)
     return log
