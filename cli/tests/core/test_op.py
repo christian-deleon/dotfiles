@@ -14,6 +14,7 @@ printf '%s\n' "$*" >> "$OP_LOG"
 case "$1 $2" in
     "account list")
         [ -n "$OP_NO_APP" ] && { echo "[ERROR] cannot connect to 1Password app" >&2; exit 1; }
+        [ -n "$OP_NO_ACCOUNTS" ] && { echo "No accounts configured." >&2; exit 0; }
         printf 'URL                  EMAIL      USER ID\n'
         printf 'my.1password.com     me@x.com   U1\n'
         printf 'work.1password.com   me@w.com   U2\n'
@@ -82,6 +83,14 @@ def test_desktop_app_unreachable(fake_op: Path, monkeypatch: pytest.MonkeyPatch)
     assert op.session() is None
     assert op.session() is None
     assert calls(fake_op) == ["account list"]
+
+
+def test_no_accounts_is_no_session(
+    fake_op: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("OP_NO_ACCOUNTS", "1")
+    assert op.session() is None
+    assert "no 1Password account" in capsys.readouterr().err
 
 
 def test_service_account_from_the_token_file(fake_op: Path, tmp_path: Path) -> None:

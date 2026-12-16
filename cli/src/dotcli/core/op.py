@@ -90,7 +90,10 @@ def _check() -> Session | None:
                 "Fix: 1Password app > Settings > Developer > Enable 'Connect with 1Password CLI'"
             )
         return None
-    accounts = [url for url in _first_column(listed.stdout + listed.stderr) if url != "URL"]
+    accounts = [url for url in _first_column(listed.stdout) if url != "URL"]
+    if not accounts:
+        ui.warn("no 1Password account is added to the CLI (op account add)")
+        return None
     return Session(service=False, accounts=tuple(accounts))
 
 
