@@ -20,6 +20,11 @@ def tilde(path: Path, home: Path) -> str:
         return str(path)
 
 
+def canonical(path: Path) -> Path:
+    """The physical path of a folder; the path as given when it is no folder."""
+    return Path(os.path.realpath(path)) if path.is_dir() else path
+
+
 def same_file(a: Path, b: Path) -> bool:
     """``test a -ef b``: both exist and are the same file once links are followed."""
     try:

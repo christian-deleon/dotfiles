@@ -50,14 +50,17 @@ def capture(
     input: str | None = None,
     timeout: float | None = None,
     stderr: bool = False,
+    errors: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    """Run and collect stdout (and stderr when ``stderr``); stderr otherwise passes through."""
+    """Run and collect stdout (and stderr when ``stderr``); stderr otherwise passes through.
+    ``errors`` is how undecodable output is handled, strict by default."""
     return subprocess.run(
         [str(c) for c in cmd],
         cwd=cwd,
         env=_env(env),
         check=check,
         text=True,
+        errors=errors,
         input=input,
         timeout=timeout,
         stdout=subprocess.PIPE,

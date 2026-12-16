@@ -120,3 +120,10 @@ def test_changes_records_in_order() -> None:
     changes.note("a")
     changes.note("b")
     assert changes.entries == ["a", "b"]
+
+
+def test_canonical_resolves_folders_only(tmp_path: Path) -> None:
+    (tmp_path / "real").mkdir()
+    (tmp_path / "link").symlink_to(tmp_path / "real")
+    assert fs.canonical(tmp_path / "link") == (tmp_path / "real").resolve()
+    assert fs.canonical(tmp_path / "gone") == tmp_path / "gone"

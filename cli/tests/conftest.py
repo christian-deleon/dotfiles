@@ -6,12 +6,19 @@ change recorder.
 Tests that want ``/usr/bin`` tools build PATH with ``system_path``, which puts the
 stubs ahead of ``/usr/bin``: harness CLIs, ``op``, ``tmux`` and the service managers
 live there on real hosts, and running them would change the developer's machine.
+
+tmux is reached only through ``tmux_server`` (a private server of its own) or
+``tmux_absent`` (no server at all), never the developer's.
 """
 
 from __future__ import annotations
 
 import os
+import secrets
+import shutil
+import subprocess
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -111,3 +118,75 @@ def isolated_host(
     yield
     calls = log.read_text()
     assert not calls, f"a test ran guarded host tools:\n{calls}"
+
+
+def _tool_on(path: Path, name: str, body: str) -> None:
+    tool = path / name
+    tool.write_text(f"#!/bin/sh\n{body}\n")
+    tool.chmod(0o755)
+
+
+@pytest.fixture
+def tmux_absent(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A tmux that finds no server, first on PATH. Returns its folder."""
+    folder = tmp_path_factory.mktemp("no-tmux")
+    _tool_on(folder, "tmux", "echo 'no server running' >&2; exit 1")
+    monkeypatch.setenv("PATH", system_path(folder))
+    return folder
+
+
+@dataclass(frozen=True)
+class TmuxServer:
+    """A private tmux server: ``tmux`` on PATH reaches only it."""
+
+    bin_dir: Path
+    socket: str
+
+    def __call__(self, *args: str | Path) -> str:
+        done = subprocess.run(
+            [str(self.bin_dir / "tmux"), *map(str, args)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return done.stdout.rstrip("\n")
+
+    def pane(self, command: str, cwd: Path, **options: str) -> str:
+        """A new window running ``command`` in ``cwd``, with pane options set; its pane id."""
+        pane = self("new-window", "-d", "-P", "-F", "#{pane_id}", "-c", cwd, command)
+        for name, value in options.items():
+            self("set-option", "-p", "-t", pane, f"@{name}", value)
+        return pane
+
+
+@pytest.fixture
+def tmux_server(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[TmuxServer]:
+    real = shutil.which("tmux", path="/usr/local/bin:/usr/bin:/bin")
+    if real is None:
+        pytest.skip("tmux is not installed")
+    folder = tmp_path_factory.mktemp("tmux")
+    socket = f"dot-test-{secrets.token_hex(4)}"
+    _tool_on(folder, "tmux", f'exec {real} -L {socket} -f /dev/null "$@"')
+    monkeypatch.setenv("PATH", system_path(folder))
+    server = TmuxServer(folder, socket)
+    server("new-session", "-d", "-s", "test", "-x", "200", "-y", "50")
+    socket_path = Path(server("display-message", "-p", "#{socket_path}"))
+    try:
+        yield server
+    finally:
+        subprocess.run([str(folder / "tmux"), "kill-server"], check=False, capture_output=True)
+        socket_path.unlink(missing_ok=True)
+
+
+@pytest.fixture
+def stubs(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Scripts named like the harnesses (and sbx) that only wait, so ``ps`` sees a
+    process with that name and its command line."""
+    folder = tmp_path_factory.mktemp("stubs")
+    for name in ("claude", "grok", "opencode", "agy", "sbx"):
+        stub = folder / name
+        stub.write_text("#!/bin/sh\nsleep 600\n")
+        stub.chmod(0o755)
+    return folder

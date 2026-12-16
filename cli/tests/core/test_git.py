@@ -201,3 +201,133 @@ def test_sync_default_without_the_branch_anywhere_fails(tmp_path: Path) -> None:
     clone = make_clone(tmp_path)
     with pytest.raises(DotError, match="no branch nope here or on origin"):
         git.sync_default("nope", clone)
+
+
+# ─── Worktree git dirs and stopped operations ────────────────────────────────
+
+
+def test_git_dir_of_a_linked_worktree_and_a_clone(tmp_path: Path) -> None:
+    root = make_bare_project(tmp_path)
+    assert git.git_dir_of(root / "amber") == root / ".git/worktrees/amber"
+    clone = make_clone(tmp_path, "solo")
+    assert git.git_dir_of(clone) == clone / ".git"
+
+
+def test_git_dir_of_a_relative_gitfile(tmp_path: Path) -> None:
+    root = make_bare_project(tmp_path)
+    (root / "amber/.git").write_text("gitdir: ../.git/worktrees/amber\n")
+    assert git.git_dir_of(root / "amber") == root / "amber/../.git/worktrees/amber"
+
+
+def test_git_dir_of_a_folder_outside_git(tmp_path: Path) -> None:
+    assert git.git_dir_of(tmp_path) is None
+
+
+def test_operation_names_what_is_stopped(tmp_path: Path) -> None:
+    gitdir = tmp_path / "g"
+    gitdir.mkdir()
+    assert git.operation(gitdir) is None
+    for marker, name in (
+        ("BISECT_LOG", "bisect"),
+        ("REVERT_HEAD", "revert"),
+        ("CHERRY_PICK_HEAD", "cherry-pick"),
+        ("MERGE_HEAD", "merge"),
+    ):
+        (gitdir / marker).touch()
+        assert git.operation(gitdir) == name
+    (gitdir / "rebase-apply").mkdir()
+    assert git.operation(gitdir) == "rebase"
+
+
+# ─── Integration: is a commit already part of a branch? ──────────────────────
+
+
+def _commit(repo: Path, name: str, text: str, message: str) -> str:
+    (repo / name).write_text(text)
+    run_git("add", name, cwd=repo)
+    run_git("commit", "-qm", message, cwd=repo)
+    return run_git("rev-parse", "HEAD", cwd=repo)
+
+
+def test_integration_of_an_ancestor(tmp_path: Path) -> None:
+    clone = make_clone(tmp_path)
+    old = run_git("rev-parse", "HEAD", cwd=clone)
+    _commit(clone, "a", "a\n", "a")
+    assert git.integration(old, "main", clone) == git.Merge("ancestor", False)
+    assert git.integration(old, "main", clone, ahead=0) == git.Merge("ancestor", False)
+
+
+def test_integration_when_merging_changes_no_tree(tmp_path: Path) -> None:
+    clone = make_clone(tmp_path)
+    run_git("checkout", "-qb", "feat", cwd=clone)
+    head = _commit(clone, "a", "a\n", "add a")
+    run_git("checkout", "-q", "main", cwd=clone)
+    _commit(clone, "b", "b\n", "add b")
+    run_git("cherry-pick", head, cwd=clone)
+    assert git.integration(head, "main", clone) == git.Merge("trees", False)
+
+
+def test_integration_of_a_squash_edited_later(tmp_path: Path) -> None:
+    clone = make_clone(tmp_path)
+    run_git("checkout", "-qb", "feat", cwd=clone)
+    _commit(clone, "README", "1\n2\n", "two")
+    head = _commit(clone, "README", "1\n2\n3\n", "three")
+    run_git("checkout", "-q", "main", cwd=clone)
+    run_git("merge", "-q", "--squash", "feat", cwd=clone)
+    run_git("commit", "-qm", "squashed", cwd=clone)
+    _commit(clone, "README", "1\n2\nthree\n", "edit")
+    assert git.integration(head, "main", clone) == git.Merge("patch", False)
+
+
+def test_integration_of_cherry_picked_commits(tmp_path: Path) -> None:
+    clone = make_clone(tmp_path)
+    run_git("checkout", "-qb", "feat", cwd=clone)
+    first = _commit(clone, "README", "1\n2\n", "two")
+    head = _commit(clone, "other", "x\n", "other")
+    run_git("checkout", "-q", "main", cwd=clone)
+    _commit(clone, "c", "c\n", "unrelated")
+    run_git("cherry-pick", first, head, cwd=clone)
+    _commit(clone, "README", "1\nII\n", "edit")
+    _commit(clone, "other", "y\n", "edit other")
+    assert git.integration(head, "main", clone) == git.Merge("patch", False)
+
+
+def test_integration_reports_conflicts(tmp_path: Path) -> None:
+    clone = make_clone(tmp_path)
+    run_git("checkout", "-qb", "feat", cwd=clone)
+    head = _commit(clone, "README", "mine\n", "mine")
+    run_git("checkout", "-q", "main", cwd=clone)
+    _commit(clone, "README", "theirs\n", "theirs")
+    assert git.integration(head, "main", clone) == git.Merge(None, True)
+    assert git.integration(head, "main", clone, ahead=1) == git.Merge(None, True)
+
+
+def test_integration_of_new_work(tmp_path: Path) -> None:
+    clone = make_clone(tmp_path)
+    run_git("checkout", "-qb", "feat", cwd=clone)
+    head = _commit(clone, "a", "a\n", "a")
+    assert git.integration(head, "main", clone) == git.Merge(None, False)
+    assert git.integration(head, "nope", clone) == git.Merge(None, False)
+
+
+@pytest.mark.parametrize(
+    ("version", "ok"),
+    [
+        ("git version 2.38.0", True),
+        ("git version 2.56.1", True),
+        ("git version 3.0", True),
+        ("git version 2.37.9 (Apple Git-1)", False),
+        ("git version 1.99", False),
+        ("nonsense", False),
+    ],
+)
+def test_merge_tree_needs_git_2_38(version: str, ok: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake(*args: object, **kwargs: object) -> str:
+        return version
+
+    monkeypatch.setattr(git, "_git", fake)
+    if ok:
+        git.require_merge_tree()
+    else:
+        with pytest.raises(DotError, match=r"git 2\.38 or newer is required \(found "):
+            git.require_merge_tree()

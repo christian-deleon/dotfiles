@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -33,6 +34,31 @@ _INSTRUCTIONS = {
     "antigravity": "AGENTS.md",
 }
 _BINARIES = {"claude": "claude", "grok": "grok", "opencode": "opencode", "antigravity": "agy"}
+
+
+_PROCESS = re.compile(r"(claude|grok|opencode|agy)(\.exe)?")
+"""Process names of running harnesses; OpenCode's npm build runs as opencode.exe on Linux too."""
+_AUTO_APPROVE = re.compile(
+    r"bypassPermissions|--dangerously-skip-permissions|--always-approve|--auto(\s|$)"
+    r"|--mode(=|\s+)auto(\s|$)"
+)
+
+
+def binary(harness: str) -> str:
+    return _BINARIES[harness]
+
+
+def process(comm: str) -> str | None:
+    """The harness binary a process name (``ps`` ucomm, a path allowed) belongs to."""
+    found = _PROCESS.fullmatch(comm.rpartition("/")[2])
+    if found is None or (found[2] and found[1] != "opencode"):
+        return None
+    return found[1]
+
+
+def auto_approve(args: str) -> bool:
+    """Whether a harness command line skips permission prompts."""
+    return _AUTO_APPROVE.search(args) is not None
 
 
 def normalize(name: str) -> str | None:

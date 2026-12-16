@@ -103,3 +103,49 @@ def test_xdg_paths_follow_the_environment_only_for_the_live_home(
     assert other.xdg("XDG_STATE_HOME", ".local/state") == tmp_path / "guest/.local/state"
     assert not other.live
     assert other.tilde(tmp_path / "guest/.claude") == "~/.claude"
+
+
+@pytest.mark.parametrize(
+    ("comm", "expected"),
+    [
+        ("claude", "claude"),
+        ("/usr/local/bin/grok", "grok"),
+        ("opencode", "opencode"),
+        ("opencode.exe", "opencode"),
+        ("agy", "agy"),
+        ("antigravity", None),
+        ("claude-code", None),
+        ("node", None),
+        ("sbx", None),
+    ],
+)
+def test_process_names_a_running_harness(comm: str, expected: str | None) -> None:
+    assert harness.process(comm) == expected
+
+
+@pytest.mark.parametrize(
+    ("word", "expected"),
+    [("claude", "claude"), ("agy", "agy"), ("antigravity", "agy"), ("oca", "opencode")],
+)
+def test_binary_of_a_name(word: str, expected: str) -> None:
+    assert harness.binary(harness.normalize(word) or "") == expected
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        ("claude --permission-mode bypassPermissions", True),
+        ("agy --dangerously-skip-permissions", True),
+        ("grok --always-approve --trust", True),
+        ("opencode --auto", True),
+        ("opencode --auto -s x", True),
+        ("opencode --autoupdate", False),
+        ("x --mode auto", True),
+        ("x --mode=auto", True),
+        ("x --mode   auto y", True),
+        ("x --mode autopilot", False),
+        ("claude", False),
+    ],
+)
+def test_auto_approve_reads_the_command_line(args: str, expected: bool) -> None:
+    assert harness.auto_approve(args) is expected
