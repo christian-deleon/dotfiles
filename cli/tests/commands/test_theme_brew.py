@@ -96,3 +96,13 @@ def test_brew_bundle_and_save(repo: Path, tmp_path: Path, monkeypatch: pytest.Mo
         f"brew bundle --file={repo}/brew/Brewfile-work",
         f"brew bundle dump --file={repo}/brew/Brewfile-home --force",
     ]
+
+
+@pytest.mark.parametrize(("installer_exit", "code"), [(0, 0), (3, 1)])
+def test_brew_install_reports_the_installer_status(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, installer_exit: int, code: int
+) -> None:
+    fake = FakeBin(tmp_path, monkeypatch)
+    fake.add("curl", f"echo 'exit {installer_exit}'")
+    assert run(cli, ["brew", "install"]) == code
+    assert len(fake.calls()) == 1

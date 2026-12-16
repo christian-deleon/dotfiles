@@ -31,9 +31,10 @@ def install() -> None:
     from dotcli.engine import pkg
 
     ui.info("Installing Homebrew...")
-    proc.run(
+    if proc.run(
         ["/bin/bash", "-c", f'/bin/bash -c "$(curl -fsSL {pkg.HOMEBREW_INSTALLER})"'], check=False
-    )
+    ):
+        raise Exit(FAILURE)
 
 
 @group.command()
