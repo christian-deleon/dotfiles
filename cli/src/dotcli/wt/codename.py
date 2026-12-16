@@ -167,7 +167,7 @@ def reserve(root: Path) -> Path:
             continue
         try:
             (root / name).mkdir()
-        except FileExistsError:
+        except OSError:
             continue
         return root / name
     raise DotError(f"new: no free folder name under {root}")

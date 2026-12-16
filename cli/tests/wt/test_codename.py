@@ -79,3 +79,18 @@ def test_no_free_name(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(codename, "_free", taken)
     with pytest.raises(DotError, match="no free folder name under"):
         codename.reserve(root)
+
+
+def test_a_name_whose_folder_cannot_be_made_is_passed_over(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DOT_WT_CODENAME_NOUN", "otter heron")
+    real = Path.mkdir
+
+    def mkdir(self: Path, *args: object, **kwargs: object) -> None:
+        if self.name == "calm-otter":
+            raise PermissionError(13, "Permission denied", str(self))
+        real(self, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(Path, "mkdir", mkdir)
+    assert codename.reserve(root) == root / "calm-heron"
