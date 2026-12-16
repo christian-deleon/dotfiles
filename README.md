@@ -46,6 +46,7 @@ dot project show               # This project's root, default branch, private ho
 dot project link [name]        # Symlink per-project AGENTS.md (private overlay submodule)
 dot project unlink             # Remove the per-project symlinks
 dot project list|status|pull   # List projects / show cwd state / pull latest agent-files
+dot sb up|agent|sh|…           # Run this project's agents in a sandbox (docs/sandbox.md)
 dot theme add <url>            # Add an Omarchy theme submodule
 dot theme list                 # List installed Omarchy themes
 dot theme update               # Pull latest from all theme submodules
