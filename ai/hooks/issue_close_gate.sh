@@ -3,8 +3,8 @@
 # issue number (fix/142-retry-backoff) and whose own commits are now in the
 # default branch may not end a turn while that issue is still open on the
 # tracker; the closeout skill's "Close the issue" step is what clears it.
-# Registered for Claude by ensure_claude_settings, for Grok by dotfiles.json and
-# for Antigravity by ensure_antigravity_hooks, which blocks a stop with
+# Registered for Claude by dotcli.ai.claude, for Grok by dotfiles.json and
+# for Antigravity by dotcli.ai.antigravity, which blocks a stop with
 # decision "continue" instead of "block".
 #
 # Blocks at most once per stop: a stop the gate already bounced
