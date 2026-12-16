@@ -228,6 +228,46 @@ def test_send_to_opencode_goes_through_its_server(
     ]
 
 
+def test_send_to_a_sandboxed_opencode_pastes_into_its_pane(
+    proj: Path,
+    tmux_server: TmuxServer,
+    receiver: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The host's opencode cannot reach a server inside the sandbox."""
+    from dotcli.sb import state
+
+    api = tmp_path / "api"
+    api.mkdir()
+    log = tmp_path / "api.log"
+    (api / "opencode").write_text(f"#!/bin/sh\necho ran > {log}\n")
+    (api / "opencode").chmod(0o755)
+    (receiver / "opencode").write_bytes((receiver / "claude").read_bytes())
+    (receiver / "opencode").chmod(0o755)
+    monkeypatch.setenv("PATH", system_path(api, tmux_server.bin_dir))
+    got = tmp_path / "got"
+    pane = tmux_server.pane(
+        f"{receiver}/opencode {got}",
+        proj / "cobalt",
+        ai_tool="opencode",
+        ai_wt=str(proj / "cobalt"),
+        ai_state="working",
+        ai_session="ses_9",
+    )
+    wait_for_command(tmux_server, pane, "opencode")
+    tmux = tmux_server("display-message", "-p", "#{socket_path},1,0")
+    pid = int(tmux_server("display-message", "-p", "-t", pane, "#{pane_pid}"))
+    state.register_pane(pane, "proj", tmux=tmux, pid=pid)
+    monkeypatch.setenv("TMUX", tmux)
+    monkeypatch.chdir(proj / "amber")
+    assert run(cli, ["agent", "send", "cobalt", "hi"]) == 0
+    assert capsys.readouterr().out == "cobalt: sent (opencode, working)\n"
+    wait_for_text(got, "hi\n")
+    assert not log.exists()
+
+
 def test_send_needs_a_message_and_a_known_name(
     proj: Path,
     tmux_absent: Path,

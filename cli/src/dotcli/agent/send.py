@@ -71,13 +71,13 @@ def _opencode(path: Path, session: str, body: str) -> bool:
     return done.returncode == 0
 
 
-def _in_sandbox(pane: str, sandbox: str) -> bool:
-    """The pane runs a session of ``sandbox`` on this tmux server."""
+def _sandbox_of(pane: str) -> str | None:
+    """The sandbox whose session runs in the pane on this tmux server."""
     from dotcli.sb import state
 
     found = state.pane(pane)
     server = os.environ.get("TMUX", "").split(",")[0]
-    return found is not None and found.sandbox == sandbox and found.tmux.split(",")[0] == server
+    return found.sandbox if found is not None and found.tmux.split(",")[0] == server else None
 
 
 def deliver(entry: Entry, body: str, *, force: bool = False) -> tuple[str, int]:
@@ -89,7 +89,8 @@ def deliver(entry: Entry, body: str, *, force: bool = False) -> tuple[str, int]:
     if session is None:
         return f"{name}: no session", NO_SESSION
     sandbox = os.environ.get("DOT_SB_SANDBOX")
-    if sandbox and not _in_sandbox(session.pane, sandbox):
+    boxed = _sandbox_of(session.pane)
+    if sandbox and boxed != sandbox:
         return f"{name}: not in this sandbox; not sent", REFUSED
     if session.pane == os.environ.get("TMUX_PANE"):
         return f"{name}: is this session, skipped", NO_SESSION
@@ -106,7 +107,8 @@ def deliver(entry: Entry, body: str, *, force: bool = False) -> tuple[str, int]:
     age = -1 if session.state_age is None else session.state_age
     if session.state == "starting" and 0 <= age < _SETTLE:
         return f"{name}: launched {age}s ago; retry shortly", JUST_LAUNCHED
-    if session.tool == "opencode" and session.opencode_session:
+    if session.tool == "opencode" and session.opencode_session and boxed is None:
+        # A sandboxed OpenCode's server is out of the host opencode's reach.
         if not _opencode(entry.path, session.opencode_session, body):
             return f"{name}: opencode delivery failed", 1
     elif not _paste(session.pane, body):
