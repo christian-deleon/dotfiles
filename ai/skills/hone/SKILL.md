@@ -1,6 +1,6 @@
 ---
 name: hone
-description: Run reframe, then sharpen, on one task. Learn the expert words for it, deepen it the way a top professional would, and get back one rewritten prompt. Use for /hone.
+description: Make a prompt deeper, not bigger, in one pass. Learn the expert words for it, ask what a top professional would check and from what evidence, surface what it takes for granted, then rewrite it with the user's structure kept and offer to carry on with it. Use for /hone.
 argument-hint: "[prompt] (empty = the task in this conversation)"
 disable-model-invocation: true
 user-invocable: true
@@ -8,23 +8,56 @@ user-invocable: true
 
 # Hone
 
-Hone chains the two prompt skills on one task. [`reframe`](../reframe/SKILL.md) finds the expert words for the user's prompt; [`sharpen`](../sharpen/SKILL.md) asks what a top professional would do with it. In that order, sharpen's answers come out in the field's own vocabulary, and the user gets one prompt instead of two rewrites to reconcile.
+Hone takes the user's prompt and returns the version a top professional in
+that field would work from: the same goal and scope, in the field's own
+words, worked from better evidence, checked by something outside the agent.
+Then it offers to carry on with that version in this session.
 
-The most common failure is running the two skills back to back as written: two rewritten prompts, the second ignoring the words the first one taught.
+The most common failure is making the prompt bigger instead of deeper: more
+deliverables, a wider scope, a different direction. A deeper prompt asks for
+the same outcome from rawer material, with sharper methods, proved by
+something that can fail. The second failure is changing what was asked: a
+question comes back as a work plan.
 
 ## Input
 
-The task is the text given with the command:
+The prompt is the text given with the command:
 
 $ARGUMENTS
 
-If there is none, use the task the user most recently described in this conversation.
+If there is none, use the task the user most recently described in this
+conversation. Read the files and code it touches first, so the answers fit
+this prompt and not the whole genre.
 
 ## Steps
 
-1. Read both skill files linked above. They define the work; this file only changes how the two connect. Their Input sections mean the task given to hone.
-2. **Reframe** the task: all of it except its final rewrite.
-3. **Sharpen** the same task. Answer its four questions using reframe's terms and neighboring fields, and let what reframe said the user should care about shape the answers.
-4. **Rewrite once.** Write sharpen's rewritten prompt in reframe's words, covering the gaps reframe found that matter for this task. One fenced block the user can copy whole. Then stop: do not start the task.
+1. **Reframe it.** Read [`reframe`](../reframe/SKILL.md) and do its short
+   lesson: the kind of request, then 3 to 5 terms. Skip its rewrite.
+2. **Answer five questions**, a few sentences each, in those terms. An answer
+   that would fit any prompt is the failure this step exists to catch.
+   1. What would a top professional do or check here? Name the field and the
+      practice, not "be thorough".
+   2. What raw material would they start from: the source itself (logs, the
+      spec, the data, the upstream code) rather than a summary of it?
+   3. Which methods and tools would they use, and what for?
+   4. What, other than the agent or the user, would show the result is
+      right: a test, benchmark, measurement or real run that can fail, or for
+      a question, the line of code or number the answer must rest on?
+   5. What does the prompt take for granted? List the beliefs it rests on,
+      mark each as checked or assumed, and name the assumed one that the
+      most depends on and the cheapest way to check it.
+3. **Rewrite once**, in one fenced block. Keep the user's structure, order
+   and emphasis, in reframe's words. Add only what the five answers say
+   about how to do and prove the same thing; the cheapest check from
+   question 5 comes first. A task tells the agent to prototype any choice an
+   experiment can settle and names the outside check as the bar for done. A
+   question, decision or thinking out loud asks for the answer backed by
+   that evidence, with read-only checks only. Leave choices no check can
+   settle (direction, taste, priority) to the user, as questions.
+4. **What changed**: a short list of what the rewrite added or reworded, and
+   anything you'd suggest that is not in the prompt, kept outside it.
 
-The reply has three parts, in order: the reframe lesson without its rewrite, the four sharpen answers, and the final prompt.
+The reply has four parts, in order: the terms, the five answers, the
+rewritten prompt, what changed. Then ask: "Go with this?" If the user says
+yes, carry on in this session with the rewritten prompt as their request,
+read by the `read-the-request` rule like any other message.
