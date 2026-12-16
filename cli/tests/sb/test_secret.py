@@ -1,4 +1,4 @@
-"""dot sb secret: one 1Password read with the service-account token file, never a prompt."""
+"""dot sb secret: one 1Password read with the agents' service-account token, never a prompt."""
 
 from __future__ import annotations
 
@@ -30,10 +30,10 @@ def fake_op(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.fixture
-def token(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    file = tmp_path / "sa-token"
+def token() -> Path:
+    file = Path.home() / ".config/op/agent-service-account-token"
+    file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text("ops_tok\n")
-    monkeypatch.setenv("OP_SERVICE_ACCOUNT_TOKEN_FILE", str(file))
     return file
 
 
@@ -44,11 +44,22 @@ def test_reads_with_the_token_file(fake_op: Path, token: Path) -> None:
 
 
 def test_without_a_token_file_it_fails_rather_than_prompt(
+    fake_op: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OP_SERVICE_ACCOUNT_TOKEN", "from-the-shell")
+    with pytest.raises(DotError, match="agent-service-account-token"):
+        secret.read("op://Agents/x/credential")
+
+
+def test_never_uses_the_hosts_own_service_account(
     fake_op: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("OP_SERVICE_ACCOUNT_TOKEN_FILE", str(tmp_path / "absent"))
-    monkeypatch.setenv("OP_SERVICE_ACCOUNT_TOKEN", "from-the-shell")
-    with pytest.raises(DotError, match="service-account token"):
+    host = tmp_path / "host-token"
+    host.write_text("host_tok\n")
+    monkeypatch.setenv("OP_SERVICE_ACCOUNT_TOKEN_FILE", str(host))
+    (Path.home() / ".config/op").mkdir(parents=True)
+    (Path.home() / ".config/op/service-account-token").write_text("host_tok\n")
+    with pytest.raises(DotError, match="agent-service-account-token"):
         secret.read("op://Agents/x/credential")
 
 

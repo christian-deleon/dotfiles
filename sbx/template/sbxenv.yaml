@@ -28,7 +28,8 @@ kits:
 # Values the proxy injects for a credential a kit declares (see ./kit); the
 # sandbox only ever sees a placeholder. A command runs on the host, as you,
 # from a temporary folder, without your environment; `dot sb secret` reads
-# 1Password with the service account and never prompts.
+# 1Password with the agents' service account (its token in
+# ~/.config/op/agent-service-account-token) and never prompts.
 # secrets:
 #   example:
 #     command: __DOT__ sb secret op://Agents/example/credential

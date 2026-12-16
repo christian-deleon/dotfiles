@@ -354,7 +354,8 @@ def bridge_status() -> None:
 @group.command(hidden=True)
 @click.argument("ref")
 def secret(ref: str) -> None:
-    """Print the 1Password value REF names, read with the service-account token file;
+    """Print the 1Password value REF names, read with the agents' service-account token
+    (~/.config/op/agent-service-account-token);
     what a sandbox's command: secrets run."""
     from dotcli.sb import secret as reader
 

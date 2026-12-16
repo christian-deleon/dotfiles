@@ -1,20 +1,26 @@
 """``dot sb secret``: the value behind a sandbox's ``command:`` secret.
 
 sbx runs those commands from its daemon, as the user but without their environment, so
-the service-account token comes from its file. There is no fallback to the desktop app:
-an unattended read must fail, not wait on a prompt nobody sees.
+the token comes from a file. It is the agents' own service account, scoped to their vault:
+never the host's token, and never the desktop app, whose prompt nobody would see.
 """
 
 from __future__ import annotations
+
+from pathlib import Path
 
 from dotcli.core import op, proc
 from dotcli.core.errors import DotError
 
 
+def token_file() -> Path:
+    return Path.home() / ".config/op/agent-service-account-token"
+
+
 def read(ref: str) -> str:
     if not ref.startswith("op://"):
         raise DotError(f"not a 1Password reference (op://vault/item/field): {ref}")
-    file = op.token_file()
+    file = token_file()
     try:
         token = file.read_text().strip()
     except OSError:
