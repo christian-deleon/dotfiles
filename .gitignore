@@ -10,3 +10,6 @@ __pycache__/
 **/*omarchy-upgrade-to-quattro*
 omarchy/.config/omarchy/current/
 
+
+# The dot CLI's environment, built by bin/dot
+cli/.venv/
