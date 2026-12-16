@@ -285,6 +285,26 @@ def test_env_overlay_merges_onto_the_roster(
     )
 
 
+@pytest.mark.parametrize("overlay", [["flux"], {"flux": "off"}])
+def test_an_env_overlay_that_is_not_objects_leaves_configs_unchanged(
+    home: Path,
+    tmp_path: Path,
+    no_op: None,
+    make_target: MakeTarget,
+    capsys: pytest.CaptureFixture[str],
+    overlay: object,
+) -> None:
+    envs = tmp_path / "agent-files/env/work"
+    write(envs / "AGENTS.md", "")
+    env_mcp = write(envs / "mcp.json", json.dumps(overlay))
+    (home / ".claude").mkdir()
+    (home / ".claude/CLAUDE.md").symlink_to(envs / "AGENTS.md")
+    mcp.generate(make_target("antigravity", profile_text="name: custom\nmcp:\n  enable: [flux]\n"))
+    assert f"Could not merge {env_mcp} — leaving MCP configs unchanged" in capsys.readouterr().err
+    assert not (home / ".gemini/config/mcp_config.json").exists()
+    assert not (home / ".cache/dotfiles/mcp-servers.hash").exists()
+
+
 def test_a_harness_that_fails_is_retried_next_run(
     home: Path, no_op: None, make_target: MakeTarget, capsys: pytest.CaptureFixture[str]
 ) -> None:

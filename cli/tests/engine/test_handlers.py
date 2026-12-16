@@ -88,3 +88,16 @@ def test_a_python_handler_error_reports_false(
 
     monkeypatch.setitem(handlers.PYTHON_HANDLERS, "boom", boom)
     assert not handlers.run_once("boom", root=bash_repo)
+
+
+def test_an_unexpected_python_handler_error_reports_false(
+    bash_repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def boom() -> None:
+        raise ValueError("bad overlay")
+
+    monkeypatch.setitem(handlers.PYTHON_HANDLERS, "boom", boom)
+    assert not handlers.run_once("boom", root=bash_repo)
+    err = capsys.readouterr().err
+    assert "boom" in err
+    assert "bad overlay" in err

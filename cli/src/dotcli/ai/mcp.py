@@ -56,11 +56,14 @@ def _pick(server: Json) -> Json:
 
 def merge_env_overlay(roster: Json, overlay: Json) -> Json:
     """The overlay wins per launch field; env and headers merge key by key. Servers the
-    roster does not define are ignored."""
+    roster does not define are ignored. ValueError when a server's entry is not an
+    object."""
     merged = dict(roster)
     for name, value in overlay.items():
         if name not in merged:
             continue
+        if not isinstance(value, dict):
+            raise ValueError(f"Env MCP overlay entry is not a JSON object: {name}")
         over = _pick(cast(Json, value))
         base = cast(Json, merged[name])
         server = {**base, **{k: v for k, v in over.items() if k not in ("env", "headers")}}
@@ -436,7 +439,12 @@ def generate(target: Target, *, force: bool = False) -> None:
             return
         if stray := [n for n in overlay if n not in roster]:
             ui.warn(f"Env MCP overlay names not in the roster (ignored): {', '.join(stray)}")
-        roster = merge_env_overlay(roster, overlay)
+        try:
+            roster = merge_env_overlay(roster, overlay)
+        except ValueError as err:
+            ui.warn(str(err))
+            ui.warn(f"Could not merge {env_mcp} — leaving MCP configs unchanged")
+            return
 
     resolved = resolve_secrets(select(roster, enabled, profile_mcp, target.home))
 

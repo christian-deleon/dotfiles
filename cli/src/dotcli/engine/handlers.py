@@ -94,6 +94,9 @@ def run_once(name: str, *, root: Path | None = None) -> bool:
         except DotError as err:
             ui.warn(err.message)
             return False
+        except Exception as err:
+            ui.warn(f"{name} failed: {err}")
+            return False
         return True
     root = root or paths.dotfiles_dir()
     file = bash_handlers(root).get(name)
