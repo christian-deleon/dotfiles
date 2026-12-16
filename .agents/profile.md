@@ -8,5 +8,5 @@
 - Branch naming: <type>/<issue>-<slug>, e.g. feat/4-production-checkout-worktrees
 - New work: branch
 - Publish work: ask
-- Deploy: once merged, `dot self update` in ~/.dotfiles pulls main into production
+- Deploy: once merged, `dot update` pulls main into ~/.dotfiles (the old code's name; it hands over to `dot self update`, the name from then on)
 - Onboarded: 2026-12-14, dotfiles 76cd95c
