@@ -376,22 +376,29 @@ def close(project: Project, names: Sequence[str], *, mode: str | None, yes: bool
 def _pick(
     entries: Sequence[Entry], mode: str | None, cwd: Path, default: str | None
 ) -> list[Entry]:
-    """Pick worktrees to close; refused ones show why."""
+    """Pick worktrees to close; refused ones show why and cannot be picked, and each
+    previews its git status and recent commits."""
     if not ui.interactive():
         raise DotError("close: name the branch or folder (a picker needs a terminal)")
     here = git.toplevel(Path.cwd())
     listed = sorted(entries, key=lambda e: (e.branch or "~", e.name))
     rows: list[str] = []
-    for entry in listed:
+    refused: set[int] = set()
+    previews: list[str] = []
+    for i, entry in enumerate(listed):
         state = entry.session.state if entry.session else "no session"
         reasons = (
             ["you are in it; wtx closes it"]
             if entry.path == here
             else blockers(entry, mode, cwd, default)
         )
+        if reasons:
+            refused.add(i)
         verdict = f"refused: {'; '.join(reasons)}" if reasons else "can close"
         rows.append(f"{entry.branch or '(no branch)'}  {entry.name}  {state}  {verdict}")
-    chosen = ui.pick_many("Close:", rows)
+        path = shlex.quote(str(entry.path))
+        previews.append(f"git -C {path} status -sb; echo; git -C {path} log --oneline -8")
+    chosen = ui.pick_many("Close:", rows, refused=refused, previews=previews)
     return [listed[i] for i in chosen or []]
 
 

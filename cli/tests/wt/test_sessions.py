@@ -7,12 +7,13 @@ import json
 import subprocess
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Sequence
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from dotcli.core import tmux
+from dotcli.core import tmux, ui
 from dotcli.main import cli, run
 from dotcli.wt import roster
 from tests.conftest import TmuxServer, system_path
@@ -348,6 +349,39 @@ def test_close_refuses_unmerged_work_and_parks_or_discards_it(
     assert out.startswith("gone: ok (discards 1 commit(s))\n")
     assert "closed gone" in out
     assert not (proj / "calm").exists()
+
+
+def test_the_close_picker_refuses_rows_and_previews_each_worktree(
+    proj: Path, tmux_absent: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, Any] = {}
+
+    def pick_many(
+        prompt: str,
+        options: list[str],
+        selected: set[int] | None = None,
+        *,
+        refused: Collection[int] = (),
+        previews: Sequence[str] | None = None,
+    ) -> list[int]:
+        seen.update(options=options, refused=refused, previews=previews)
+        return []
+
+    monkeypatch.setattr(ui, "interactive", lambda: True)
+    monkeypatch.setattr(ui, "pick_many", pick_many)
+    monkeypatch.chdir(proj / "main")
+    assert run(cli, ["wt", "close"]) == 0
+    assert seen["options"] == [
+        "feat  amber  no session  can close",
+        "main  main  no session  refused: you are in it; wtx closes it",
+    ]
+    assert set(seen["refused"]) == {1}
+    preview = subprocess.run(
+        ["sh", "-c", seen["previews"][0]], capture_output=True, text=True, check=True
+    ).stdout
+    assert preview.startswith("## feat")
+    assert "\n\n" in preview
+    assert preview.rstrip().splitlines()[-1].endswith(" one")
 
 
 def test_closing_the_last_worktree_frees_its_claims(

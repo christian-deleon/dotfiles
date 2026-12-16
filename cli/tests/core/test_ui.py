@@ -55,7 +55,7 @@ def test_fzf_returns_the_chosen_index(tmp_path: Path, monkeypatch: pytest.Monkey
     monkeypatch.setenv("FZF_INPUT", str(tmp_path / "in"))
     monkeypatch.setenv("FZF_ARGS", str(tmp_path / "args"))
     assert ui.pick("Choose:", ["same", "same", "other"]) == 1
-    assert (tmp_path / "in").read_text() == "1\tsame\n2\tsame\n3\tother\n"
+    assert (tmp_path / "in").read_text() == "1\t\tsame\n2\t\tsame\n3\t\tother\n"
     assert "Choose:" in (tmp_path / "args").read_text()
     monkeypatch.setenv("FZF_CANCEL", "1")
     assert ui.pick("Choose:", ["same", "other"]) is None
@@ -116,3 +116,73 @@ def test_pick_many_fzf_preselects(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     args = (tmp_path / "args").read_text()
     assert "--multi" in args
     assert "load:pos(2)+select+first" in args
+
+
+def test_pick_many_numbered_lists_refused_rows_without_a_number(
+    no_fzf: None, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("sys.stdin", io.StringIO("3\n2\n"))
+    assert ui.pick_many("Close:", ["a", "b", "c"], refused={1}) == [2]
+    err = capsys.readouterr().err
+    assert "  1) a\n" in err
+    assert "     b\n" in err
+    assert "  2) c\n" in err
+    assert "3)" not in err
+
+
+def test_pick_many_numbered_never_keeps_a_refused_row(
+    no_fzf: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("sys.stdin", io.StringIO("\n"))
+    assert ui.pick_many("Close:", ["a", "b"], selected={0, 1}, refused={1}) == [0]
+
+
+FAKE_FZF_ROWS = """#!/bin/bash
+cat > "$FZF_INPUT"
+printf '%s\\n' "$@" > "$FZF_ARGS"
+tail -n "+$((FZF_HEADER + 1))" "$FZF_INPUT"
+"""
+
+
+@pytest.fixture
+def fzf_rows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """An fzf that chooses every row below the first ``FZF_HEADER`` and records its
+    input in ``in`` and its arguments, one per line, in ``args``."""
+    fzf = tmp_path / "fzf"
+    fzf.write_text(FAKE_FZF_ROWS)
+    fzf.chmod(0o755)
+    monkeypatch.setenv("PATH", system_path(tmp_path))
+    monkeypatch.setenv("FZF_INPUT", str(tmp_path / "in"))
+    monkeypatch.setenv("FZF_ARGS", str(tmp_path / "args"))
+    monkeypatch.setenv("FZF_HEADER", "0")
+    return tmp_path
+
+
+def _after(args: list[str], flag: str) -> str:
+    return args[args.index(flag) + 1]
+
+
+def test_pick_many_fzf_shows_refused_rows_dimmed_as_header_lines(
+    fzf_rows: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FZF_HEADER", "1")
+    previews = ["show a", "show b", "show c"]
+    chosen = ui.pick_many("Close:", ["a", "b", "c"], refused={1}, previews=previews)
+    assert chosen == [0, 2]
+    assert (fzf_rows / "in").read_text() == (
+        "2\tshow b\t\x1b[2mb\x1b[0m\n1\tshow a\ta\n3\tshow c\tc\n"
+    )
+    args = (fzf_rows / "args").read_text().splitlines()
+    assert _after(args, "--header-lines") == "1"
+    assert _after(args, "--preview") == "sh -c {2}"
+    assert _after(args, "--with-nth") == "3.."
+    assert "--ansi" in args
+
+
+def test_pick_many_fzf_preselects_by_position_among_choosable_rows(
+    fzf_rows: Path,
+) -> None:
+    ui.pick_many("Items:", ["a", "b", "c"], selected={0, 2}, refused={0})
+    args = (fzf_rows / "args").read_text().splitlines()
+    assert _after(args, "--bind") == "load:pos(2)+select+first"
+    assert "--preview" not in args
