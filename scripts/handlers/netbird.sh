@@ -3,7 +3,9 @@
 # Run by scripts/handler-run.sh. Uses helpers from scripts/handler-lib.sh: _info, _success, _warn, note_change.
 #
 # Arch's netbird-bin ships the netbird@.service template, whose socket is
-# /run/netbird/<instance>.sock; the CLI finds a lone socket there on its own.
+# /run/netbird/<instance>.sock. The instance is `main` because netbird-ui-bin's
+# desktop entry connects to main.sock; the CLI finds a lone socket there on its
+# own. Moving the socket back to /run/netbird.sock breaks the tray app.
 # Other packages ship no unit, so the daemon is registered with
 # `netbird service install`, as NetBird's own installer does.
 
@@ -20,11 +22,17 @@ install_netbird_service() {
 }
 
 _netbird_template_unit() {
-    local unit=netbird@main.service
+    local unit=netbird@main.service other
 
     # Two daemons would fight over the wt0 interface.
     if [[ -e /etc/systemd/system/netbird.service ]]; then
         _warn "netbird.service from NetBird's install script is still there; remove it first: sudo netbird service stop && sudo netbird service uninstall"
+        return 1
+    fi
+    other=$(systemctl list-units --plain --no-legend --state=active 'netbird@*.service' |
+        awk -v main="$unit" '$1 != main { print $1 }')
+    if [[ -n $other ]]; then
+        _warn "$other is running; netbird-ui-bin's launcher expects $unit. Switch: sudo systemctl disable --now $other && sudo systemctl enable --now $unit"
         return 1
     fi
 
