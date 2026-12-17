@@ -45,6 +45,8 @@ items:
   - macos-bash
   - mise
   - neovim
+  - netbird
+  - netbird-ui
   - npm
   - opencode
   - ripgrep

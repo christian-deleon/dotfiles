@@ -327,6 +327,23 @@ neovim:
     package: nvim
   post_install: [install_neovim_extras]
 
+netbird:
+  description: NetBird VPN client and its system service (personal mesh)
+  install:
+    arch: netbird-bin
+    brew: netbirdio/tap/netbird
+    script: install-netbird.sh
+  config:
+    type: handler
+    handler: install_netbird_service
+
+netbird-ui:
+  description: NetBird tray app
+  install:
+    arch: netbird-ui-bin
+    brew: --cask netbirdio/tap/netbird-ui
+    check: apps:Netbird UI.app
+
 npm:
   description: Node.js package manager
   install:

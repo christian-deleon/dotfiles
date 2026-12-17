@@ -111,7 +111,7 @@ Only two:
 
 - **`stow`** — auto-stows from `<package>/.config/<package>/` (directory) or `<package>/.config/<package>.<ext>` (single file). Optional `package:` override lets the stow directory differ from the item name. Used for `btop`, `alacritty`, `tmux`, etc. Not used for `hypr` or `omarchy`.
 
-- **`handler`** — calls a named handler: a Python one registered in `cli/src/dotcli/engine/handlers.py`, or a bash function in `scripts/handlers/*.sh`. Used for items that need imperative setup beyond stow: `grok`, `claude`, and `antigravity` (AI harness installers), `cargo` (`~/.cargo/config.toml` outside XDG), `cargo-sweep` (systemd user units), `ollama` (system service drop-in), `windows-terminal` (Windows-side settings.json), `hypr` / `omarchy` (overlays into Omarchy-owned dirs).
+- **`handler`** — calls a named handler: a Python one registered in `cli/src/dotcli/engine/handlers.py`, or a bash function in `scripts/handlers/*.sh`. Used for items that need imperative setup beyond stow: `grok`, `claude`, and `antigravity` (AI harness installers), `cargo` (`~/.cargo/config.toml` outside XDG), `cargo-sweep` (systemd user units), `netbird` (system service), `ollama` (system service drop-in), `windows-terminal` (Windows-side settings.json), `hypr` / `omarchy` (overlays into Omarchy-owned dirs).
 
 Note: `opencode` and `tmux` are **`type: stow`** (with `post_install` hooks for OpenCode AI linking / MCP). They are not handlers.
 
@@ -125,6 +125,7 @@ The AI handlers are Python (`PYTHON_HANDLERS` in `engine/handlers.py`, code in `
 | `scripts/handlers/neovim.sh` | `install_neovim_extras` |
 | `scripts/handlers/desktop.sh` | `install_hypr_config`, `install_omarchy_config` |
 | `scripts/handlers/gitea.sh` | `install_gitea_cli_login` (logs `gt` in from 1Password when it has no account for the host) |
+| `scripts/handlers/netbird.sh` | `install_netbird_service` (on Arch enables the package's `netbird@main.service`; elsewhere registers the daemon with `netbird service install` when it is missing) |
 | `scripts/handlers/ollama.sh` | `install_ollama_service` (copies the 64k-context env file and `ollama.service` drop-in into `/etc`, enables and starts the service) |
 | `scripts/handlers/pods.sh` | `install_pods_config` (sets BlueZ `Experimental = true`, which Pods' auto connect needs; links `pods/wireplumber/` so the desk mic stays the default input while plugged in, though Pods makes the AirPods mic default on connect) |
 | `scripts/handlers/superwhisper.sh` | `install_superwhisper_config` (applies `superwhisper/config.json` through the `superwhisper` CLI) |
