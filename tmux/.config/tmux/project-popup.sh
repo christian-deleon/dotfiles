@@ -89,6 +89,12 @@ while tmux has-session -t "=$candidate" 2>/dev/null; do
 done
 name=$candidate
 
+# A project without a sandbox config is asked once whether to get one. The session's
+# own pane stays on the host either way; worktree agents go to the sandbox.
+if command -v dot >/dev/null; then
+    (cd "$dir" && dot sb offer)
+fi
+
 tmux new-session -d -s "$name" -c "$dir"
 tmux set-option -t "=$name:" @project_dir "$dir"
 # A new session for a worktree project (bare repo at the root) gets a window per

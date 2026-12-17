@@ -18,7 +18,7 @@ sbx merges three environment files, in this order; later values win, mappings me
 | `agent-files/sandbox/defaults.sbxenv.yaml` | yours, private, optional | What every sandbox of yours shares: the bot identity, its signing key, the forge and model secrets |
 | `agent-files/projects/<name>/sandbox/sbxenv.yaml` and `kit/` | the project's, private | Memory, CPUs, disk, env, the project's kit (tools, hosts, credentials), its secrets and bindings |
 
-Without the third file a project has no sandbox. `dot sb init` writes it from `sbx/template/` and commits it in agent-files; pushing stays manual. The config never lives in the project repo, so an agent cannot widen its own sandbox. Changes to kits, mounts, secrets or options apply with `dot sb rebuild`. The [environment file format](https://docs.docker.com/ai/sandboxes/configuration/environment-files/) and the [kit spec](https://docs.docker.com/ai/sandboxes/kits/) list every field.
+Without the third file a project has no sandbox. `dot sb init` writes it from `sbx/template/` and commits it in agent-files; pushing stays manual (but see [Asking on a new session](#asking-on-a-new-session)). The config never lives in the project repo, so an agent cannot widen its own sandbox. Changes to kits, mounts, secrets or options apply with `dot sb rebuild`. The [environment file format](https://docs.docker.com/ai/sandboxes/configuration/environment-files/) and the [kit spec](https://docs.docker.com/ai/sandboxes/kits/) list every field.
 
 dot reads values of its own from the files' `args` defaults: `disk`, the size of the sandbox's Docker disk (fixed at creation); `opAccount`, the agents' 1Password service account (see [Secrets](#secrets)); `signingKey`, a 1Password reference to the bot's SSH private key; `netbirdSetupKey`, the setup key the [NetBird kit](#netbird) joins with; and `secretEnv-<NAME>`, a reference whose value every session gets as `NAME` (see [Secrets](#secrets)). There are no tiers: a sandbox reaches only the hosts its kits allow, unless the project lists the `open` kit (commented out in the template), which allows any host but cloud metadata.
 
@@ -109,6 +109,10 @@ Inside the sandbox, `tmux` and the bridge's `dot` commands go through shims that
 - `dot project profile|default|dir` (`default --refresh` fetches origin) and `dot wt ls --json`, for the sandbox's project.
 
 Everything else is refused with exit 77, and so is a request from a folder whose git links lead anywhere but the project's own `.git`. `dot sb up` starts the bridge when it is down, and restarts it when it still runs code an update has since changed; `dot self update` does the same.
+
+## Asking on a new session
+
+When the project picker (prefix+C, `tp`) opens a new session for a project with no sandbox config, it runs `dot sb offer`, which asks once whether to set one up. Yes writes the starter config, commits and pushes agent-files, and builds the sandbox (`dot sb up -y`). The session itself opens on the host in the project folder; agents in worktrees (`wtc`, `wta`) run in the sandbox. Edit the config afterwards and `dot sb rebuild`. No writes `agent-files/projects/<name>/sandbox/declined`, committed and pushed, so no machine asks again; `dot sb init` still sets one up and drops the file. It asks only in a terminal with `sbx` installed. A failed push leaves the commit local with a warning.
 
 ## Worktree windows
 

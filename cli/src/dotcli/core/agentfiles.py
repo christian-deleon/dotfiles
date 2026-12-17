@@ -2,7 +2,7 @@
 
 It is a submodule of the production dotfiles checkout, initialized on first use, unless
 ``DOT_AGENT_FILES`` names another location. Changes are committed there but never
-pushed: syncing the remote stays the user's explicit action.
+pushed, except where a caller asks (dot sb offer syncs its answers).
 """
 
 from __future__ import annotations
@@ -90,8 +90,9 @@ def _checkout_branch(path: Path) -> None:
         ui.warn("Could not check out branch in agent-files")
 
 
-def commit(path: Path, subdir: str, message: str) -> None:
-    """Commit what changed under ``subdir``; silent when nothing did."""
+def commit(path: Path, subdir: str, message: str, *, push: bool = False) -> None:
+    """Commit what changed under ``subdir``; silent when nothing did. With ``push``, push
+    the branch to its upstream too; a failed push only warns, the commit stays."""
     if not (path / ".git").exists():
         return
     status = proc.capture(
@@ -100,5 +101,11 @@ def commit(path: Path, subdir: str, message: str) -> None:
     if not status.stdout.strip():
         return
     proc.ok(["git", "-C", path, "add", f"{subdir}/"])
-    if proc.ok(["git", "-C", path, "commit", "-m", message]):
+    if not proc.ok(["git", "-C", path, "commit", "-m", message]):
+        return
+    if not push:
         ui.info(f"Committed in agent-files (run: cd {path} && git push to sync)")
+    elif proc.run(["git", "-C", path, "push", "--quiet"], check=False):
+        ui.warn(f"committed in agent-files but could not push (cd {path} && git push)")
+    else:
+        ui.info("Committed and pushed agent-files")

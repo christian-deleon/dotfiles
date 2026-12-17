@@ -12,6 +12,7 @@ from dotcli.core.errors import USAGE, DotError, Exit
 from dotcli.main import DotGroup
 
 if TYPE_CHECKING:
+    from dotcli.projects.project import Project
     from dotcli.sb.config import Config
 
 _ARGS = {"ignore_unknown_options": True, "allow_interspersed_args": False}
@@ -55,15 +56,24 @@ def init() -> None:
     It goes to agent-files/projects/<name>/sandbox/ (sbxenv.yaml and kit/) and is
     committed in agent-files, never pushed. Exits 1 when the project already has one.
     """
-    from dotcli.core import agentfiles, paths, ui
+    from dotcli.core import ui
     from dotcli.projects.project import Project
+
+    _write_config(Project.detect(), push=False)
+    ui.info("Edit it (dot sb edit), then dot sb up")
+
+
+def _write_config(project: Project, *, push: bool) -> None:
+    """The starter config, committed in agent-files in place of a decline."""
+    from dotcli.core import agentfiles, paths, ui
     from dotcli.sb import config, state
 
-    project = Project.detect()
     root = agentfiles.ensure()
     target = config.project_file(project).parent
-    if target.exists():
+    declined = config.declined_file(project)
+    if target.exists() and any(p != declined for p in target.iterdir()):
         raise DotError(f"{project.name} already has a sandbox config in {target}")
+    declined.unlink(missing_ok=True)
     template = paths.dotfiles_dir() / "sbx/template"
     words = {
         "__NAME__": project.name,
@@ -82,9 +92,59 @@ def init() -> None:
     ui.info(f"Created {target}")
     state.ensure(config.name_for(project.name), project.root)
     agentfiles.commit(
-        root, f"projects/{project.name}/sandbox", f"feat({project.name}): add sandbox config"
+        root,
+        f"projects/{project.name}/sandbox",
+        f"feat({project.name}): add sandbox config",
+        push=push,
     )
-    ui.info("Edit it (dot sb edit), then dot sb up")
+
+
+@group.command()
+def offer() -> None:
+    """Ask once whether to give this project a sandbox: yes writes the starter config,
+    pushes agent-files and builds the sandbox; no is recorded in agent-files (pushed),
+    and dot sb init still sets one up later.
+
+    Asks only in a terminal, with sbx installed, in a project without a sandbox config
+    or a recorded no. Exits 0 when the sandbox is built and running, 1 otherwise. A new
+    project tmux session (prefix+C, tp) runs it.
+    """
+    import shutil
+
+    from dotcli.core import agentfiles, ui
+    from dotcli.projects.project import Project
+    from dotcli.sb import config, lifecycle
+
+    try:
+        project = Project.detect()
+    except DotError:
+        raise Exit(1) from None
+    if (
+        config.project_file(project).is_file()
+        or config.declined_file(project).is_file()
+        or shutil.which("sbx") is None
+        or not ui.interactive()
+    ):
+        raise Exit(1)
+    if not ui.confirm(f"Set up a sandbox for {project.name}? No is remembered."):
+        declined = config.declined_file(project)
+        root = agentfiles.ensure()
+        declined.parent.mkdir(parents=True, exist_ok=True)
+        declined.write_text("dot sb offer asked and the answer was no; dot sb init overrides\n")
+        agentfiles.commit(
+            root,
+            f"projects/{project.name}/sandbox",
+            f"chore({project.name}): decline a sandbox",
+            push=True,
+        )
+        raise Exit(1)
+    try:
+        _write_config(project, push=True)
+        lifecycle.up(config.require(project), yes=True)
+    except DotError as err:
+        ui.warn(err.message)
+        ui.ask("Press Enter to go on without the sandbox (dot sb up retries) ")
+        raise Exit(1) from None
 
 
 @group.command()

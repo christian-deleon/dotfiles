@@ -3,18 +3,33 @@ that run agents, shells and commands in it."""
 
 from __future__ import annotations
 
+import io
 import json
 import os
+import shutil
 import stat
+import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from dotcli.core import paths
+from dotcli.core import paths, ui
 from dotcli.core.errors import DotError
 from dotcli.main import cli, run
-from dotcli.sb import botagent, bridge, config, export, netbird, sbx, secret, service, state
+from dotcli.sb import (
+    botagent,
+    bridge,
+    config,
+    export,
+    lifecycle,
+    netbird,
+    sbx,
+    secret,
+    service,
+    state,
+)
 from tests.git_fixtures import git
 from tests.sb.conftest import FakeSbx
 
@@ -134,6 +149,129 @@ def test_edit_opens_the_project_file(
     monkeypatch.chdir(proj / "main")
     assert run(cli, ["sb", "edit"]) == 0
     assert seen.read_text().strip() == str(configured)
+
+
+# ─── offer ──────────────────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def pushed_to(agent_files: Path, tmp_path: Path) -> Path:
+    """agent-files with an origin it tracks; returns the origin."""
+    remote = tmp_path / "agent-files-origin.git"
+    git("init", "-q", "--bare", remote)
+    git("remote", "add", "origin", remote, cwd=agent_files)
+    git("push", "-q", "-u", "origin", "HEAD", cwd=agent_files)
+    return remote
+
+
+@pytest.fixture
+def terminal(monkeypatch: pytest.MonkeyPatch) -> Callable[[str], None]:
+    """A terminal on stdin; call it with what the user types."""
+    monkeypatch.setattr(ui, "interactive", lambda: True)
+
+    def answer(text: str) -> None:
+        monkeypatch.setattr("sys.stdin", io.StringIO(text))
+
+    return answer
+
+
+def last_subject(repo: Path) -> str:
+    return git("log", "-1", "--format=%s", cwd=repo).strip()
+
+
+def test_offer_remembers_no_in_agent_files_and_pushes_it(
+    proj: Path, pushed_to: Path, agent_files: Path, fake_sbx: FakeSbx,
+    terminal: Callable[[str], None], monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:  # fmt: skip
+    monkeypatch.chdir(proj)
+    terminal("n\n")
+    assert run(cli, ["sb", "offer"]) == 1
+    assert "Set up a sandbox for My.Proj?" in capsys.readouterr().err
+    assert (agent_files / "projects/My.Proj/sandbox/declined").is_file()
+    assert not (agent_files / "projects/My.Proj/sandbox/sbxenv.yaml").exists()
+    assert last_subject(pushed_to) == "chore(My.Proj): decline a sandbox"
+    assert git("status", "--porcelain", cwd=agent_files) == ""
+
+    terminal("y\n")
+    assert run(cli, ["sb", "offer"]) == 1
+    assert "Set up a sandbox" not in capsys.readouterr().err
+    assert fake_sbx.argv() == []
+
+
+def test_offer_yes_writes_pushes_and_builds_the_sandbox(
+    proj: Path, pushed_to: Path, agent_files: Path, fake_sbx: FakeSbx, exported: Path,
+    bridge_up: list[int], terminal: Callable[[str], None], monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    monkeypatch.chdir(proj)
+    fake_sbx.reply("policy-check", json.dumps({"allowed": False}))
+    terminal("y\n")
+    assert run(cli, ["sb", "offer"]) == 0
+    assert (agent_files / "projects/My.Proj/sandbox/sbxenv.yaml").is_file()
+    assert last_subject(pushed_to) == "feat(My.Proj): add sandbox config"
+    creates = [a for a in fake_sbx.argv() if a[:2] == ["env", "create"]]
+    assert len(creates) == 1
+
+
+def test_offer_asks_nothing_when_it_cannot_or_need_not(
+    proj: Path, agent_files: Path, configured: Path, fake_sbx: FakeSbx,
+    terminal: Callable[[str], None], monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:  # fmt: skip
+    terminal("y\n")
+    monkeypatch.chdir(proj)
+    assert run(cli, ["sb", "offer"]) == 1  # has a config
+
+    configured.unlink()
+    monkeypatch.setattr(ui, "interactive", lambda: False)
+    assert run(cli, ["sb", "offer"]) == 1  # no terminal
+
+    monkeypatch.setattr(ui, "interactive", lambda: True)
+    real_which = shutil.which
+
+    def which(cmd: str) -> str | None:
+        return None if cmd == "sbx" else real_which(cmd)
+
+    monkeypatch.setattr(shutil, "which", which)
+    assert run(cli, ["sb", "offer"]) == 1  # no sbx
+
+    monkeypatch.chdir(tmp_path)
+    assert run(cli, ["sb", "offer"]) == 1  # no project
+    assert "Set up a sandbox" not in capsys.readouterr().err
+    assert not (agent_files / "projects/My.Proj/sandbox/declined").exists()
+
+
+def test_offer_holds_a_failed_build_on_screen(
+    proj: Path, agent_files: Path, fake_sbx: FakeSbx, exported: Path,
+    terminal: Callable[[str], None], monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:  # fmt: skip
+    def broken(cfg: config.Config, *, yes: bool) -> None:
+        raise DotError("sbx: create failed")
+
+    monkeypatch.setattr(lifecycle, "up", broken)
+    monkeypatch.chdir(proj)
+    terminal("y\n\n")
+    assert run(cli, ["sb", "offer"]) == 1
+    err = capsys.readouterr().err
+    assert "sbx: create failed" in err
+    assert "Press Enter" in err
+    assert sys.stdin.read() == ""
+
+
+def test_init_after_declining_drops_the_decline(
+    proj: Path, agent_files: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    declined = agent_files / "projects/My.Proj/sandbox/declined"
+    declined.parent.mkdir(parents=True)
+    declined.write_text("no\n")
+    git("add", "-A", cwd=agent_files)
+    git("commit", "-q", "-m", "decline", cwd=agent_files)
+    monkeypatch.chdir(proj / "main")
+    assert run(cli, ["sb", "init"]) == 0
+    assert not declined.exists()
+    assert (declined.parent / "sbxenv.yaml").is_file()
+    assert git("status", "--porcelain", cwd=agent_files) == ""
 
 
 # ─── plan / up / lifecycle ──────────────────────────────────────────────────
