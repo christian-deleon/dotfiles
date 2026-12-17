@@ -12,7 +12,7 @@ from pathlib import Path
 from dotcli.ai import harness
 from dotcli.core import fs, ui
 from dotcli.core.errors import USAGE, DotError
-from dotcli.sb import config, export, lifecycle, sbx, state
+from dotcli.sb import config, export, lifecycle, sbx, secret, state
 
 SHELL = "shell"
 """What ``launch`` is told runs when it is not a harness; commits made there are signed
@@ -52,9 +52,30 @@ def harness_command(name: str, where: Path, tool: str | None = None) -> list[str
     return shlex.split(launch.build(alias + sep + rest, where, prompt=False))
 
 
-def _env_file(name: str, token: str) -> Path:
-    file = state.sandbox_dir(name) / "env"
-    fs.atomic_write(file, f"DOT_BRIDGE_TOKEN={token}\n", mode=0o600)
+def _secret_lines(cfg: config.Config) -> str:
+    """``NAME=value`` for the project's service account and each session secret, read
+    fresh; one that cannot be read is left out with a warning, so the session starts."""
+    values: dict[str, str] = {}
+    if cfg.op_account is not None:
+        try:
+            values["OP_SERVICE_ACCOUNT_TOKEN"] = secret.token(cfg.op_account)
+        except DotError as err:
+            ui.warn(f"OP_SERVICE_ACCOUNT_TOKEN is not set in this session: {err}")
+    for name, ref in cfg.session_secrets.items():
+        try:
+            values[name] = secret.read(ref, cfg.require_op_account())
+        except DotError as err:
+            ui.warn(f"{name} is not set in this session: {err}")
+    for name, value in values.items():
+        if "\n" in value or "\r" in value:
+            raise DotError(f"{name} spans lines, which an env file cannot hold")
+    return "".join(f"{name}={value}\n" for name, value in values.items())
+
+
+def _env_file(cfg: config.Config, token: str) -> Path:
+    """Written for each session, mode 600: it holds the session secrets' real values."""
+    file = state.sandbox_dir(cfg.name) / "env"
+    fs.atomic_write(file, f"DOT_BRIDGE_TOKEN={token}\n{_secret_lines(cfg)}", mode=0o600)
     return file
 
 
@@ -85,7 +106,7 @@ def run(cfg: config.Config, tool: str, command: Sequence[str], *, resume: bool =
         [str(export.guest_launch(out)), tool, *command],
         cwd=folder(cfg),
         env=env,
-        env_file=_env_file(cfg.name, token),
+        env_file=_env_file(cfg, token),
         tty=sys.stdin.isatty() and sys.stdout.isatty(),
     )
     sys.stdout.flush()

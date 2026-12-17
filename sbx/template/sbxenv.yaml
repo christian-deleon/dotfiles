@@ -5,6 +5,10 @@
 schemaVersion: "1"
 
 args:
+  # The agents' service account for this project, when not your default's: dot
+  # reads 1Password with it, and every session gets it as OP_SERVICE_ACCOUNT_TOKEN.
+  # opAccount:
+  #   default: work
   disk:
     # Size of the sandbox's own Docker disk. dot reads it; fixed at creation.
     default: 64g
@@ -28,11 +32,11 @@ kits:
 # Values the proxy injects for a credential a kit declares (see ./kit); the
 # sandbox only ever sees a placeholder. A command runs on the host, as you,
 # from a temporary folder, without your environment; `dot sb secret` reads
-# 1Password with the agents' service account (its token in
-# ~/.config/op/agent-service-account-token) and never prompts.
+# 1Password with the named agents' service account (its token in
+# ~/.config/op/agent-service-accounts/<account>) and never prompts.
 # secrets:
 #   example:
-#     command: __DOT__ sb secret op://Agents/example/credential
+#     command: __DOT__ sb secret --account personal op://Agents/example/credential
 
 # Hosts each credential may be sent to (merged into ~/.config/sbx/credentials.yaml).
 # bindings:

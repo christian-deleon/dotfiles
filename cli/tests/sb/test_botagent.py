@@ -23,6 +23,7 @@ from dotcli.sb import botagent, secret, state
 from tests.conftest import system_path
 
 REF = "op://Agents/bot/private key"
+ACCOUNT = "personal"
 
 
 @dataclass
@@ -95,7 +96,8 @@ def bot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[BotKey]:
     folder.mkdir()
     key = BotKey(*_keygen(folder, "bot"))
 
-    def read(ref: str) -> str:
+    def read(ref: str, account: str) -> str:
+        assert account == ACCOUNT
         key.reads.append(ref)
         return key.private
 
@@ -116,7 +118,7 @@ def bot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[BotKey]:
 
 
 def test_starts_an_agent_holding_only_the_bot_key(bot: BotKey) -> None:
-    sock = botagent.ensure(REF)
+    sock = botagent.ensure(REF, ACCOUNT)
     assert sock == state.home() / "bot-agent.sock"
     assert _alive(_recorded_pid())
     assert _held(sock) == [bot.fingerprint]
@@ -124,30 +126,30 @@ def test_starts_an_agent_holding_only_the_bot_key(bot: BotKey) -> None:
 
 
 def test_a_running_agent_with_the_key_is_left_alone(bot: BotKey) -> None:
-    sock = botagent.ensure(REF)
+    sock = botagent.ensure(REF, ACCOUNT)
     pid = _recorded_pid()
-    assert botagent.ensure(REF) == sock
+    assert botagent.ensure(REF, ACCOUNT) == sock
     assert _recorded_pid() == pid
     assert _held(sock) == [bot.fingerprint]
     assert bot.reads == [REF]
 
 
 def test_an_emptied_agent_gets_the_key_again(bot: BotKey) -> None:
-    sock = botagent.ensure(REF)
+    sock = botagent.ensure(REF, ACCOUNT)
     pid = _recorded_pid()
     assert _ssh_add(sock, "-D").returncode == 0
-    botagent.ensure(REF)
+    botagent.ensure(REF, ACCOUNT)
     assert _recorded_pid() == pid
     assert _held(sock) == [bot.fingerprint]
     assert bot.reads == [REF, REF]
 
 
 def test_an_agent_that_died_is_replaced_despite_its_stale_socket(bot: BotKey) -> None:
-    sock = botagent.ensure(REF)
+    sock = botagent.ensure(REF, ACCOUNT)
     first = _recorded_pid()
     _kill(first, signal.SIGKILL)
     assert sock.exists()
-    botagent.ensure(REF)
+    botagent.ensure(REF, ACCOUNT)
     assert _recorded_pid() != first
     assert _alive(_recorded_pid())
     assert _held(sock) == [bot.fingerprint]
@@ -156,7 +158,7 @@ def test_an_agent_that_died_is_replaced_despite_its_stale_socket(bot: BotKey) ->
 def test_a_key_ssh_add_refuses_is_an_error(bot: BotKey) -> None:
     bot.private = "not a key"
     with pytest.raises(DotError, match="refused by ssh-add"):
-        botagent.ensure(REF)
+        botagent.ensure(REF, ACCOUNT)
     assert _held(botagent.socket()) == []
 
 
@@ -170,5 +172,5 @@ def test_an_agent_that_does_not_start_is_an_error(
     agent.chmod(0o755)
     monkeypatch.setenv("PATH", system_path(fake))
     with pytest.raises(DotError, match="Address already in use"):
-        botagent.ensure(REF)
+        botagent.ensure(REF, ACCOUNT)
     assert bot.reads == []

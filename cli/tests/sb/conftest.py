@@ -58,9 +58,11 @@ def configured(proj: Path, agent_files: Path) -> Path:
 
 @dataclass(frozen=True)
 class FakeSbx:
-    """``sbx`` on PATH: each call appends {argv, env} to ``log``; ``ls --json`` prints
-    ``listing``; ``policy`` subcommands print the JSON in ``policy-*``; a session started
-    through the guest launcher keeps running."""
+    """``sbx`` on PATH: each call appends {argv, env, stdin} to ``log``, stdin read only
+    for ``exec -i``; ``ls --json`` prints ``listing``; ``policy`` subcommands print the
+    JSON in ``policy-*``; ``exec … test -s <path>`` succeeds when a reply file named
+    ``has-<basename>`` exists; a session started through the guest launcher keeps
+    running."""
 
     folder: Path
     log: Path
@@ -84,10 +86,15 @@ class FakeSbx:
 _SBX = """#!/usr/bin/env python3
 import json, os, sys
 folder = {folder!r}
+args = [a for a in sys.argv[1:] if a != "--no-input"]
+stdin = sys.stdin.read() if args[:2] == ["exec", "-i"] else None
 with open(os.path.join(folder, "log"), "a") as log:
     env = {{k: os.environ.get(k) for k in ("DOCKER_SANDBOXES_DOCKER_SIZE", "SSH_AUTH_SOCK")}}
-    log.write(json.dumps({{"argv": sys.argv[1:], "env": env, "cwd": os.getcwd()}}) + "\\n")
-args = [a for a in sys.argv[1:] if a != "--no-input"]
+    entry = {{"argv": sys.argv[1:], "env": env, "cwd": os.getcwd(), "stdin": stdin}}
+    log.write(json.dumps(entry) + "\\n")
+if args[:1] == ["exec"] and "test" in args and "-s" in args:
+    probe = "has-" + os.path.basename(args[-1])
+    sys.exit(0 if os.path.exists(os.path.join(folder, probe)) else 1)
 def show(name):
     path = os.path.join(folder, name)
     if os.path.exists(path):

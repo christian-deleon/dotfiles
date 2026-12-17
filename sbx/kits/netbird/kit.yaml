@@ -1,0 +1,91 @@
+# syntax=docker/sandbox-kit:3
+# Joins the sandbox to a NetBird network as its own peer, so NetBird's access policies,
+# not the host's peer, decide which private hosts the agents reach. Traffic to NetBird
+# addresses leaves through the tunnel and bypasses sbx's proxy and its allow lists.
+#
+# sbx carries no UDP, so peers connect through the relay over TCP. A kit cannot put a
+# real secret in the sandbox, so dot writes the setup key to /etc/netbird-sbx/setup-key
+# (the netbirdSetupKey arg, docs/sandbox.md) and runs the join script; startup runs it on
+# every boot after that. The key should be ephemeral: NetBird drops a peer that stays
+# offline, and the next boot enrolls again.
+schemaVersion: "3"
+kind: mixin
+displayName: NetBird peer
+description: Joins the sandbox to a NetBird network as its own peer.
+version: "1.0.0"
+provides: ["netbird"]
+args:
+  management:
+    required: true
+    description: NetBird management host, without a scheme (it also serves signal and relay)
+  signalPort:
+    default: "10000"
+    description: Signal port the management server hands out
+  relayPort:
+    default: "33080"
+    description: Relay port (WebSocket over TLS) the management server hands out
+  version:
+    default: "0.85.1"
+    description: NetBird client release
+  sha256:
+    default: 968da59cf5b510f9a87f571d5e74ec191d1df768476dd256429fdbf99a62df0c
+    description: SHA-256 of that release's linux_amd64 tarball
+capabilities:
+  - type: com.docker.sandbox/network-policy@2
+    config:
+      install:
+        allow: ["github.com:443", "release-assets.githubusercontent.com:443", "objects.githubusercontent.com:443"]
+      runtime:
+        allow:
+          - "${{ kit.args.management }}:443"
+          - "${{ kit.args.management }}:${{ kit.args.signalPort }}"
+          - "${{ kit.args.management }}:${{ kit.args.relayPort }}"
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: NetBird client and its join script
+          user: "0"
+          command: |
+            set -e
+            v=${{ kit.args.version }}
+            curl -fsSL -o /tmp/nb.tgz "https://github.com/netbirdio/netbird/releases/download/v$v/netbird_${v}_linux_amd64.tar.gz"
+            echo "${{ kit.args.sha256 }}  /tmp/nb.tgz" | sha256sum -c -
+            tar -xzf /tmp/nb.tgz -C /usr/local/bin netbird
+            rm /tmp/nb.tgz
+            mkdir -p /etc/netbird-sbx /usr/local/sbin
+            echo "https://${{ kit.args.management }}" > /etc/netbird-sbx/management
+            cat > /usr/local/sbin/netbird-join <<'EOF'
+            #!/bin/sh
+            # Safe to run again. Never falls back to NetBird's browser sign-in, which
+            # would hang the boot.
+            set -eu
+            exec >>/var/log/netbird-join.log 2>&1
+            echo "--- $(date -Is) join"
+            key=/etc/netbird-sbx/setup-key
+            [ -s "$key" ] || { echo "no setup key yet; skipping"; exit 0; }
+            [ -e /dev/net/tun ] || { mkdir -p /dev/net; mknod /dev/net/tun c 10 200; }
+            name=$(cat /proc/sys/kernel/hostname)
+            grep -qw "$name" /etc/hosts || echo "127.0.1.1 $name" >> /etc/hosts
+            # sbx bind-mounts resolv.conf read-only; NetBird's DNS needs to own it, and
+            # forwards every other name to the servers it found there.
+            if grep -q ' /etc/resolv.conf ' /proc/mounts; then
+              cp /etc/resolv.conf /run/resolv.conf.sbx
+              perl -e 'my $p = q(/etc/resolv.conf); syscall(166, $p, 0) == 0 or die "umount2: $!\n"'
+              cat /run/resolv.conf.sbx > /etc/resolv.conf
+              chmod 644 /etc/resolv.conf
+            fi
+            mkdir -p /var/log/netbird
+            if ! netbird status >/dev/null 2>&1; then
+              nohup netbird service run --log-file /var/log/netbird/client.log >/dev/null 2>&1 &
+              i=0; until netbird status >/dev/null 2>&1; do i=$((i+1)); [ $i -lt 40 ] || exit 1; sleep 0.5; done
+            fi
+            timeout 60 netbird up --management-url "$(cat /etc/netbird-sbx/management)" \
+              --setup-key-file "$key" --hostname "sbx-$name"
+            netbird status | sed -n '/^Management/,/^NetBird IP/p'
+            EOF
+            chmod 755 /usr/local/sbin/netbird-join
+      startup:
+        - description: Join the NetBird network
+          user: "0"
+          background: true
+          command: /usr/local/sbin/netbird-join

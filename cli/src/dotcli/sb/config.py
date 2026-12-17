@@ -6,8 +6,12 @@
    project has no sandbox).
 
 dot reads a few settings of its own from the files' ``args`` defaults, which sbx leaves
-alone when nothing references them: ``disk`` (the Docker disk size at creation) and
-``signingKey`` (a 1Password reference to the bot's SSH signing key).
+alone when nothing references them: ``disk`` (the Docker disk size at creation),
+``opAccount`` (the agents' service account dot reads 1Password with, and every session
+gets as ``OP_SERVICE_ACCOUNT_TOKEN``), ``signingKey`` (a 1Password reference to the bot's
+SSH signing key), ``netbirdSetupKey``
+(a 1Password reference to the setup key the NetBird kit joins with) and
+``secretEnv-<NAME>`` (a 1Password reference whose value every session gets as ``NAME``).
 """
 
 from __future__ import annotations
@@ -24,6 +28,8 @@ from dotcli.projects.project import Project, home_of
 
 PUBLIC = Path("sbx/defaults.sbxenv.yaml")
 _UNSAFE = re.compile(r"[^a-z0-9]+")
+_SECRET_ENV = "secretEnv-"
+_ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
 def name_for(project: str) -> str:
@@ -63,8 +69,35 @@ class Config:
         return self.args.get("disk")
 
     @property
+    def op_account(self) -> str | None:
+        return self.args.get("opAccount")
+
+    def require_op_account(self) -> str:
+        """The service account for dot's own 1Password reads."""
+        if self.op_account is None:
+            raise DotError(f"{self.name} reads 1Password but sets no opAccount (docs/sandbox.md)")
+        return self.op_account
+
+    @property
     def signing_key(self) -> str | None:
         return self.args.get("signingKey")
+
+    @property
+    def netbird_setup_key(self) -> str | None:
+        return self.args.get("netbirdSetupKey")
+
+    @property
+    def session_secrets(self) -> dict[str, str]:
+        """Variable name to 1Password reference, from the ``secretEnv-<NAME>`` args."""
+        found: dict[str, str] = {}
+        for key, ref in self.args.items():
+            if not key.startswith(_SECRET_ENV):
+                continue
+            name = key.removeprefix(_SECRET_ENV)
+            if not _ENV_NAME.fullmatch(name):
+                raise DotError(f"{key}: the part after {_SECRET_ENV} must be a variable name")
+            found[name] = ref
+        return found
 
 
 def _arg_defaults(file: Path) -> dict[str, str]:
