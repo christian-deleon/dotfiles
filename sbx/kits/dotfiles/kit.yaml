@@ -7,7 +7,7 @@ schemaVersion: "3"
 kind: mixin
 displayName: Dotfiles
 description: The dotfiles and their shell, shims that reach dot's host bridge, and the house rules for agents in a dot sandbox.
-version: "2.2.0"
+version: "2.3.0"
 provides: ["dotfiles"]
 args:
   export:
@@ -33,8 +33,8 @@ capabilities:
   - type: com.docker.sandbox/network-policy@2
     config:
       install:
-        # apt, GitHub releases, PyPI for the dot CLI, and the 1Password CLI's and
-        # kubectl's own hosts.
+        # apt, GitHub releases, PyPI for the dot CLI, and the 1Password CLI's,
+        # kubectl's and gt's own hosts (gitea.com keeps release files on R2).
         allow:
           - "deb.debian.org:443"
           - "downloads.1password.com:443"
@@ -46,6 +46,8 @@ capabilities:
           - "files.pythonhosted.org:443"
           - "dl.k8s.io:443"
           - "cdn.dl.k8s.io:443"
+          - "gitea.com:443"
+          - "4d3e0f26919f429c2b0092fb846c818a.r2.cloudflarestorage.com:443"
       runtime:
         # The guest reaches the host only as host.docker.internal, which the
         # proxy also matches as localhost.

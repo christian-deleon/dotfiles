@@ -79,7 +79,7 @@ The `netbird` kit makes the sandbox its own NetBird peer, so NetBird's access po
 
 A kit cannot carry a real secret into the sandbox, and the key is needed at boot, so `dot sb up` writes the `netbirdSetupKey` reference's value to `/etc/netbird-sbx/setup-key` the first time and runs the kit's join script; every boot after that joins on its own. Use an ephemeral, reusable key that puts the peer in a group for sandboxes: NetBird drops a stopped sandbox's peer after a while, and the next boot enrolls again with the same key. The join script takes over `/etc/resolv.conf`, which sbx mounts read-only, so NetBird's DNS answers for the network's names and passes the rest on.
 
-A forge on NetBird is out of the proxy's reach, so Docker's `gitea` kit cannot inject its token. Give sessions the bot's token as `GITEA_TOKEN`, which the `forge` kit's git credential helper uses, and keep the host off the proxy:
+A forge on NetBird is out of the proxy's reach, so Docker's `gitea` kit cannot inject its token. Give sessions the bot's token as `GITEA_TOKEN`, which the `forge` kit's git credential helper and `gt` use, name the forge in `GITEA_CLI_HOST` for `gt`, and keep the host off the proxy. The bot's key only signs commits, so the forge kit sends SSH remotes over HTTPS:
 
 ```yaml
 args:
@@ -88,6 +88,7 @@ args:
   secretEnv-GITEA_TOKEN:
     default: op://Agents/bot-gitea-token/credential
 env:
+  GITEA_CLI_HOST: https://git.example.com
   NO_PROXY: localhost,127.0.0.1,::1,gateway.docker.internal,git.example.com
   no_proxy: localhost,127.0.0.1,::1,gateway.docker.internal,git.example.com
 kits:

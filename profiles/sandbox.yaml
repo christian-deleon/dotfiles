@@ -20,6 +20,7 @@ items:
   - delta
   - fd
   - fzf
+  - gitea-cli
   - jq
   - just
   - k9s
