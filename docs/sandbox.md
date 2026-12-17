@@ -2,7 +2,7 @@
 
 `dot sb` runs a project's agents in a [Docker Sandbox](https://docs.docker.com/ai/sandboxes/) (`sbx`): a microVM with its own kernel and Docker, the project mounted at the same path, and a network proxy that lets through only the hosts its config allows. One sandbox serves a whole project, every worktree included. Your editor and shell panes stay on the host.
 
-The agents see the project folder and a read-only export of the dotfiles and agent-files, nothing else of yours: no `~/.ssh`, no `~/.config`, no 1Password. They commit as a bot account and cannot merge. `.git/config`, `.git/hooks` and the claims folder are read-only inside.
+The agents see the project folder and a read-only export of the dotfiles and agent-files, nothing else of yours: no `~/.ssh`, no `~/.config`, none of your 1Password vaults. They commit as a bot account and cannot merge. `.git/config`, `.git/hooks` and the claims folder are read-only inside.
 
 Inside, `~/.dotfiles` is a real clone at the host's commit with the `sandbox` profile installed, so a shell in the sandbox (`dot sb sh`) has your shell config, the `dot` CLI and your tools (see [Inside a sandbox](#inside-a-sandbox)).
 
@@ -20,7 +20,7 @@ sbx merges three environment files, in this order; later values win, mappings me
 
 Without the third file a project has no sandbox. `dot sb init` writes it from `sbx/template/` and commits it in agent-files; pushing stays manual. The config never lives in the project repo, so an agent cannot widen its own sandbox. Changes to kits, mounts, secrets or options apply with `dot sb rebuild`. The [environment file format](https://docs.docker.com/ai/sandboxes/configuration/environment-files/) and the [kit spec](https://docs.docker.com/ai/sandboxes/kits/) list every field.
 
-dot reads two values of its own from the files' `args` defaults: `disk`, the size of the sandbox's Docker disk (fixed at creation), and `signingKey`, a 1Password reference to the bot's SSH private key. There are no tiers: a sandbox reaches only the hosts its kits allow, unless the project lists the `open` kit (commented out in the template), which allows any host but cloud metadata.
+dot reads values of its own from the files' `args` defaults: `disk`, the size of the sandbox's Docker disk (fixed at creation); `signingKey`, a 1Password reference to the bot's SSH private key; `netbirdSetupKey`, the setup key the [NetBird kit](#netbird) joins with; and `secretEnv-<NAME>`, a reference whose value every session gets as `NAME` (see [Secrets](#secrets)). There are no tiers: a sandbox reaches only the hosts its kits allow, unless the project lists the `open` kit (commented out in the template), which allows any host but cloud metadata.
 
 Your private defaults look roughly like this (the forge part only for a self-hosted Gitea; `<dotfiles>` is the absolute path of `~/.dotfiles`):
 
@@ -59,7 +59,41 @@ A failed tool leaves the sandbox usable: the install's log is `~/.cache/dot-sb/i
 
 ## Secrets
 
-The sandbox never holds a credential: the sbx proxy injects it on the way out, and the agents see a placeholder. Each `secrets:` entry's `command:` runs on the host, as you, from sbx's daemon without your environment, so it must not prompt. `dot sb secret <op://…>` is that command: it reads 1Password with the agents' own service account, whose token sits in `~/.config/op/agent-service-account-token`. That account reads only the agents' vault; your personal token and the desktop app are never used, so a sandbox secret cannot reach your own vaults. Nothing comes from `~/.localrc`.
+By default the sandbox holds no credential: the sbx proxy injects it on the way out, and the agents see a placeholder. Each `secrets:` entry's `command:` runs on the host, as you, from sbx's daemon without your environment, so it must not prompt. `dot sb secret <op://…>` is that command: it reads 1Password with the agents' own service account, whose token sits in `~/.config/op/agent-service-account-token`. That account reads only the agents' vault; your personal token and the desktop app are never used, so a sandbox secret cannot reach your own vaults. Nothing comes from `~/.localrc`.
+
+A credential the proxy cannot inject goes in a `secretEnv-<NAME>` arg instead: the agents' own 1Password service account, a token for a host reached through NetBird, anything the client signs or decrypts with itself. dot reads it with the same service account each time a session starts and writes it, with the bridge token, to the session's env file on the host (mode 600), so every process in that session sees the real value. Keep such secrets in the agents' vault and scoped to what an agent may do. One that cannot be read is left out with a warning.
+
+```yaml
+args:
+  secretEnv-OP_SERVICE_ACCOUNT_TOKEN:
+    default: op://Agents/agent-service-account/credential
+```
+
+## NetBird
+
+The `netbird` kit makes the sandbox its own NetBird peer, so NetBird's access policies decide which private hosts the agents reach, as their own group rather than through your machine's peer. NetBird is a split tunnel: traffic to NetBird addresses and names goes through the sandbox's tunnel and skips the proxy and its allow lists; everything else still goes through the proxy. sbx carries no UDP, so the peer connects through NetBird's relay over TCP.
+
+A kit cannot carry a real secret into the sandbox, and the key is needed at boot, so `dot sb up` writes the `netbirdSetupKey` reference's value to `/etc/netbird-sbx/setup-key` the first time and runs the kit's join script; every boot after that joins on its own. Use an ephemeral, reusable key that puts the peer in a group for sandboxes: NetBird drops a stopped sandbox's peer after a while, and the next boot enrolls again with the same key. The join script takes over `/etc/resolv.conf`, which sbx mounts read-only, so NetBird's DNS answers for the network's names and passes the rest on.
+
+A forge on NetBird is out of the proxy's reach, so Docker's `gitea` kit cannot inject its token. Give sessions the bot's token as `GITEA_TOKEN`, which the `forge` kit's git credential helper uses, and keep the host off the proxy:
+
+```yaml
+args:
+  netbirdSetupKey:
+    default: op://Agents/netbird-setup-key/credential
+  secretEnv-GITEA_TOKEN:
+    default: op://Agents/bot-gitea-token/credential
+env:
+  NO_PROXY: localhost,127.0.0.1,::1,gateway.docker.internal,git.example.com
+  no_proxy: localhost,127.0.0.1,::1,gateway.docker.internal,git.example.com
+kits:
+  - source: <dotfiles>/sbx/kits/netbird
+    args: {management: netbird.example.com}
+  - source: <dotfiles>/sbx/kits/forge
+    args: {forge: git.example.com}
+```
+
+The forge kit's deny rule for the merge API is a proxy rule too, so on NetBird only the forge's own branch protection keeps the bot from merging.
 
 ## The bridge
 
@@ -80,10 +114,11 @@ In a project with a sandbox config, `dot wt new`, `open` and `layout` (and `wtc`
 These change live systems, so they are yours to do:
 
 1. **Network policy.** The sandboxes' allow lists mean nothing while sbx's global policy allows everything; `dot self doctor` and `dot sb up` warn until it denies. Switching stops every running sandbox and wipes the global rules: `sbx policy reset --force`, then `sbx policy init deny-all`.
-2. **Bot account.** A forge user for the agents with write access to the sandboxed repositories only, a token scoped to repositories and issues, and no direct pushes or merges on default branches. Make an SSH key for it and register the public half as its signing key.
+2. **Bot account.** A forge user for the agents with write access to the repositories they work on, a token scoped to repositories and issues, and no direct pushes or merges on default branches. Make an SSH key for it and register the public half as its signing key.
 3. **1Password.** A vault for the agents with the bot's token and signing key (and the Bedrock key), a service account that reads only that vault, and its token in `~/.config/op/agent-service-account-token`, mode 600.
-4. **Private defaults.** Write `agent-files/sandbox/defaults.sbxenv.yaml` as sketched above.
-5. **Bridge service.** Once this lands, `dot self install sbx` installs sbx and the bridge's service.
+4. **NetBird (optional).** A group for sandboxes, an access policy from it to each private host agents may reach, and an ephemeral, reusable setup key that assigns the group, stored in the agents' vault.
+5. **Private defaults.** Write `agent-files/sandbox/defaults.sbxenv.yaml` as sketched above.
+6. **Bridge service.** Once this lands, `dot self install sbx` installs sbx and the bridge's service.
 
 ## Limits
 
