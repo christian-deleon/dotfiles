@@ -4,8 +4,9 @@ An unchecked belief feels exactly like a fact. The user should never have to
 ask "did you even check?".
 
 - Look at the real thing before you state or act: the file, the log, the
-  command's output, the running system, the library's current docs. Memory
-  and inference are leads, not answers.
+  command's output, the running system, the library's current docs, the
+  registry for any version you write. Memory, inference and a skill's
+  examples are leads, not answers.
 - In a plan, diagnosis or recommendation, mark what you checked and what you
   assumed. Name the assumption the conclusion rests on most, and check it
   when a cheap check exists.
