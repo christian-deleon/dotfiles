@@ -32,7 +32,7 @@ args:
   signingKey:
     default: op://Agents/bot-signing-key/private key
 env:
-  DOT_BOT_NAME: agent-bot          # the harness is appended: "agent-bot (claude)"
+  DOT_BOT_NAME: agent bot
   DOT_BOT_EMAIL: agent-bot@example.com
 kits:
   - source: docker.io/sbx/gitea
