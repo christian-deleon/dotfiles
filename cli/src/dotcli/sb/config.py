@@ -48,6 +48,12 @@ def project_file(project: Project) -> Path:
     return _file_of(project.name)
 
 
+def declined_file(project: Project) -> Path:
+    """Beside where the project's sandbox file would be: the user said no when dot sb
+    offer asked, so it never asks again for this project."""
+    return project_file(project).with_name("declined")
+
+
 def private_defaults() -> Path:
     return paths.agent_files_dir() / "sandbox" / "defaults.sbxenv.yaml"
 
