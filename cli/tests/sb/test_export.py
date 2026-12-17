@@ -59,6 +59,75 @@ def test_refresh_exports_head_and_renders_through_current(source: Path, rendered
     assert export.guest_launch(out) == out / "current/dotfiles/sbx/guest/launch"
 
 
+def test_the_bundle_clones_the_exported_commit_on_its_branch(
+    source: Path, rendered: Rendered, tmp_path: Path
+) -> None:
+    git("switch", "-qc", "feat/x", cwd=source)
+    (source / "README").write_text("on the branch\n")
+    git("add", ".", cwd=source)
+    git("commit", "-qm", "branch", cwd=source)
+    out = export.refresh()
+    clone = tmp_path / "clone"
+    git("clone", "-q", out / "current/dotfiles.bundle", clone)
+    head = git("rev-parse", "HEAD", cwd=clone)
+    assert head == git("rev-parse", "HEAD", cwd=source)
+    assert git("branch", "--show-current", cwd=clone) == "feat/x"
+
+
+@pytest.fixture
+def agent_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    repo = tmp_path / "agent-files"
+    git("init", "-q", repo)
+    (repo / "projects/demo").mkdir(parents=True)
+    (repo / "projects/demo/AGENTS.md").write_text("demo\n")
+    git("add", ".", cwd=repo)
+    git("commit", "-qm", "one", cwd=repo)
+    monkeypatch.setenv("DOT_AGENT_FILES", str(repo))
+    return repo
+
+
+def test_agent_files_are_exported_at_their_head(
+    source: Path, rendered: Rendered, agent_files: Path
+) -> None:
+    (agent_files / "uncommitted").write_text("not exported\n")
+    export.refresh()
+    current = export.root() / "current"
+    assert (current / "agent-files/projects/demo/AGENTS.md").read_text() == "demo\n"
+    assert not (current / "agent-files/uncommitted").exists()
+
+
+def test_an_agent_files_commit_makes_a_new_export(
+    source: Path, rendered: Rendered, agent_files: Path
+) -> None:
+    export.refresh()
+    first = str(Path(export.root() / "current").readlink())
+    (agent_files / "projects/demo/AGENTS.md").write_text("two\n")
+    git("commit", "-qam", "two", cwd=agent_files)
+    export.refresh()
+    assert str(Path(export.root() / "current").readlink()) != first
+    assert (export.root() / "current/agent-files/projects/demo/AGENTS.md").read_text() == "two\n"
+
+
+def test_empty_agent_files_export_as_an_empty_folder(
+    source: Path, rendered: Rendered, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = tmp_path / "empty"
+    git("init", "-q", repo)
+    git("commit", "-q", "--allow-empty", "-m", "init", cwd=repo)
+    monkeypatch.setenv("DOT_AGENT_FILES", str(repo))
+    export.refresh()
+    assert list((export.root() / "current/agent-files").iterdir()) == []
+
+
+def test_without_agent_files_the_export_has_none(
+    source: Path, rendered: Rendered, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DOT_AGENT_FILES", str(tmp_path / "missing"))
+    export.refresh()
+    assert not (export.root() / "current/agent-files").exists()
+    assert (export.root() / "current/complete").is_file()
+
+
 def test_refresh_does_nothing_while_the_inputs_are_the_same(
     source: Path, rendered: Rendered
 ) -> None:
