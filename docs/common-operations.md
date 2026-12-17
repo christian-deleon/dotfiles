@@ -18,7 +18,7 @@ Functions live in topic fragments under `functions.d/`. The `.functions` file is
 2. Consider fzf integration for interactive selection.
 3. Run `bash scripts/check-descriptions.sh` — description must be single-line, ≤60 chars.
 4. Update `docs/functions.md` with examples.
-5. `dot` CLI auto-parses every fragment in `functions.d/`.
+5. `dot self aliases` auto-parses every fragment in `functions.d/`.
 6. Update `README.md` for major utilities.
 
 ## Adding a tab completion
@@ -38,9 +38,9 @@ Completions live in topic fragments under `completions.d/` (mirroring `functions
 Full walkthrough in [manifest.md](manifest.md). Short version:
 
 1. Add an entry to `manifest.yaml` with `description`, optional `install:` block, optional `config:` block, optional `requires:` predicates.
-2. For `config.type: stow`: create the stow package at `<item>/.config/<item>/`. For `config.type: handler`: add the function to the appropriate file in `scripts/handlers/`.
+2. For `config.type: stow`: create the stow package at `<item>/.config/<item>/`. For `config.type: handler`: add the function to the appropriate file in `scripts/handlers/` (or a Python handler to `PYTHON_HANDLERS` in `cli/src/dotcli/engine/handlers.py`).
 3. For hosts with no package, prefer an `install.release` entry (GitHub-style release binary). Write `scripts/tools/install-<item>.sh` and reference it via `install.script` only for a custom installer. See [manifest.md](manifest.md#installrelease).
-4. Test: `dot install <item>`.
+4. Test: `bin/dot self install --dry-run <item>` shows the plan; `bash scripts/check.sh` validates the manifest.
 5. Update `README.md` tool list if appropriate.
 
 ## Retiring a tool or config (tombstones)
@@ -49,8 +49,8 @@ Profile reconcile is **add-only** — dropping an item from `profiles/*.yaml` do
 
 1. Remove the package / manifest entry / profile items as usual.
 2. Add a **tombstone** to `tombstones.yaml` listing residue paths (see [tombstones.md](tombstones.md)).
-3. `yq '.' tombstones.yaml` parses; names are single path segments only.
-4. On each machine, `dot update` runs `apply_tombstones` and deletes those paths if present.
+3. `bin/dot self check` passes; names are single path segments only.
+4. On each machine, `dot self update` runs `apply_tombstones` and deletes those paths if present.
 
 Example residue for a script-installed tool named `foo`:
 
@@ -67,7 +67,7 @@ foo:
 
 > **STOP — read this before touching `~/.config/` directly.**
 > Most configs are managed via omadot. Create files in the dotfiles repo first, then stow.
-> **Hyprland / Omarchy:** do not stow `~/.config/hypr` or `~/.config/omarchy`. Edit `hypr/overlays/` or `hypr/scripts/` (or `omarchy/` themes/branding) and run `dot install hypr` / `dot install omarchy` (or `dot update`) so the handler copies them in.
+> **Hyprland / Omarchy:** do not stow `~/.config/hypr` or `~/.config/omarchy`. Edit `hypr/overlays/` or `hypr/scripts/` (or `omarchy/` themes/branding) and run `dot self install hypr` / `dot self install omarchy` (or `dot self update`) so the handler copies them in.
 
 ## Hypr / Omarchy overlays
 
@@ -96,14 +96,14 @@ Do not commit stock templates, hook samples, `current/`, or `*omarchy-upgrade*` 
    git add <pkg>/ manifest.yaml profiles/
    git commit
    ```
-5. **Stow it** once the change has landed and `dot update` has pulled it into `~/.dotfiles` — creates the `~/.config/<pkg>` symlink:
+5. **Stow it** once the change has landed and `dot self update` has pulled it into `~/.dotfiles` — creates the `~/.config/<pkg>` symlink:
    ```bash
    omadot put <pkg>
    ```
 
 **To import an existing `~/.config/<pkg>/` into the dotfiles repo** (only if it already exists and isn't stowed):
 
-1. Copy it into your worktree: `mkdir -p <pkg>/.config && cp -r ~/.config/<pkg> <pkg>/.config/`. Not `omadot get`: it writes into production `~/.dotfiles`, and those untracked files would block the `dot update` pull once the same files land.
+1. Copy it into your worktree: `mkdir -p <pkg>/.config && cp -r ~/.config/<pkg> <pkg>/.config/`. Not `omadot get`: it writes into production `~/.dotfiles`, and those untracked files would block the `dot self update` pull once the same files land.
 2. Follow steps 2–5 above
 
 **Do NOT:**
@@ -111,36 +111,34 @@ Do not commit stock templates, hook samples, `current/`, or `*omarchy-upgrade*` 
 - Use `omadot get`: it writes into production `~/.dotfiles` (copy into your worktree instead)
 - Use `omadot put --all`
 
-## Modifying `install.sh`, `dot.sh` and `scripts/lib/`
+## Modifying the `dot` CLI, `install.sh` and the bash handlers
 
-`install.sh` is only the bootstrap; shared code lives in the modules behind `scripts/lib.sh` (layout in [architecture.md](architecture.md#library--scriptslibsh)). Put new shared functions in the matching `scripts/lib/<module>.sh`, not in `install.sh` or `dot.sh`.
+The engine is the Python package in `cli/` (layout in [architecture.md](architecture.md#engine--cli)). `install.sh` is only the bootstrap and `dot.sh` only maps old command names to `bin/dot`; put new logic in `cli/src/dotcli/`, not in either.
 
-1. **bash 3.2, jq 1.6.** `install.sh`, `dot.sh`, `scripts/lib*`, the handlers and `scripts/dot/*` run under macOS `/bin/bash`: no `mapfile`, `declare -A`, `local -n`, `${x,,}`, `[[ -v`, `wait -n`.
-2. **Definitions only.** Library modules and handlers define functions and globals; sourcing them must not do work.
-3. **Logging**: `_info`, `_success`, `_warn`, `_error` from `scripts/lib/log.sh`. Record each change made on disk with `note_change "<what>"` so the `dot update` summary lists it.
-4. **Prompts** only behind `_interactive` (stdin and stdout are a terminal). `./install.sh --profile <name>` must complete with no terminal attached. Homebrew auto-installs on macOS.
-5. **Core config**: `run_core_config()` in `install.sh` always runs — link cleanup, tombstones, shell config, dot CLI. Don't add anything here that depends on external services or could fail on a restricted machine.
-6. **Core extras**: one row each in the `_CORE_EXTRAS` table in `scripts/lib/core.sh` (`name|installer|preselect|description`). Profiles list them via `core_extras:`; manual mode shows `run_core_extras_picker()` with the rows whose `preselect` predicates pass already selected.
-7. **Items**: declared in `manifest.yaml` (see [manifest.md](manifest.md)). `install_items` in `scripts/lib/engine.sh` installs whatever is missing, links stow configs (`install_stow_config`), runs handlers, then the deduplicated `post_install:` hooks.
-8. **Profile flow**: `select_profile` → `install_from_profile <name>` → writes `~/.dotfiles/.active-profile`. Manual flow: `install_manual` → no profile state written. Both live in `scripts/lib/core.sh`.
-9. **Handlers** live in `scripts/handlers/*.sh` and are sourced by `scripts/lib.sh`. Handler functions are referenced from manifest by name; the engine checks them with `declare -F` before calling.
-10. **Prerequisites**: `ensure_homebrew()`, `ensure_yq()`, `ensure_jq()`, `ensure_stow()`, `ensure_omadot()`, `ensure_gum()` in `scripts/lib/pkg.sh` install what is missing. Stow and omadot are set up only when a link is actually missing.
-11. **Idempotency**: All modules must be safe to re-run and should change nothing when nothing is missing. Leave a link that is already right alone (`link_file`, `ensure_link`), check before stowing, skip if already done. Wrap a handler or hook that several items name in `run_once`.
-12. **1Password**: `op_inject_multi()` (`scripts/lib/data.sh`) handles multi-account secret resolution. `generate_mcp_configs` resolves only the servers the profile's `mcp:` block enables; when `op` is missing or fails, its local `drop_op_servers` jq filter strips enabled entries still containing `op://` rather than writing unresolved placeholders. The same set is written to every enabled harness: Grok's live `config.toml`, OpenCode's `opencode.json`, Claude's `~/.claude.json`.
-13. OS-specific paths must use `$OSTYPE` detection (or a `host_has` predicate).
-14. Never replace `~/.bashrc` — only inject source line.
-15. SSH config is generated (not symlinked) with OS-appropriate `IdentityAgent`. Only generated if `ssh-config` is in the active profile's `core_extras:` (or the manual picker selection).
-16. Test with `bash -n` on every changed file and `./install.sh --help`.
+1. **Python in `cli/`**: tests go test-first in `cli/tests/`; `bash scripts/check.sh` runs ruff, pyright and pytest. Commands are click groups in `cli/src/dotcli/commands/`.
+2. **Changes and output**: record each change made on disk with `changes.RECORDER.note("<what>")` (bash handlers: `note_change "<what>"`) so the `dot self update` summary lists it. Print through `dotcli.core.ui` (bash: `_info`, `_success`, `_warn`, `_error` from `scripts/handler-lib.sh`).
+3. **Prompts** only behind `ui.interactive()` (stdin and stdout are a terminal). `./install.sh --profile <name>` must complete with no terminal attached. Homebrew auto-installs on macOS.
+4. **Core config**: `machine.core_config` always runs — link cleanup, tombstones, shell config, dot CLI. Don't add anything here that depends on external services or could fail on a restricted machine.
+5. **Core extras**: one `CoreExtra` row in `engine/profiles.py` (name, preselect predicates, description) and its function in `EXTRAS` in `engine/machine.py`. Profiles list them via `core_extras:`; manual mode preselects the rows whose predicates pass.
+6. **Items**: declared in `manifest.yaml` (see [manifest.md](manifest.md)). `install_items` in `engine/install.py` installs whatever is missing, links stow configs (`install_stow_config`), runs handlers, then the deduplicated `post_install:` hooks.
+7. **Profile flow**: `pick_profile` → `install_profile` → writes `~/.dotfiles/.active-profile`. Manual flow: `install_manual` → no profile state written. Both live in `engine/machine.py`. `$DOTFILES_PROFILE` (set in `.localrc`) overrides the state file.
+8. **Handlers**: Python ones are registered in `PYTHON_HANDLERS` (`engine/handlers.py`); any other name must be a function in `scripts/handlers/*.sh`, run alone through `scripts/handler-run.sh`. Bash handlers stay bash 3.2-safe (no `mapfile`, `declare -A`, `local -n`, `${x,,}`, `[[ -v`, `wait -n`), and the files only define functions.
+9. **Prerequisites**: `ensure_homebrew`, `ensure_stow`, `ensure_omadot` in `engine/pkg.py` install what is missing. Stow and omadot are set up only when a link is actually missing.
+10. **Idempotency**: All modules must be safe to re-run and should change nothing when nothing is missing. Leave a link that is already right alone (`fs.link_file`, `fs.ensure_link`), check before stowing, skip if already done. Handlers and hooks run once per process.
+11. **1Password**: `core/op.py` handles multi-account secret resolution. `generate_mcp_configs` resolves only the servers the profile's `mcp:` block enables; when `op` is missing or fails, it drops enabled servers still containing `op://` rather than writing unresolved placeholders. The same set is written to every enabled harness: Grok's live `config.toml`, OpenCode's `opencode.json`, Claude's `~/.claude.json`, Antigravity's `mcp_config.json`.
+12. OS-specific behaviour uses host facts (`engine/host.py`) in Python and `$OSTYPE` in shell.
+13. Never replace `~/.bashrc` — only inject source line.
+14. SSH config is generated (not symlinked) with OS-appropriate `IdentityAgent`. Only generated if `ssh-config` is in the active profile's `core_extras:` (or the manual picker selection).
+15. `dot self install --dry-run` and `dot self update --dry-run` show what would happen without changing anything. To run a worktree's `bin/dot` for real, use a scratch `HOME`.
 
-### `dot.sh`
+### Commands
 
-1. Sources `scripts/lib.sh`, then `scripts/dot/{agent,brew,help,theme}.sh` for those subcommands.
-2. `dot install` (no args) calls `select_profile` then `install_from_profile`/`install_manual` — same flow as `./install.sh`, without core config.
-3. `dot install <name> [<name>...]` calls `install_items` — manifest-driven, resolves aliases like `op` → `1password-cli`, `nvim` → `neovim`. `dot install <harness>` refuses a harness the active profile doesn't list.
-4. `dot profile {list,show,use}` — `manage_profile` dispatcher. State lives in `~/.dotfiles/.active-profile`; `read_active_profile` prefers the `$DOTFILES_PROFILE` env override (set in `.localrc` to force).
-5. `dot update` — phases in [architecture.md](architecture.md#dot-update). Path residue from retired tools is cleaned via tombstones — see [tombstones.md](tombstones.md). OS package upgrades are the shell function `pkgup`, not part of `dot` (`omarchy update` on Omarchy; brew/yay/apt elsewhere).
-6. `dot help` and `scripts/check-descriptions.sh` parse `functions.d/` and `.aliases` with the same `scripts/descriptions.awk`.
-7. Keep brew commands as-is (macOS only).
+1. `dot self install` (no args) runs core config, then `pick_profile` and `install_profile`/`install_manual` — the same flow as `./install.sh`.
+2. `dot self install <name> [<name>...]` calls `install_items` — manifest-driven, resolves aliases like `op` → `1password-cli`, `nvim` → `neovim`. It refuses a harness the active profile doesn't list.
+3. `dot self profile {list,show,use}` — state lives in `~/.dotfiles/.active-profile`.
+4. `dot self update` — phases in [architecture.md](architecture.md#dot-self-update). Path residue from retired tools is cleaned via tombstones — see [tombstones.md](tombstones.md). OS package upgrades are the shell function `pkgup`, not part of `dot` (`omarchy update` on Omarchy; brew/yay/apt elsewhere).
+5. `dot self aliases` and `scripts/check-descriptions.sh` parse `functions.d/` and `.aliases` with the same `scripts/descriptions.awk`.
+6. `dot project` (per-project agent files, profile, default branch) lives in `cli/src/dotcli/projects/`; the shared git plumbing is `cli/src/dotcli/core/git.py`.
 
 ## Modifying `.commonrc`
 

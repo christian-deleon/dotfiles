@@ -1,6 +1,6 @@
 #!/bin/bash
 # Cargo config handler — referenced from manifest.yaml.
-# Sourced by scripts/lib.sh. Uses helpers: link_file, _success.
+# Run by scripts/handler-run.sh. Uses helpers from scripts/handler-lib.sh: link_file, _success.
 #
 # Cargo reads $CARGO_HOME/config.toml (default ~/.cargo/config.toml), which
 # sits outside ~/.config/, so type:stow (which targets ~/.config/<pkg>) does

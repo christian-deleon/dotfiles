@@ -1,0 +1,336 @@
+"""Per-env global agent files: ``agent-files/env/<name>/``.
+
+An env's AGENTS.md is linked into the user instructions file of every enabled harness
+(~/.claude/CLAUDE.md, ~/.grok/AGENTS.md, ~/.config/opencode/AGENTS.md,
+~/.gemini/config/AGENTS.md), and its skills/ into their skill dirs. It carries
+environment-scoped context, e.g. "this machine is a locked-down VM behind a proxy". An
+optional mcp.json adds hosts and credential commands to the MCP roster (see ai.mcp).
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+from pathlib import Path
+
+from dotcli.ai import harness
+from dotcli.ai.target import Target
+from dotcli.core import agentfiles, fs, paths, ui
+from dotcli.core.errors import DotError
+from dotcli.engine.model import HARNESSES
+
+STUB = """\
+# Global agent instructions — env: {name}
+
+## About this file
+
+This file is a **per-environment agent overlay** managed by the \\`dot ai env\\` system in
+\\`~/.dotfiles\\`. It lives in the private \\`agent-files\\` submodule at
+\\`agent-files/env/{name}/AGENTS.md\\` and is symlinked into the user instructions file
+of every AI harness enabled on this machine (\\`~/.grok/AGENTS.md\\`,
+\\`~/.config/opencode/AGENTS.md\\`, \\`~/.claude/CLAUDE.md\\`, \\`~/.gemini/config/AGENTS.md\\`).
+
+Its purpose is to give every AI agent session on this machine persistent, automatic context
+about the environment — constraints, quirks, and capabilities — without having to re-explain
+them each session. When the user says "update the env AGENTS.md", this is the file they mean.
+
+To update: edit the canonical source at \\`~/.dotfiles/agent-files/env/{name}/AGENTS.md\\`
+(or follow the symlink). Changes are immediately active in the next session. Push the
+submodule manually when ready: \\`cd ~/.dotfiles/agent-files && git push\\`.
+
+## Environment
+
+<!-- Describe this machine: OS, host, any quirks -->
+
+## Constraints
+
+<!-- Network restrictions, missing tools, auth limitations, etc. -->
+""".replace("\\`", "`")
+
+
+def envs_dir() -> Path:
+    return paths.agent_files_dir() / "env"
+
+
+def list_envs() -> list[str]:
+    envs = envs_dir()
+    if not envs.is_dir():
+        return []
+    return sorted(d.name for d in envs.iterdir() if d.is_dir() and not d.name.startswith("."))
+
+
+def _opencode_unstowed(name: str, home: Path) -> bool:
+    """OpenCode is skipped until its stowed dir exists: never create it."""
+    return name == "opencode" and not harness.config_dir(name, home).is_dir()
+
+
+def targets(target: Target) -> list[Path]:
+    """The instructions files the env links into: one per enabled harness."""
+    return [
+        harness.instructions(h, target.home)
+        for h in target.harnesses
+        if not _opencode_unstowed(h, target.home)
+    ]
+
+
+def all_targets(home: Path) -> list[Path]:
+    """Every harness's instructions file, so one dropped from the profile is still found."""
+    return [harness.instructions(h, home) for h in HARNESSES]
+
+
+def is_legacy_hop(path: Path, home: Path) -> bool:
+    """A target linking to another target: the old layout where OpenCode and Claude
+    hopped through ~/.grok/AGENTS.md. Replaceable even when it dangles."""
+    if not path.is_symlink():
+        return False
+    raw = str(path.readlink())
+    return any(raw == str(t) for t in all_targets(home) if t != path)
+
+
+def is_managed_link(path: Path) -> bool:
+    """A link into agent-files/env/."""
+    return path.is_symlink() and agentfiles.under(os.path.realpath(path), envs_dir())
+
+
+def current_name(home: Path) -> str | None:
+    """The env linked into the first harness that has one."""
+    envs = envs_dir()
+    if not envs.is_dir():
+        return None
+    for path in all_targets(home):
+        if is_managed_link(path):
+            resolved = Path(os.path.realpath(path))
+            for base in (envs, envs.resolve()):
+                if resolved.is_relative_to(base):
+                    return resolved.relative_to(base).parts[0]
+    return None
+
+
+def _check_safe(path: Path, home: Path, *, migrate: bool = False) -> None:
+    """Refuse to replace anything but a managed link, a legacy hop, or (``migrate``) the
+    file about to move into agent-files."""
+    if not (path.exists() or path.is_symlink()):
+        return
+    if is_managed_link(path) or is_legacy_hop(path, home):
+        return
+    if path.is_symlink():
+        raise DotError(f"{path} is a symlink dot does not manage — remove it, then re-run")
+    if not migrate:
+        raise DotError(
+            f"{path} exists and is not managed by dot ai env — move or delete it, then re-run"
+        )
+
+
+def _unique(dirs: list[Path]) -> list[Path]:
+    """Each dir once by resolved path (an unmigrated OpenCode skills link into
+    ~/.grok/skills is the same dir)."""
+    seen: set[str] = set()
+    out: list[Path] = []
+    for d in dirs:
+        real = os.path.realpath(d)
+        if real not in seen:
+            seen.add(real)
+            out.append(d)
+    return out
+
+
+def _skill_dirs(target: Target) -> list[Path]:
+    return _unique(
+        [
+            harness.skills_dir(h, target.home)
+            for h in target.harnesses
+            if not _opencode_unstowed(h, target.home)
+        ]
+    )
+
+
+def _all_skill_dirs(home: Path) -> list[Path]:
+    return _unique([d for h in HARNESSES if (d := harness.skills_dir(h, home)).is_dir()])
+
+
+def _is_skill_link(path: Path) -> bool:
+    """Raw link text, not resolved: a skill dropped from agent-files leaves a dangling
+    link that must still count as ours so it gets cleaned."""
+    return path.is_symlink() and agentfiles.under(str(path.readlink()), envs_dir())
+
+
+def _env_skill_links(home: Path) -> list[Path]:
+    return [
+        link
+        for d in _all_skill_dirs(home)
+        for link in sorted(d.iterdir())
+        if not link.name.startswith(".") and _is_skill_link(link)
+    ]
+
+
+def unlink_skills(home: Path) -> int:
+    links = _env_skill_links(home)
+    for link in links:
+        link.unlink()
+    return len(links)
+
+
+def link_skills(target: Target, name: str) -> None:
+    """Link env/<name>/skills/* into every enabled skill dir and drop any other env skill
+    link. A same-named skill from ai/ wins."""
+    source = envs_dir() / name / "skills"
+    skills = (
+        [s for s in sorted(source.iterdir()) if (s / "SKILL.md").is_file()]
+        if source.is_dir()
+        else []
+    )
+    dirs = _skill_dirs(target)
+    wanted = {d / s.name: s for d in dirs for s in skills}
+    for link in _env_skill_links(target.home):
+        if wanted.get(link) is None or str(link.readlink()) != str(wanted[link]):
+            link.unlink()
+            target.changes.note(f"removed env skill {target.tilde(link)}")
+
+    linked: list[str] = []
+    for skill in skills:
+        for d in dirs:
+            dest = d / skill.name
+            if dest.is_symlink() and str(dest.readlink()) == str(skill):
+                continue
+            if dest.exists() or dest.is_symlink():
+                ui.warn(f"Skill already exists, skipping: {dest}")
+                continue
+            d.mkdir(parents=True, exist_ok=True)
+            dest.symlink_to(skill)
+            target.changes.note(f"linked env skill {target.tilde(dest)}")
+            if skill.name not in linked:
+                linked.append(skill.name)
+    if linked:
+        ui.info(f"Linked env skill(s): {' '.join(linked)}")
+
+
+def link(target: Target, name: str | None) -> None:
+    """Link env ``name`` (default: the one linked now) into every enabled harness.
+
+    A missing env AGENTS.md is created: from the first harness file that already has
+    content (moved into agent-files), else as a stub. Either is committed there.
+    """
+    if not name:
+        name = current_name(target.home)
+        if not name:
+            ui.info("Run dot ai env link <name> to set one up")
+            if available := list_envs():
+                ui.info(f"Existing envs: {' '.join(available)}")
+            raise DotError("No env name provided and nothing currently linked")
+        ui.info(f"Re-linking existing env: {name}")
+    if "/" in name or name.startswith("."):
+        raise DotError(f"Invalid env name: {name}")
+
+    root = agentfiles.ensure()
+    src_dir = root / "env" / name
+    src = src_dir / "AGENTS.md"
+    wanted = targets(target)
+    if not wanted:
+        raise DotError("No AI harness is enabled on this machine — nothing to link into")
+
+    migrate_from = None
+    if not src.is_file():
+        migrate_from = next((t for t in wanted if t.is_file() and not t.is_symlink()), None)
+    for path in wanted:
+        _check_safe(path, target.home, migrate=path == migrate_from)
+
+    if not src.is_file():
+        src_dir.mkdir(parents=True, exist_ok=True)
+        if migrate_from:
+            shutil.copyfile(migrate_from, src)
+            migrate_from.unlink()
+            ui.info(f"Migrated {migrate_from} → {src}")
+            agentfiles.commit(
+                root, f"env/{name}", f"feat(env/{name}): import agent file from {migrate_from}"
+            )
+        else:
+            src.write_text(STUB.format(name=name))
+            ui.info(f"Created stub {src}")
+            agentfiles.commit(root, f"env/{name}", f"feat(env/{name}): scaffold env agent file")
+
+    # Only enabled harnesses get a link (and a parent dir), so a harness the profile
+    # leaves out never gets its config dir created.
+    for path in wanted:
+        if is_legacy_hop(path, target.home):
+            path.unlink()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fs.ensure_link(src, path, home=target.home, changes=target.changes)
+    ui.info(f"Linked env {name} into {len(wanted)} target(s):")
+    for path in wanted:
+        ui.info(f"  {path}")
+    ui.info(f"Edit the file via any of those paths (or {src} directly)")
+    link_skills(target, name)
+
+
+def refresh(target: Target) -> None:
+    """Drop legacy hops, point every enabled harness at the linked env (if any) and
+    refresh its skills. Never replaces a file it does not manage; a hop to a
+    hand-written file is kept, since removing it would drop those instructions."""
+    name = current_name(target.home)
+    for path in all_targets(target.home):
+        if not is_legacy_hop(path, target.home):
+            continue
+        if path.exists() and not is_managed_link(path):
+            ui.warn(
+                f"{path} still reads {path.readlink()!s}; move that text into the harness's "
+                "own file or a dot ai env, then delete the link"
+            )
+            continue
+        path.unlink()
+        target.changes.note(f"removed {target.tilde(path)}")
+    if not name:
+        return
+    src = envs_dir() / name / "AGENTS.md"
+    if src.is_file():
+        for path in targets(target):
+            if (path.exists() or path.is_symlink()) and not is_managed_link(path):
+                ui.warn(f"Leaving {path} in place (not managed by dot ai env)")
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fs.ensure_link(src, path, home=target.home, changes=target.changes)
+    link_skills(target, name)
+
+
+def unlink(target: Target) -> int:
+    """Remove the managed instruction links and env skills; returns how many."""
+    removed = 0
+    for path in all_targets(target.home):
+        if is_managed_link(path) or is_legacy_hop(path, target.home):
+            path.unlink()
+            ui.info(f"Removed {path}")
+            removed += 1
+    skills = unlink_skills(target.home)
+    if skills:
+        ui.info(f"Removed {skills} env skill link(s)")
+    if not removed + skills:
+        ui.info("Nothing to unlink (no managed env symlinks found)")
+    return removed + skills
+
+
+def status(target: Target) -> list[str]:
+    lines = ["Per-env global agent files:"]
+    name = current_name(target.home)
+    if name:
+        lines += [f"  ✓ Current env: {name}", f"    source: {envs_dir() / name / 'AGENTS.md'}"]
+    else:
+        lines.append("  - No env currently linked")
+    lines.append("")
+    for h in HARNESSES:
+        path = harness.instructions(h, target.home)
+        note = "" if h in target.harnesses else " (harness not enabled)"
+        if is_legacy_hop(path, target.home):
+            lines.append(f"    ! {path} → {path.readlink()!s} (legacy hop through another harness)")
+        elif is_managed_link(path):
+            lines.append(f"    ✓ {path} → {path.readlink()!s}{note}")
+        elif path.is_symlink():
+            lines.append(f"    ! {path} → {path.readlink()!s} (unmanaged symlink)")
+        elif path.exists():
+            lines.append(f"    ! {path} (regular file, not managed)")
+        else:
+            lines.append(f"    - {path} (absent){note}")
+    for link in _env_skill_links(target.home):
+        if link.exists():
+            lines.append(f"    ✓ {link} → {link.readlink()!s}")
+        else:
+            lines.append(f"    ! {link} → {link.readlink()!s} (dangling)")
+    return lines

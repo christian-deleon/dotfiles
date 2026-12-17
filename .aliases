@@ -98,11 +98,17 @@ alias tn='tmux new -s'                   # Create a new named tmux session
 alias tk='tmux kill-session -t'          # Kill a named tmux session
 alias tka='tmux kill-server'             # Kill the tmux server and all sessions
 
-# Worktree sessions (wto)
-alias wte='wto each --'                  # Run a command in every worktree of the project
-alias wtr='wto rebase'                   # Rebase this or named worktrees onto default
-alias wtra='wto rebase --all'            # Rebase every worktree onto the default branch
-alias wtran='wto rebase --all --notify'  # Rebase all worktrees and tell their agents
+# Worktree sessions (dot wt)
+alias wte='dot wt each --'                  # Run a command in every worktree of the project
+alias wtr='dot wt rebase'                   # Rebase this or named worktrees onto default
+alias wtra='dot wt rebase --all'            # Rebase every worktree onto the default branch
+alias wtran='dot wt rebase --all --notify'  # Rebase all worktrees and tell their agents
+
+# Sandboxes (dot sb)
+alias sbu='dot sb up'        # Create or start this project's sandbox
+alias sba='dot sb agent'     # Run an agent harness in the sandbox, in this folder
+alias sbs='dot sb sh'        # Open a shell in the sandbox, in this folder
+alias sbr='dot sb restart'   # Stop and start the sandbox
 
 # OpenCode
 alias oc='opencode'                      # OpenCode CLI

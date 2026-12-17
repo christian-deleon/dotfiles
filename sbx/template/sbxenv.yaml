@@ -1,0 +1,41 @@
+# The __NAME__ sandbox: what this project adds to the dotfiles' defaults and
+# yours. sbx merges the three files in that order: later values win, mappings
+# merge by key, most lists add up. Changes apply with `dot sb rebuild`.
+# Format: https://docs.docker.com/ai/sandboxes/configuration/environment-files/
+schemaVersion: "1"
+
+args:
+  disk:
+    # Size of the sandbox's own Docker disk. dot reads it; fixed at creation.
+    default: 64g
+    pattern: "[0-9]+[mMgG]"
+
+sandboxOptions:
+  # Builds fill the VM's page cache, which the host cannot take back: cap it.
+  memory: 8g
+  cpus: 4
+
+# Environment for every session in the sandbox.
+# env:
+#   RUST_LOG: info
+
+kits:
+  # What the project needs: tools, hosts, credentials. Relative to this file.
+  - ./kit
+  # Any host but cloud metadata, instead of the allow lists:
+  # - __DOTFILES__/sbx/kits/open
+
+# Values the proxy injects for a credential a kit declares (see ./kit); the
+# sandbox only ever sees a placeholder. A command runs on the host, as you,
+# from a temporary folder, without your environment; `dot sb secret` reads
+# 1Password with the agents' service account (its token in
+# ~/.config/op/agent-service-account-token) and never prompts.
+# secrets:
+#   example:
+#     command: __DOT__ sb secret op://Agents/example/credential
+
+# Hosts each credential may be sent to (merged into ~/.config/sbx/credentials.yaml).
+# bindings:
+#   example:
+#     apiKey:
+#       domains: [api.example.com]

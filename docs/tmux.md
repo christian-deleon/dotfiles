@@ -69,7 +69,7 @@ At the top, on one line:
 - **Left:** the current session's windows; the current one is blue. A yellow
   **●** after a window name means an agent there finished its turn and is
   waiting on you. It clears when you go to that window.
-  A window an agent labeled with `wto title` shows that label instead of its
+  A window an agent labeled with `dot agent title` shows that label instead of its
   branch name.
 - **Right:** every session, the current one highlighted in blue, then
   `COPY`, `PREFIX` or `ZOOM` when one applies, then the host name.

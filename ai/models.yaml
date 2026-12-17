@@ -1,16 +1,16 @@
 # Model and effort for each job, per harness. Agents that set `job:` in
-# ai/agents/*.md run on their job's entry, and `wto new -j <job>` starts a
+# ai/agents/*.md run on their job's entry, and `dot wt new -j <job>` starts a
 # session on it. Skills name jobs, never models.
 #
 # effort is the harness's reasoning level; OpenCode gets it as the model
 # variant, so it must be one the provider declares in opencode.json.tpl.
 # Omit it to use the model's default. Antigravity agents take only a model
 # tier (inherit, flash_lite, flash, pro), so agent rendering drops effort;
-# wto new -j passes effort to `agy --effort` and optional `cli_model` (an id
+# dot wt new -j passes effort to `agy --effort` and optional `cli_model` (an id
 # from `agy models`) to `agy --model`.
 #
 # A profile's `models:` block takes the same shape and replaces an entry for
-# one job and harness on that machine. Run `dot update` after editing.
+# one job and harness on that machine. Run `dot self update` after editing.
 
 plan:
   claude: { model: opus, effort: xhigh }

@@ -1,0 +1,28 @@
+#!/bin/bash
+# dot: run the Python CLI in cli/ from the checkout this file lives in. The
+# environment is (re)built with uv on first run and whenever the lock changes.
+# Runs under macOS's bash 3.2.
+set -e
+
+src=${BASH_SOURCE[0]}
+while [ -L "$src" ]; do
+    dir=$(cd -P "$(dirname "$src")" && pwd)
+    src=$(readlink "$src")
+    case $src in /*) ;; *) src=$dir/$src ;; esac
+done
+DOTFILES_DIR=$(cd -P "$(dirname "$src")/.." && pwd)
+export DOTFILES_DIR
+
+cli=$DOTFILES_DIR/cli
+venv=$cli/.venv
+stamp=$venv/.dot-synced
+if [ ! -x "$venv/bin/dot" ] || [ ! -f "$stamp" ] ||
+    [ "$cli/uv.lock" -nt "$stamp" ] || [ "$cli/pyproject.toml" -nt "$stamp" ]; then
+    # shellcheck source=../scripts/bootstrap-uv.sh
+    . "$DOTFILES_DIR/scripts/bootstrap-uv.sh"
+    ensure_uv
+    # --inexact keeps a worktree's dev tools; production never installs them.
+    uv sync --project "$cli" --locked --no-dev --inexact --quiet >&2
+    touch "$stamp"
+fi
+exec "$venv/bin/dot" "$@"

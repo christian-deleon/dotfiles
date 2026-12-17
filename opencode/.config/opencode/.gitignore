@@ -12,7 +12,7 @@ commands/
 skills
 skills/
 
-# Per-env global agent file (managed by `dot agent env`, not tracked)
+# Per-env global agent file (managed by `dot ai env`, not tracked)
 AGENTS.md
 
 # Background service password (written by OpenCode 2)

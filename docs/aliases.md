@@ -192,12 +192,23 @@ Kubernetes development workflow tool shortcuts.
 
 ## Worktree sessions
 
-Shortcuts for [`wto`](functions.md#wto-command) across a project's worktrees; `wtc`, `wta`, `wtaa` and `wtx` are functions, see [functions.md](functions.md).
+Shortcuts for `dot wt` across a project's worktrees; `wtc`, `wta`, `wtaa` and `wtx` are functions, see [functions.md](functions.md).
 
-- `wte <cmd> [args...]` - Run a command in every worktree (`wto each --`), e.g. `wte git status -s`
-- `wtr [<name>...]` - Rebase this worktree, or the named ones, onto the default branch (`wto rebase`)
-- `wtra` - Rebase every worktree onto the default branch (`wto rebase --all`)
-- `wtran` - Same, and message each moved worktree's agent session (`wto rebase --all --notify`)
+- `wte <cmd> [args...]` - Run a command in every worktree (`dot wt each --`), e.g. `wte git status -s`
+- `wtr [<name>...]` - Rebase this worktree, or the named ones, onto the default branch (`dot wt rebase`)
+- `wtra` - Rebase every worktree onto the default branch (`dot wt rebase --all`)
+- `wtran` - Same, and message each moved worktree's agent session (`dot wt rebase --all --notify`)
+
+---
+
+## Sandboxes
+
+Shortcuts for `dot sb` in the current project; see [sandbox.md](sandbox.md).
+
+- `sbu` - Create or start the project's sandbox (`dot sb up`)
+- `sba [<harness>] [-- args...]` - Run an agent harness in the sandbox, in this folder (`dot sb agent`)
+- `sbs` - Open a shell in the sandbox, in this folder (`dot sb sh`)
+- `sbr` - Stop and start the sandbox (`dot sb restart`)
 
 ---
 
@@ -250,7 +261,7 @@ Shortcuts for [`wto`](functions.md#wto-command) across a project's worktrees; `w
 
 ## Dotfiles
 
-- `dot help [query]` — Interactive fzf explorer for all functions and aliases — see [functions.md](functions.md#dotfiles)
+- `dot self aliases [query]` — Interactive fzf explorer for all functions and aliases — see [functions.md](functions.md#dotfiles)
 
 ---
 

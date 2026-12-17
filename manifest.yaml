@@ -2,7 +2,7 @@
 # Schema reference: docs/manifest.md
 #
 # Each top-level key is an item name. The installer reads this file to:
-#   1. Discover what items exist (`dot install <name>`, picker, profiles)
+#   1. Discover what items exist (`dot self install <name>`, picker, profiles)
 #   2. Decide how to install (binary install, stow config, handler function)
 #   3. Decide whether it's eligible on the current host (`requires:` predicates)
 #
@@ -386,7 +386,7 @@ ripgrep:
     command: rg
 
 sbx:
-  description: Docker Sandboxes CLI; runs wto agent sessions in a microVM per project (docs/sandbox.md)
+  description: Docker Sandboxes CLI; dot sb runs agent sessions in a microVM per project (docs/sandbox.md)
   install:
     arch: docker-sbx
     brew: docker/tap/sbx
@@ -487,10 +487,12 @@ windows-terminal:
     handler: install_windows_terminal_config
   requires: [wsl]
 
-# On Linux, ensure_yq (scripts/lib/pkg.sh) installs Go yq from its release
-# before this file can be read, so the item needs no release entry.
 yq:
   description: YAML processor
   install:
     arch: yq
     brew: yq
+    release:
+      repo: mikefarah/yq
+      asset: yq_{os}_{arch}
+      arch: {x86_64: amd64, aarch64: arm64}

@@ -47,5 +47,5 @@ not a failure. With no progress, or far past the estimate, stop and report.
 
 ## tmux
 
-Inside tmux, label your window with `wto title <a few words>` once the task
+Inside tmux, label your window with `dot agent title <a few words>` once the task
 is clear, and again when it changes. Never use `tmux rename-window`.

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Ollama handler — referenced from manifest.yaml.
-# Sourced by scripts/lib.sh. Uses helpers: _info, _success, _warn, note_change.
+# Run by scripts/handler-run.sh. Uses helpers from scripts/handler-lib.sh: _info, _success, _warn, note_change.
 #
 # ollama.service is a system unit, so the tracked files are copied into /etc
 # (a symlink into $HOME would break if the repo moves, and system units should

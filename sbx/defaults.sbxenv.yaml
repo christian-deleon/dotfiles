@@ -1,0 +1,39 @@
+# What every dot sandbox is made of. dot passes this file first, then your
+# private agent-files/sandbox/defaults.sbxenv.yaml, then the project's
+# agent-files/projects/<name>/sandbox/sbxenv.yaml; sbx deep-merges them.
+schemaVersion: "1"
+agent: shell
+args:
+  root:
+    required: true
+    description: The project folder; a bare layout keeps every worktree inside it
+  export:
+    required: true
+    description: dot's read-only export of the dotfiles and the rendered harness homes
+  bridgePort:
+    default: "47787"
+    description: The host bridge's port, the one host port the guest may reach
+workspace: ${{ env.args.root }}
+additionalWorkspaces:
+  # Writable, these would let an agent set config or hooks that run on the host.
+  - path: ${{ env.args.root }}/.git/config
+    readOnly: true
+  - path: ${{ env.args.root }}/.git/hooks
+    readOnly: true
+  # Claims change only through the host bridge.
+  - path: ${{ env.args.root }}/.git/orchestrate/claims
+    readOnly: true
+  - path: ${{ env.args.export }}
+    readOnly: true
+kits:
+  - source: ./kits/dotfiles
+    args:
+      export: ${{ env.args.export }}
+      bridgePort: ${{ env.args.bridgePort }}
+  - ./kits/opencode
+  - docker.io/sbx/claude-mixin
+  - docker.io/sbx/grok-mixin
+  - docker.io/sbx/antigravity-mixin
+sandboxOptions:
+  # The harness skills come from the export; sbx's shared store would cover them.
+  skills: "off"

@@ -1,5 +1,5 @@
 # Parse functions.d fragments and .aliases into tab-separated records for
-# `dot help` and scripts/check-descriptions.sh. Each consumer applies its own
+# `dot self aliases` and scripts/check-descriptions.sh. Each consumer applies its own
 # rules; the two views differ on purpose and both are kept as they were.
 #
 #   awk -f descriptions.awk kind=fn functions.d/*.sh kind=alias .aliases
@@ -85,7 +85,7 @@ kind == "alias" {
         c_comment = ""; c_multi = 0; c_prev_comment = 0
     }
 
-    # dot help view: a body runs from the header to a line that is exactly `}`.
+    # dot self aliases view: a body runs from the header to a line that is exactly `}`.
     if (h_in_body) {
         if ($0 == "}") {
             printf "func\t%s\t%s\t%s\t%s\n", h_name, category, h_desc, h_body

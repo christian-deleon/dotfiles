@@ -37,14 +37,14 @@ From the project root (walk up from cwd to the git root if needed), look for wha
 | Rules | `.claude/rules/**/*.md`, project rules dirs the repo already uses |
 | Project skills | `.claude/skills/**`, `.agents/skills/**`, or other skill dirs the project documents |
 | Tool config | `opencode.json` / `.opencode/` instructions, Cursor/Codex rule files if present and in use |
-| Private overlay | Symlinked `AGENTS.md` managed by `dot agent` (canonical content may live under `~/.dotfiles/agent-files/projects/<name>/`) |
+| Private overlay | Symlinked `AGENTS.md` managed by `dot project` (canonical content may live under `~/.dotfiles/agent-files/projects/<name>/`) |
 
 Edit the **canonical** file: if `AGENTS.md` is a symlink, write through to (or open) its target — do not replace a managed symlink with a plain file unless the user asks.
 
 Prefer the project's established pattern:
 
 - Checked-in `AGENTS.md` when the team commits agent context
-- `dot agent` overlays when the project deliberately keeps agent files out of git
+- `dot project` overlays when the project deliberately keeps agent files out of git
 - Do not invent a new layout when one already exists
 
 ### Global surfaces (this user's stack)
@@ -54,7 +54,7 @@ Prefer the project's established pattern:
 | Shared skills | `~/.dotfiles/ai/skills/<name>/` | Each harness's skills dir (`~/.grok/skills/`, `~/.config/opencode/skills/`, `~/.claude/skills/`) — those are symlinks/install targets |
 | Shared rules | `~/.dotfiles/ai/rules/` | Same: edit source, not install copies |
 | Shared agents / MCP | `~/.dotfiles/ai/agents/`, `~/.dotfiles/ai/mcp-servers.json.tpl` | Generated or symlinked tool configs |
-| Env-level AGENTS | `dot agent env` → `~/.dotfiles/agent-files/env/<name>/AGENTS.md` | Unmanaged copies at tool entrypoints if they are symlinks into that tree |
+| Env-level AGENTS | `dot ai env` → `~/.dotfiles/agent-files/env/<name>/AGENTS.md` | Unmanaged copies at tool entrypoints if they are symlinks into that tree |
 
 If the session is **inside** a dotfiles worktree, project and global can overlap — still classify each finding: repo architecture docs vs shared AI skills vs personal env context.
 
@@ -67,7 +67,7 @@ Load these when applying a finding — they are separate skills in the catalog, 
 | Fix an **existing global** skill | `skill-review` |
 | Author new global skill / rule / agent / command / MCP | `agent-files` |
 | Project-only instruction file | Edit the project's surface directly (no need for `agent-files` unless creating a *global* artifact) |
-| Untracked project AGENTS managed out-of-repo | `dot agent` (`dot agent link`, etc.) |
+| Untracked project AGENTS managed out-of-repo | `dot project` (`dot project link`, etc.) |
 
 ## When to invoke
 
@@ -119,7 +119,7 @@ If `$ARGUMENTS` is set, only collect findings in that scope.
 | **Global skill fix** | Global | Existing skill under `~/.dotfiles/ai/skills/<name>/` via `skill-review` discipline |
 | **New global skill** | Global | `agent-files` |
 | **Global rule** | Global | `~/.dotfiles/ai/rules/...` — short, always-on only |
-| **Env AGENTS** | Global (machine) | `dot agent env` content |
+| **Env AGENTS** | Global (machine) | `dot ai env` content |
 | **Model error** | — | No edit — skill/file already correct; model ignored it |
 | **One-off / skip** | — | No edit |
 
@@ -159,10 +159,10 @@ Empty table → "Nothing durable to capture" and stop. That is success.
 
 | Class | How |
 |---|---|
-| Project instructions / rules / skills | Edit the project's canonical path; preserve symlink targets for `dot agent`-managed files |
+| Project instructions / rules / skills | Edit the project's canonical path; preserve symlink targets for `dot project`-managed files |
 | Global skill fix | Follow `skill-review` (minimal edit, `ai/skills/` in a dotfiles worktree only) |
 | New global skill / rule / agent / MCP | Follow `agent-files` |
-| Env / private project overlay | Update canonical overlay; use `dot agent link` / `dot agent env link` when setup is missing |
+| Env / private project overlay | Update canonical overlay; use `dot project link` / `dot ai env link` when setup is missing |
 | Model error / skip | Report only |
 
 **Batching:** multiple accepted items OK if each has a clear preview. Smallest change that captures the lesson.
@@ -173,9 +173,9 @@ Empty table → "Nothing durable to capture" and stop. That is success.
 |---|---|
 | Project file already in the repo | Done; user commits if they want |
 | Global body-only skill/rule (already symlinked) | Live; no install |
-| **New** global skill/rule/agent path | Remind: `dot update` |
+| **New** global skill/rule/agent path | Remind: `dot self update` |
 | Global skill **description** change | Restart session so catalogs reload |
-| MCP template | `dot mcp-regen` |
+| MCP template | `dot ai mcp` |
 
 Commit by the `git-flow` rule.
 
@@ -188,7 +188,7 @@ Commit by the `git-flow` rule.
 | Named global skill was wrong | Global skill fix (`skill-review` rules) |
 | Explained a multi-step personal workflow | New or extended **global** skill |
 | Explained this product's domain / deploy path | **Project** instructions |
-| "On this locked-down machine…" | Env AGENTS via `dot agent env` |
+| "On this locked-down machine…" | Env AGENTS via `dot ai env` |
 | Skill/file said the right thing; model ignored it | Model error — no edit |
 | Mild one-time preference | Skip or ask |
 

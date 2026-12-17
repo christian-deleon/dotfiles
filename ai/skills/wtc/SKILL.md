@@ -1,6 +1,6 @@
 ---
 name: wtc
-description: Spawn sibling tmux+worktree agent(s) with `wto new` when the user explicitly approves (slash /wtc, "wtc that", "spawn a fix agent", "one for each", …). When this skill runs, spawn yourself — never tell the user a command to re-run. Without approval, only suggest /wtc lines.
+description: Spawn sibling tmux+worktree agent(s) with `dot wt new` when the user explicitly approves (slash /wtc, "wtc that", "spawn a fix agent", "one for each", …). When this skill runs, spawn yourself — never tell the user a command to re-run. Without approval, only suggest /wtc lines.
 argument-hint: "[branch] [message…] | each: … | (empty = from context)"
 user-invocable: true
 ---
@@ -8,17 +8,17 @@ user-invocable: true
 # /wtc — spawn a parallel fix agent
 
 `/wtc` hands a bug or task to a fresh agent in a new worktree + tmux window. You
-run `wto new`, the program behind the user's `wtc` shortcut: it creates a
+run `dot wt new`, the program behind the user's `wtc` shortcut: it creates a
 worktree in a new codename folder on the branch you name, opens the `tav` layout, and launches `$AI_TOOL` with an
 initial prompt. It is on `PATH` in every shell; nothing needs sourcing.
 
-`wto new` leaves the user's focus where it is. Never pass `--switch`; the user's
+`dot wt new` leaves the user's focus where it is. Never pass `--switch`; the user's
 own `wtc` jumps by default because a person typing it wants that.
 
 **Two ways this gets used:**
 
 1. **User runs `/wtc`** (or says "wtc that" / "spawn a fix agent" / "one worktree
-   for each") — this skill is active. **You spawn.** Run `wto new …` via the
+   for each") — this skill is active. **You spawn.** Run `dot wt new …` via the
    shell tool yourself. That **is** approval for this turn. Do **not** reply with
    a `/wtc …` line, a shell command, or "here's what to run" for the user to
    copy — they already invoked the skill; your job is to execute.
@@ -42,7 +42,7 @@ executing** — that is always wrong.
 
 `$ARGUMENTS` is freeform text after `/wtc`. That text **is** the message seed
 (plus optional branch). There is no separate flag in the slash command — you
-build the handoff from args + conversation and pass it to `wto new`.
+build the handoff from args + conversation and pass it to `dot wt new`.
 
 | What you type | What happens |
 |---|---|
@@ -60,7 +60,7 @@ When the task comes from a tracker issue, put its number after the type
 (`fix/142-auth-null-session`); that shows which issues already have a session.
 The folder gets a generated name; the window shows the branch.
 
-Optional base branch is rare; only pass `wto new`'s second positional base if
+Optional base branch is rare; only pass `dot wt new`'s second positional base if
 the user named one explicitly (e.g. `/wtc hotfix/login production …` for a
 single spawn).
 
@@ -74,7 +74,7 @@ worktree for each", "spawn all of these", or a multi-item list in `$ARGUMENTS`:
 2. For **each** task, invent a distinct branch (`fix/…` / `feat/…`) and a full
    self-contained prompt (same template as single spawn). Do not put all
    four bugs into one prompt.
-3. Run `wto new` **once per task**, sequentially. Focus never moves; the user
+3. Run `dot wt new` **once per task**, sequentially. Focus never moves; the user
    stays on their current window the whole time.
 4. Report a compact table: branch → window → one-line task.
 
@@ -107,7 +107,7 @@ Each child gets a self-contained prompt with **no** access to this conversation:
   owner's own work. Before starting, check that the branch is pushed and that an
   open issue names it. Offer once to file the missing issue (through the `issue`
   skill, assigned as the profile says) and to push the branch.
-- Use `wto claim` for shared resources the project profile names.
+- Use `dot agent claim` for shared resources the project profile names.
 
 ## How to work
 Follow the `plan-implement-review` skill:
@@ -129,15 +129,15 @@ unknowns ("suspected — not confirmed") rather than guessing.
 
 - Cwd must be inside the target git repo (project is resolved from cwd).
 - `$AI_TOOL` / `$AI_TOOL_RESUME` must be set, in the environment or in
-  `~/.localrc` (else `wto new` errors — tell the user to run `dot ai-tool`).
+  `~/.localrc` (else `dot wt new` errors — tell the user to run `dot ai tool`).
 
-### 3. Run `wto new` yourself (once, or once per task)
+### 3. Run `dot wt new` yourself (once, or once per task)
 
 **Execute in the shell tool.** Do not dry-run. Do not re-confirm. Do not paste
 the command (or a `/wtc …` re-invoke) into chat for the user to run — you run it.
 
 Write the handoff to a file and pass it with `-f`, so no quoting can break it
-(`-p '<text>'` works for a short one). `wto new` reads the file and leaves it.
+(`-p '<text>'` works for a short one). `dot wt new` reads the file and leaves it.
 
 **Single:**
 
@@ -146,22 +146,22 @@ handoff=$(mktemp)
 cat >"$handoff" <<'EOF'
 <full child prompt>
 EOF
-wto new -j implement -f "$handoff" '<branch>'
+dot wt new -j implement -f "$handoff" '<branch>'
 rm -f "$handoff"
 ```
 
-**Multi** — one `wto new` per item, each with its own branch and handoff file:
+**Multi** — one `dot wt new` per item, each with its own branch and handoff file:
 
 ```bash
-wto new -j small -f "$handoff_one" 'fix/slug-one'
-wto new -j implement -f "$handoff_two" 'fix/slug-two'
+dot wt new -j small -f "$handoff_one" 'fix/slug-one'
+dot wt new -j implement -f "$handoff_two" 'fix/slug-two'
 # …
 ```
 
 **Job.** Pick it from the task as described; do not read code to decide.
-`wto new -j <job>` takes the job's model and effort for the harness in
+`dot wt new -j <job>` takes the job's model and effort for the harness in
 `$AI_TOOL`. A model the user names wins: pass it with `-m` (and `-e`), which
-override the job. The project profile's `Models:` line (`wto profile`, when
+override the job. The project profile's `Models:` line (`dot project profile`, when
 present) can rule a job out or name a model.
 
 | The task as described | Job | Plan |
@@ -171,18 +171,18 @@ present) can rule a job out or name a model.
 | Unknown cause, several parts of the system, or risky (migrations, concurrency, security) | `-j implement` | The `planner` first |
 
 OpenCode sessions start on their configured default whatever the job; say so.
-Its subagents still run on their own jobs' models. `wto new` saves the choice
+Its subagents still run on their own jobs' models. `dot wt new` saves the choice
 for the worktree, so a reopened session keeps it.
 
 Notes:
 
 - A handoff is required whenever there is a task description (almost always).
-- `wto new` creates a real worktree + branch and a new tmux window, and does
+- `dot wt new` creates a real worktree + branch and a new tmux window, and does
   **not** switch the client to it.
 
 ### 4. Report back (after the spawn actually ran)
 
-Only after `wto new` has succeeded (or failed) in the shell, briefly list each spawn:
+Only after `dot wt new` has succeeded (or failed) in the shell, briefly list each spawn:
 
 - Branch and worktree folder
 - Tmux `session:window` (created; focus stayed put)
@@ -195,7 +195,7 @@ window picker, etc.).
 
 ## Ownership after spawn
 
-**Once `wto new` successfully creates a worktree + agent for a task, that task is no
+**Once `dot wt new` successfully creates a worktree + agent for a task, that task is no
 longer this session's problem.** Parallel agents own their items end-to-end
 (implement, verify, residual report). The parent only owns work still on **this**
 branch / worktree.
@@ -209,7 +209,7 @@ branch / worktree.
 Exceptions — only when the user **explicitly** asks this session to: resume the
 child's task, check that agent, merge that branch, or re-own the issue.
 
-Reopening a dormant worktree's window is `wto open <branch or folder>` (it continues
+Reopening a dormant worktree's window is `dot wt open <branch or folder>` (it continues
 that session's conversation); it needs the same approval as a new spawn.
 
 Spawning is a clean cut: the full handoff goes out; accountability does not stay
@@ -272,5 +272,5 @@ above — never answer an active `/wtc` with another suggestion block.
 - Spawn without a handoff when you have conversation context to hand off.
 - Keep working a child's task, or report child residuals as this session's
   unfinished work, unless the user re-assigns it here.
-- Clean up worktrees afterward unless asked (`wto close` is a separate explicit
+- Clean up worktrees afterward unless asked (`dot wt close` is a separate explicit
   action).

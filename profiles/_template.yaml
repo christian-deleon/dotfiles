@@ -18,7 +18,7 @@ name: example
 description: One-line summary of this profile's purpose
 
 # Host predicates that must all pass for this profile to appear in the picker.
-# Available predicates (defined in scripts/predicates.sh):
+# Available predicates (host facts in cli/src/dotcli/engine/host.py):
 #   linux, darwin, wsl, amazonlinux, omarchy, hyprland, fprintd
 # Leave empty (or omit) to make the profile compatible everywhere.
 requires: []

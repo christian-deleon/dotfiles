@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Record the agent session's state on its tmux pane for `wto ls` / `wto send`.
+# Record the agent session's state on its tmux pane for `dot wt ls` / `dot agent send`.
 # Usage: session_state.sh <starting|working|idle|blocked|exited>
-# Registered for Grok by dotfiles.json, for Claude by ensure_claude_settings and
-# for Antigravity by ensure_antigravity_hooks.
+# Registered for Grok by dotfiles.json, for Claude by dotcli.ai.claude and
+# for Antigravity by dotcli.ai.antigravity.
 # Must stay silent: Claude adds a hook's stdout to the model's context on some
 # events. Always exits 0 so a tmux hiccup never blocks the agent.
 

@@ -31,8 +31,7 @@ sync_lumos_config() {
     [[ -f "$cfg" ]] || return 0
 
     local lib_so="$HOME/.local/lib/lumos/lumos.so"
-    local bin_so
-    bin_so="$(release_bin_dir)/lumos.so"
+    local bin_so="${DOTFILES_BIN_DIR:-$HOME/.local/bin}/lumos.so"
 
     local so=""
     if [[ -f "$lib_so" ]]; then

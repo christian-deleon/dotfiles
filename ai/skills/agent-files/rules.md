@@ -8,21 +8,21 @@ The two common failure modes are opposite: a technology procedure pasted into a 
 
 | Source path | Grok | OpenCode | Claude Code | Antigravity |
 |---|---|---|---|---|
-| `~/.grok/AGENTS.md` | yes (`dot agent env`) | no | no | no |
+| `~/.grok/AGENTS.md` | yes (`dot ai env`) | no | no | no |
 | `~/.grok/rules/*.md` | yes (flattened from `ai/rules/**`) | no | no | no |
-| `~/.config/opencode/AGENTS.md` | no | yes (`dot agent env`) | no | no |
+| `~/.config/opencode/AGENTS.md` | no | yes (`dot ai env`) | no | no |
 | `opencode.json` `instructions: [...]` | no | yes (installer writes `ai/rules/**/*.md` paths) | no | no |
-| `~/.claude/CLAUDE.md` | no | no | yes (`dot agent env`) | no |
+| `~/.claude/CLAUDE.md` | no | no | yes (`dot ai env`) | no |
 | `~/.claude/rules/*.md` | no (compat off) | no | yes (flattened from `ai/rules/**`) | no |
-| `~/.gemini/config/AGENTS.md` | no | no | no | yes (`dot agent env`) |
+| `~/.gemini/config/AGENTS.md` | no | no | no | yes (`dot ai env`) |
 | `~/.gemini/config/rules/*.md` | no | no | no | yes (`always_on` `@`-include stubs) |
 | Project `AGENTS.md` | yes (documents root → start dir) | yes (start dir upward + nested on read/list) | yes (start dir upward + nested on read) | yes (workspace root upward; no subfolders below) |
 
-Claude loads `~/.claude/rules/` files with no `paths:` frontmatter in every session. **Don't author a project `CLAUDE.md`.** If one sits beside `AGENTS.md`, Claude Code reads only the `CLAUDE.md`. Foreign repos may still have them — migrate to `AGENTS.md` (`dot agent` already does this).
+Claude loads `~/.claude/rules/` files with no `paths:` frontmatter in every session. **Don't author a project `CLAUDE.md`.** If one sits beside `AGENTS.md`, Claude Code reads only the `CLAUDE.md`. Foreign repos may still have them — migrate to `AGENTS.md` (`dot project` already does this).
 
 ## What this repo does
 
-`install_ai_grok` and `install_ai_claude` flatten `ai/rules/**/*.md` into `~/.grok/rules/<basename>.md` and `~/.claude/rules/<basename>.md` (Grok scans one level, not `rules/common/`). Basenames must be unique. `install_ai_opencode` lists the same files in `opencode.json` `instructions: [...]` via `generate-opencode-config.sh`. `install_ai_antigravity` writes `trigger: always_on` stubs in `~/.gemini/config/rules/<basename>.md` that `@[label](path)`-include the canonical files in `ai/rules/` (Antigravity skips a rule without a trigger), so body edits are live across all four harnesses and only new or removed files need `dot update`.
+`install_ai_grok` and `install_ai_claude` flatten `ai/rules/**/*.md` into `~/.grok/rules/<basename>.md` and `~/.claude/rules/<basename>.md` (Grok scans one level, not `rules/common/`). Basenames must be unique. `install_ai_opencode` lists the same files in `opencode.json` `instructions: [...]`. `install_ai_antigravity` writes `trigger: always_on` stubs in `~/.gemini/config/rules/<basename>.md` that `@[label](path)`-include the canonical files in `ai/rules/` (Antigravity skips a rule without a trigger), so body edits are live across all four harnesses and only new or removed files need `dot self update`.
 
 ```
 ai/rules/
@@ -109,7 +109,7 @@ Globs and remote URLs (5s timeout) work. The installer already injects `ai/rules
 
 ## Editing rules
 
-Edit `ai/rules/<category>/<name>.md` in a dotfiles worktree. Once it lands, `dot update` makes it live (re-flatten + regenerate OpenCode `instructions` for new files).
+Edit `ai/rules/<category>/<name>.md` in a dotfiles worktree. Once it lands, `dot self update` makes it live (re-flatten + regenerate OpenCode `instructions` for new files).
 
 ## Minimal example
 

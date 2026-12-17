@@ -1,7 +1,7 @@
 # tombstones.yaml — desired-state absences for retired tools / configs.
 #
-# Applied idempotently by apply_tombstones() during `dot update` and
-# `./install.sh` core config. Not a migration ledger: every run re-checks and
+# Applied idempotently during `dot self update` and the core config of
+# `dot self install` (and ./install.sh). Not a migration ledger: every run re-checks and
 # removes residue if still present. Greenfield machines no-op.
 #
 # Prefer this over versioned migration scripts for path cleanup. See
@@ -55,7 +55,7 @@ voxtype:
   xdg_data: [voxtype]
 
 worktrunk:
-  description: Retired worktrunk — wto runs sessions on plain git worktrees
+  description: Retired worktrunk — dot wt runs sessions on plain git worktrees
   xdg_config: [worktrunk]
 
 lumen:

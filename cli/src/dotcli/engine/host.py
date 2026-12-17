@@ -1,0 +1,95 @@
+"""What kind of host this is: the ``requires:`` predicates and the package manager."""
+
+from __future__ import annotations
+
+import functools
+import re
+import shutil
+import sys
+from collections.abc import Callable, Iterable, Mapping
+from pathlib import Path
+
+PROC_VERSION = Path("/proc/version")
+OS_RELEASE = Path("/etc/os-release")
+PAM_DIR = Path("/etc/pam.d")
+PLATFORM = sys.platform
+
+_AMAZON_ID = re.compile(r'^ID="?amzn"?$', re.MULTILINE)
+
+
+def _read(path: Path) -> str:
+    try:
+        return path.read_text(errors="replace")
+    except OSError:
+        return ""
+
+
+def _fprintd() -> bool:
+    if not PAM_DIR.is_dir():
+        return False
+    for entry in PAM_DIR.iterdir():
+        try:
+            if entry.is_file() and b"pam_fprintd.so" in entry.read_bytes():
+                return True
+        except OSError:
+            continue
+    return False
+
+
+DETECTORS: dict[str, Callable[[], bool]] = {
+    "linux": lambda: not PLATFORM.startswith("darwin"),
+    "darwin": lambda: PLATFORM.startswith("darwin"),
+    "wsl": lambda: "microsoft" in _read(PROC_VERSION).lower(),
+    "amazonlinux": lambda: bool(_AMAZON_ID.search(_read(OS_RELEASE))),
+    "omarchy": lambda: (Path.home() / ".local/share/omarchy").is_dir(),
+    "hyprland": lambda: shutil.which("Hyprland") is not None,
+    "fprintd": _fprintd,
+}
+
+
+def detect_pkg_manager(
+    *, platform: str | None = None, which: Callable[[str], str | None] = shutil.which
+) -> str:
+    """brew, arch, apt, dnf or unknown."""
+    if (platform or PLATFORM).startswith("darwin"):
+        return "brew"
+    for command, manager in (("pacman", "arch"), ("apt-get", "apt"), ("dnf", "dnf")):
+        if which(command):
+            return manager
+    return "unknown"
+
+
+class Host:
+    """Predicate answers, each detected once.
+
+    ``facts`` fixes the answers instead (any predicate it leaves out is false), for
+    planning on behalf of another host and for tests.
+    """
+
+    def __init__(
+        self, facts: Mapping[str, bool] | None = None, pkg_manager: str | None = None
+    ) -> None:
+        self._fixed = facts is not None
+        self._memo: dict[str, bool] = dict(facts or {})
+        self._pkg_manager = pkg_manager
+
+    def has(self, predicate: str) -> bool:
+        """Unknown predicates are not met; the loaders reject them in the YAML."""
+        if predicate not in self._memo:
+            detect = DETECTORS.get(predicate)
+            self._memo[predicate] = bool(detect and not self._fixed and detect())
+        return self._memo[predicate]
+
+    def requires_met(self, predicates: Iterable[str]) -> bool:
+        return all(self.has(p) for p in predicates)
+
+    @property
+    def pkg_manager(self) -> str:
+        if self._pkg_manager is None:
+            self._pkg_manager = detect_pkg_manager()
+        return self._pkg_manager
+
+
+@functools.cache
+def current() -> Host:
+    return Host()

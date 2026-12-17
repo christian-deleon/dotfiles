@@ -1,0 +1,51 @@
+# syntax=docker/sandbox-kit:3
+# The __NAME__ project's kit, layered onto its sandbox at creation. It can
+# install tools, allow hosts and declare credentials; it cannot mount host files
+# or read your secrets. `sbx kit inspect <this folder>` checks it.
+# Spec: https://docs.docker.com/ai/sandboxes/customize/
+schemaVersion: "3"
+kind: mixin
+displayName: __NAME__
+description: The tools, hosts and credentials the __NAME__ project needs.
+version: "0.1.0"
+provides: ["__NAME__-project"]
+capabilities:
+  # One network-policy per kit: keep every host in these two lists.
+  - type: com.docker.sandbox/network-policy@2
+    config:
+      install:
+        # Hosts the install steps download from, e.g. "github.com:443".
+        allow: []
+      runtime:
+        # Hosts the agents may reach, e.g. "index.crates.io:443".
+        # `dot sb policy` lists what was refused.
+        allow: []
+  # The `example` secret in sbxenv.yaml: the variable the sandbox sees, and
+  # where and how the proxy puts the real value.
+  # - type: com.docker.sandbox/credential@1
+  #   config:
+  #     service: example
+  #     phase: runtime
+  #     apiKey:
+  #       name: EXAMPLE_TOKEN
+  #       proxyManaged: true
+  #       inject:
+  #         - domain: api.example.com
+  #           header: Authorization
+  #           format: "Bearer %s"
+  # Tools: install runs once at creation (user "1000" is the agent), startup
+  # as root on every start.
+  # - type: com.docker.sandbox/lifecycle@1
+  #   config:
+  #     install:
+  #       - description: just, for the project's recipes
+  #         user: "1000"
+  #         command: |
+  #           set -e
+  #           mkdir -p "$HOME/.local/bin"
+  #           curl -fsSL https://github.com/casey/just/releases/download/1.59.0/just-1.59.0-x86_64-unknown-linux-musl.tar.gz \
+  #             | tar -xz -C "$HOME/.local/bin" just
+  #     startup:
+  #       - description: /dev/kmsg for k3s
+  #         user: "0"
+  #         command: "[ -e /dev/kmsg ] || mknod /dev/kmsg c 1 11"

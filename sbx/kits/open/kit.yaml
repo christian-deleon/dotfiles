@@ -1,13 +1,12 @@
 # syntax=docker/sandbox-kit:3
-# The open tier: any host, except the cloud metadata address. Put your own
-# never-from-an-agent hosts in WTO_SANDBOX_DENY (docs/sandbox.md); deny always
-# beats allow.
+# Lets a sandbox reach any host except the cloud metadata address. A project
+# opts in by listing this kit in its sbxenv.yaml; deny always beats allow.
 schemaVersion: "3"
 kind: mixin
-displayName: Open tier
+displayName: Open network
 description: Lets the sandbox reach any host but the cloud metadata address.
-version: "1.0.0"
-provides: ["tier-open"]
+version: "2.0.0"
+provides: ["open-network"]
 capabilities:
   - type: com.docker.sandbox/network-policy@2
     config:

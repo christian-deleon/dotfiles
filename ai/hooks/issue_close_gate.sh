@@ -3,8 +3,8 @@
 # issue number (fix/142-retry-backoff) and whose own commits are now in the
 # default branch may not end a turn while that issue is still open on the
 # tracker; the closeout skill's "Close the issue" step is what clears it.
-# Registered for Claude by ensure_claude_settings, for Grok by dotfiles.json and
-# for Antigravity by ensure_antigravity_hooks, which blocks a stop with
+# Registered for Claude by dotcli.ai.claude, for Grok by dotfiles.json and
+# for Antigravity by dotcli.ai.antigravity, which blocks a stop with
 # decision "continue" instead of "block".
 #
 # Blocks at most once per stop: a stop the gate already bounced
@@ -35,7 +35,7 @@ branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null) || exit 0
 [[ ${branch##*/} =~ ^([0-9]+)(-|$) ]] || exit 0
 issue=${BASH_REMATCH[1]}
 
-# Same directory `wto dir` prints. A saved draft means the owner is reviewing
+# Same directory `dot project dir` prints. A saved draft means the owner is reviewing
 # the closing comment, so the session may wait. The closed stamp keeps a
 # merged branch from asking the tracker again on every later turn.
 common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0

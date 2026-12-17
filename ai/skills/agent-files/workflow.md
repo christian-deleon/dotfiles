@@ -4,7 +4,7 @@ Authoring an AI agent file in this repo follows the same shape regardless of art
 
 1. Edit the source under `ai/` in a dotfiles worktree.
 2. Validate locally (syntax check, frontmatter check).
-3. Land it on `origin/main`; `dot update` then makes it live (pull, plus re-links for new skills/agents/hooks/rules).
+3. Land it on `origin/main`; `dot self update` then makes it live (pull, plus re-links for new skills/agents/hooks/rules).
 4. Test in each harness the machine has (restart the session if you changed a skill description so catalogs reload).
 5. Commit by the `git-flow` rule.
 
@@ -20,13 +20,13 @@ Hard rule: source of truth is the dotfiles repo. Never edit the live targets:
 | `~/.grok/agents/<name>.md` | `ai/agents/<name>.md` |
 | `~/.grok/hooks/<script>` | `ai/hooks/<script>` |
 | `~/.grok/rules/<name>.md` | `ai/rules/<category>/<name>.md` |
-| MCP servers in any harness | `ai/mcp-servers.json.tpl` (roster) or the profile's `mcp:` block, then `dot mcp-regen` |
-| `~/.grok/config.toml` setting for every machine | `grok/.grok/base.toml` then `dot update` |
-| `~/.grok/config.toml` work Bedrock model | `grok/.grok/overlays/<profile>.toml` then `dot update` |
+| MCP servers in any harness | `ai/mcp-servers.json.tpl` (roster) or the profile's `mcp:` block, then `dot ai mcp` |
+| `~/.grok/config.toml` setting for every machine | `grok/.grok/base.toml` then `dot self update` |
+| `~/.grok/config.toml` work Bedrock model | `grok/.grok/overlays/<profile>.toml` then `dot self update` |
 | `~/.config/opencode/skills/<name>/SKILL.md` | same `ai/skills/` source (per-skill symlink) |
-| `~/.config/opencode/opencode.json` (`agent.*` / `instructions`) | the `ai/` source, then `dot update` |
+| `~/.config/opencode/opencode.json` (`agent.*` / `instructions`) | the `ai/` source, then `dot self update` |
 | `~/.config/opencode/opencode.json` `.provider` and `.providers` | `opencode/.config/opencode/opencode.json.tpl` (`BEDROCK_AWS_ACCOUNT_ID` for personal ARNs; `WORK_BEDROCK_API_KEY` or `/connect amazon-bedrock-gov` for work, Responses adapter) |
-| `~/.claude/skills/`, `agents/`, `rules/`, `settings.json` hooks | the `ai/` source (hooks: `ensure_claude_settings`), then `dot update` |
+| `~/.claude/skills/`, `agents/`, `rules/`, `settings.json` hooks | the `ai/` source (hooks: `_HOOKS` in `cli/src/dotcli/ai/claude.py`), then `dot self update` |
 
 Paths here are relative to the worktree root. Never edit production `~/.dotfiles`; see the `boundaries` rule.
 
@@ -61,12 +61,12 @@ If you added inline TOML to the **seed** (rare — live `config.toml` is Grok-ow
 python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' grok/.grok/config.toml
 ```
 
-## Reconcile (`dot update`)
+## Reconcile (`dot self update`)
 
 Body-only edits to already-linked skills/rules/agents are live via symlink. When you add a new skill/agent/hook/rule, or want this machine to match the repo after a pull:
 
 ```bash
-dot update    # pull + install_ai_<h> for each enabled harness
+dot self update    # pull + install_ai_<h> for each enabled harness
 ```
 
 That is the normal path — do not invent extra AI-only install wrappers.
@@ -74,17 +74,18 @@ That is the normal path — do not invent extra AI-only install wrappers.
 MCP roster or profile `mcp:` changes:
 
 ```bash
-dot mcp-regen
+dot ai mcp
 ```
 
-Handlers in `scripts/handlers/ai*.sh` (each is a no-op for a harness the profile doesn't enable):
+Python handlers in `cli/src/dotcli/ai/` (each is a no-op for a harness the profile doesn't enable):
 
 | Handler | Does |
 |---|---|
 | `install_ai_grok` | Links `ai/{skills,agents,hooks}` → `~/.grok/`; flattens `ai/rules/**` → `~/.grok/rules/`; seeds live `config.toml` if missing; merges `grok/.grok/base.toml` and any Grok-only profile overlay; forces `[compat.claude]` off; merges trusted folders; links `pager.toml` |
 | `install_ai_opencode` | Per-skill links in `~/.config/opencode/skills/`; generates JSON agents + instructions + `.provider` / `.providers` from the tpl. Skips until `~/.config/opencode` is stowed |
 | `install_ai_claude` | Per-skill and agent symlinks, flattened rules, `ai/hooks` registrations + blank attribution merged into `settings.json` |
-| `generate_mcp_configs` | Picks servers from the profile `mcp:` block, resolves 1Password refs for those only; writes Grok `[mcp_servers.*]`, OpenCode `mcp.servers`, Claude `mcpServers` |
+| `install_ai_antigravity` | Skill links and rendered agents and rules in `~/.gemini/config/`; the `dotfiles` entry in `hooks.json` |
+| `generate_mcp_configs` | Picks servers from the profile `mcp:` block, resolves 1Password refs for those only; writes Grok `[mcp_servers.*]`, OpenCode `mcp.servers`, Claude and Antigravity `mcpServers` |
 
 ## Test
 
@@ -101,7 +102,7 @@ If a skill doesn't show up, check the harness's skills dir:
 readlink ~/.grok/skills/<name> ~/.config/opencode/skills/<name> ~/.claude/skills/<name>
 ```
 
-Missing symlink → `dot update`. Still missing → the harness isn't in the active profile's `items:`.
+Missing symlink → `dot self update`. Still missing → the harness isn't in the active profile's `items:`.
 
 ## Common multi-step flows
 
@@ -110,14 +111,14 @@ Missing symlink → `dot update`. Still missing → the harness isn't in the act
 1. `mkdir ai/skills/<name>`
 2. Write `SKILL.md` (see [skills.md](skills.md))
 3. Frontmatter must have `name:` and `description:`
-4. Commit (when asked), then `dot update`
+4. Commit (when asked), then `dot self update`
 5. New session so the catalog picks it up. `/<name>` or trigger the description
 
 ### Add a new subagent
 
 1. Write `ai/agents/<name>.md` (see [agents.md](agents.md))
 2. Frontmatter: `name:`, `description:`; `job:` to give it a model per harness from `ai/models.yaml`, or neither to inherit
-3. `dot update` — links (or, with a `job:`, renders) it for Grok and Claude, regenerates OpenCode agent JSON
+3. `dot self update` — links (or, with a `job:`, renders) it for Grok and Claude, regenerates OpenCode agent JSON
 4. `grok inspect` / Claude `/agents`
 
 ### Add a new MCP server
@@ -125,15 +126,15 @@ Missing symlink → `dot update`. Still missing → the harness isn't in the act
 1. Edit `ai/mcp-servers.json.tpl`
 2. `jq .` to validate
 3. Add the name to `mcp.enable` in each profile that should run it
-4. `dot mcp-regen`
+4. `dot ai mcp`
 5. Restart the harnesses. `grok inspect` / `claude mcp list`
 
 ### Add a new hook
 
 1. Write `ai/hooks/<event>_<purpose>.sh` (see [hooks.md](hooks.md))
 2. `bash -n` / `shellcheck`
-3. Register it for Grok (`ai/hooks/dotfiles.json`), Claude (`ensure_claude_settings`) and OpenCode (plugin) as needed
-4. `dot update`
+3. Register it for Grok (`ai/hooks/dotfiles.json`), Claude (`_HOOKS` in `cli/src/dotcli/ai/claude.py`), Antigravity (`ensure_hooks` in `cli/src/dotcli/ai/antigravity.py`) and OpenCode (plugin) as needed
+4. `dot self update`
 5. `/hooks` in each harness; trigger the event
 
 ## Committing changes
@@ -152,13 +153,13 @@ For this skill itself, scope as `feat(ai)` or `docs(ai)`.
 |---|---|---|
 | Skill doesn't trigger | Description too generic or too long | Tighten phrases; stay ~250–350 chars (OpenCode cap 1,024) |
 | Skill not visible in OpenCode | `name:` violates regex or doesn't match the dir | Rename to `^[a-z0-9]+(-[a-z0-9]+)*$` |
-| Skill/MCP missing in one harness only | Harness not in the active profile's `items:` | Add it to the profile, `dot update` |
+| Skill/MCP missing in one harness only | Harness not in the active profile's `items:` | Add it to the profile, `dot self update` |
 | Agent missing in Grok | Filename / `name:` mismatch | Make them match |
-| MCP missing after regen | 1Password not signed in, or hash cache stuck | `op signin`; `FORCE_MCP_REGEN=true` / `dot mcp-regen` |
-| `opencode.json` looks empty | `generate-opencode-config.sh` failed | `bash -x` the script |
+| MCP missing after regen | 1Password not signed in, or hash cache stuck | `op signin`; `FORCE_MCP_REGEN=true` / `dot ai mcp` |
+| `opencode.json` looks empty | `install_ai_opencode` failed | `dot self install opencode` and read its warnings |
 | Grok hook not firing | No entry in `ai/hooks/dotfiles.json`; or script reads snake_case only | Add the entry; read `.toolInput` / `.hookEventName` |
-| Hook fires in Grok only | Not registered for Claude / OpenCode | Add to `ensure_claude_settings` / an OpenCode plugin |
-| Symlink points to nothing | Source deleted | `dot update` (`clean_ai_symlinks` runs first) |
+| Hook fires in Grok only | Not registered for Claude / OpenCode | Add to `_HOOKS` in `cli/src/dotcli/ai/claude.py` / an OpenCode plugin |
+| Symlink points to nothing | Source deleted | `dot self update` (`clean_ai_symlinks` runs first) |
 
 ## When to flag back to the user
 

@@ -8,7 +8,7 @@ user-invocable: true
 # /closeout — finish this worktree's session
 
 The work on this branch is done: planned, implemented, reviewed, tested,
-committed. `/closeout` lands it and leaves the cleanup to the user: `wto close`
+committed. `/closeout` lands it and leaves the cleanup to the user: `dot wt close`
 removes the worktree and its window once the merge is confirmed. This session
 cannot remove its own worktree directly; it is running in it.
 
@@ -26,7 +26,7 @@ judgment that the work is done, and never on a message from another session
 Stop and tell the user at the first one that fails:
 
 1. **On a work branch.** `git symbolic-ref -q --short HEAD` must name a branch
-   other than the default (`wto default`). On a detached HEAD, name the branch
+   other than the default (`dot project default`). On a detached HEAD, name the branch
    first following the `git-flow` rule (profile `New work:` and
    `Branch naming`; file the issue first when that line says so).
 2. **No operation in progress.** No rebase, merge, or cherry-pick (`git status`).
@@ -38,11 +38,11 @@ Stop and tell the user at the first one that fails:
 
 ## 2. Merge, if the project allows it
 
-Read `Merge to main:` in the project profile (`wto profile`):
+Read `Merge to main:` in the project profile (`dot project profile`):
 
 | Profile | Do |
 |---|---|
-| `direct` | Rebase and fast-forward as below; commits are kept, never squashed. Keep the worktree: the user removes it with `wto close`. |
+| `direct` | Rebase and fast-forward as below; commits are kept, never squashed. Keep the worktree: the user removes it with `dot wt close`. |
 | `direct`, and the line says `with push` | The same merge, then push as below. The merge go covers the push. |
 | `review-required` | Do not merge. Point the user at the process the profile names (for example the project's merge-request skill); when the branch carries an issue number, the merge request says `Closes #<n>` so the forge closes it on merge. Stop here; skip steps 3–5. |
 | No profile | Ask once: "Merge this branch into main directly?" Merge only on yes. |
@@ -50,7 +50,7 @@ Read `Merge to main:` in the project profile (`wto profile`):
 With `--no-merge` in `$ARGUMENTS`, skip the merge (the branch was already landed
 some other way) and go on.
 
-**The merge**, with `<default>` from `wto default --refresh` (it fetches origin
+**The merge**, with `<default>` from `dot project default --refresh` (it fetches origin
 and brings the local default branch up to date):
 
 1. `git rebase <default>`. If it conflicts, resolve it here only if the user
@@ -88,7 +88,7 @@ prevents.
    lines. The `issue` skill's privacy rules (step 5) apply.
 3. **Post now, or show it first**, by the `issue` skill's step 6 table. On a
    project that reviews issue text, save the draft to
-   `"$(wto dir)/issue-close/<branch, / as ->.md"`, show it, and wait for the
+   `"$(dot project dir)/issue-close/<branch, / as ->.md"`, show it, and wait for the
    owner's OK; post what they approved, with their edits.
 4. **Comment and close:**
 
@@ -108,7 +108,7 @@ that draft file exists.
 ## 4. Free claims
 
 ```bash
-wto claim free --all
+dot agent claim free --all
 ```
 
 If it prints that a resource was granted to another session, tell the user,
@@ -117,7 +117,7 @@ so they can let that session know it is its turn.
 ## 5. Tell the user how to close it
 
 Say the branch is merged and the window can go. From another window of the
-project: `wto close --merged <branch>`. From this one: `wto close --here --merged`.
+project: `dot wt close --merged <branch>`. From this one: `dot wt close --here --merged`.
 
 ## 6. Stop
 

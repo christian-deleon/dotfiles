@@ -11,7 +11,7 @@ Two inputs decide what runs:
 
 | Harness | Path | Notes |
 |---|---|---|
-| Grok | live `~/.grok/config.toml` `[mcp_servers.*]` | Via `merge-grok-mcp.py`, which also drops those names from `[tools] disabled_mcp_servers` |
+| Grok | live `~/.grok/config.toml` `[mcp_servers.*]` | Spliced in by `grok_toml.merge_config` (`cli/src/dotcli/ai/grok_toml.py`), which also drops those names from `[tools] disabled_mcp_servers` |
 | OpenCode | `~/.config/opencode/opencode.json` `mcp.servers` | Converted shape (see below) |
 | Claude Code | `~/.claude.json` `mcpServers` | Roster names not enabled are removed; hand-added non-roster servers, OAuth, and UI keys stay |
 | Antigravity | `~/.gemini/config/mcp_config.json` `mcpServers` | Same merge as Claude; remote servers as `url` / `headers` |
@@ -54,7 +54,7 @@ Format: a JSON object, one key per server. Author `command` / `args` / `env` / `
 
 ## Generated targets
 
-`dot mcp-regen` forces a run; post_install on `grok` / `opencode` / `claude` runs it too. The hash at `~/.cache/dotfiles/mcp-servers.hash` covers the roster, the profile `mcp:` block, and the enabled harness list; a run is skipped when it matches and every harness still has the servers listed in `~/.cache/dotfiles/<harness>-mcp-servers` (names last written; servers dropped for a missing secret don't count). `FORCE_MCP_REGEN=true` bypasses the cache.
+`dot ai mcp` forces a run; post_install on `grok` / `opencode` / `claude` / `antigravity` runs it too. The hash at `~/.cache/dotfiles/mcp-servers.hash` covers the roster, the profile `mcp:` block, and the enabled harness list; a run is skipped when it matches and every harness still has the servers listed in `~/.cache/dotfiles/<harness>-mcp-servers` (names last written; servers dropped for a missing secret don't count). `FORCE_MCP_REGEN=true` bypasses the cache.
 
 ## Profile `mcp:` block
 
@@ -136,7 +136,7 @@ Any value (in `args`, `env`, or `headers`) can be a 1Password CLI reference:
 op://<vault>/<item>/<field>
 ```
 
-Secrets are pulled at generate time, only for enabled servers, and written as plaintext into the **live** Grok config, OpenCode `opencode.json`, and `~/.claude.json` (mode 600). Never into the tracked seed `grok/.grok/config.toml`. Sign into 1Password before `dot mcp-regen`.
+Secrets are pulled at generate time, only for enabled servers, and written as plaintext into the **live** Grok config, OpenCode `opencode.json`, and `~/.claude.json` (mode 600). Never into the tracked seed `grok/.grok/config.toml`. Sign into 1Password before `dot ai mcp`.
 
 ```json
 "EXAMPLE_API_TOKEN": "op://<vault>/<item>/<field>"
@@ -163,7 +163,7 @@ Servers not enabled are not written. Author the template in the roster shape —
 2. Add the entry (roster shape, `op://` for secrets).
 3. `jq . ai/mcp-servers.json.tpl`.
 4. Add the name to `mcp.enable` in each profile that should run it (or `"default": true` for profile-less machines).
-5. `dot mcp-regen`.
+5. `dot ai mcp`.
 6. Restart the harnesses. `grok inspect` — source should be `config`; `claude mcp list`.
 
 ## Removing or disabling
@@ -173,7 +173,7 @@ Servers not enabled are not written. Author the template in the roster shape —
 
 Machine-class launch differences (work WSL vs personal) go in the profile's `mcp.override`, not in `grok/.grok/overlays/` — overlay MCP tables are ignored with a warning.
 
-Work-only hosts, tenant URLs, and credential commands do not go in the roster or the profile. Put them in `agent-files/env/<name>/mcp.json` (same launch fields: `command`, `args`, `env`, `url`, `headers`, `type`). `dot mcp-regen` deep-merges that file onto the roster when that env is linked into a harness. `env` and `headers` merge key by key; a server the roster does not define is ignored. Keep the secret itself in `~/.localrc` and reference it with a `*_COMMAND`, not a pasted token.
+Work-only hosts, tenant URLs, and credential commands do not go in the roster or the profile. Put them in `agent-files/env/<name>/mcp.json` (same launch fields: `command`, `args`, `env`, `url`, `headers`, `type`). `dot ai mcp` deep-merges that file onto the roster when that env is linked into a harness. `env` and `headers` merge key by key; a server the roster does not define is ignored. Keep the secret itself in `~/.localrc` and reference it with a `*_COMMAND`, not a pasted token.
 
 ## Common patterns
 
@@ -256,11 +256,11 @@ Use absolute mise shims when the server needs a specific Python/uv. Bare `uvx` w
 
 ### Claude Code
 - User-scope servers live in `~/.claude.json` `mcpServers`; stdio entries get `type: "stdio"`.
-- Running sessions rewrite that file; the generator gives up (rerun `dot mcp-regen`) rather than clobber a concurrent write.
+- Running sessions rewrite that file; the generator gives up (rerun `dot ai mcp`) rather than clobber a concurrent write.
 
 ## After authoring
 
 1. `jq . ai/mcp-servers.json.tpl`
-2. `dot mcp-regen`
+2. `dot ai mcp`
 3. Restart the harnesses. `grok inspect` / `claude mcp list` to confirm registration.
-4. If 1Password isn't signed in: `op signin`, then `dot mcp-regen` again.
+4. If 1Password isn't signed in: `op signin`, then `dot ai mcp` again.

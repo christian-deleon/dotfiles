@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stop hook — flag the tmux window when the assistant finishes a turn.
-# Registered for Grok by dotfiles.json, for Claude by ensure_claude_settings and
-# for Antigravity by ensure_antigravity_hooks.
+# Registered for Grok by dotfiles.json, for Claude by dotcli.ai.claude and
+# for Antigravity by dotcli.ai.antigravity.
 
 # shellcheck source=notify_common.sh
 . "${BASH_SOURCE[0]%/*}/notify_common.sh"

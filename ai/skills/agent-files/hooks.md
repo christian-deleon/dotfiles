@@ -8,10 +8,10 @@ The most common AI failure mode is treating hooks as one cross-harness concept. 
 |---|---|---|
 | **Grok Build** | JSON files in `~/.grok/hooks/*.json`, or TOML in `config.toml` | `install_ai_grok` links `ai/hooks/*` → `~/.grok/hooks/`; `ai/hooks/dotfiles.json` registers the scripts |
 | **OpenCode** | **No hooks** — TypeScript plugins | `opencode/.config/opencode/plugins/notify-sound/tui.js` calls `stop_notify.sh` |
-| **Claude Code** | `hooks` in `~/.claude/settings.json` | `ensure_claude_settings` merges `stop_notify.sh`, `notification_notify.sh`, `user_prompt_submit_clear.sh` |
-| **Antigravity CLI** | named entries in `~/.gemini/config/hooks.json` | `ensure_antigravity_hooks` owns the `dotfiles` entry. Events: `SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `PostInvocation`, `Stop` — no prompt-submit, notification or session-end |
+| **Claude Code** | `hooks` in `~/.claude/settings.json` | `ensure_settings` in `cli/src/dotcli/ai/claude.py` merges `stop_notify.sh`, `notification_notify.sh`, `user_prompt_submit_clear.sh` |
+| **Antigravity CLI** | named entries in `~/.gemini/config/hooks.json` | `ensure_hooks` in `cli/src/dotcli/ai/antigravity.py` owns the `dotfiles` entry. Events: `SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `PostInvocation`, `Stop` — no prompt-submit, notification or session-end |
 
-Scripts live once in `ai/hooks/` (`stop_notify.sh`, `notification_notify.sh`, `user_prompt_submit_clear.sh`, `notify_common.sh`, `session_state.sh`, `issue_close_gate.sh`). **Adding a hook means registering it for each harness that should run it** — Grok through an entry in `ai/hooks/dotfiles.json`, Claude through `ensure_claude_settings`, Antigravity through `ensure_antigravity_hooks`, OpenCode only through a plugin. A script file alone registers nothing anywhere.
+Scripts live once in `ai/hooks/` (`stop_notify.sh`, `notification_notify.sh`, `user_prompt_submit_clear.sh`, `notify_common.sh`, `session_state.sh`, `issue_close_gate.sh`). **Adding a hook means registering it for each harness that should run it** — Grok through an entry in `ai/hooks/dotfiles.json`, Claude through `_HOOKS` in `cli/src/dotcli/ai/claude.py`, Antigravity through `ensure_hooks` in `cli/src/dotcli/ai/antigravity.py`, OpenCode only through a plugin. A script file alone registers nothing anywhere.
 
 Grok's payload is camelCase and Claude's is snake_case. A script shared by both must read only fields spelled the same in both (e.g. `cwd`), or read both spellings. Antigravity is camelCase with its own names: `Stop` carries `terminationReason` (`NO_TOOL_CALL` is a normal turn end) and `continuationActive`, and blocks with `{"decision": "continue"}`, not `"block"`. Its `PreToolUse` handlers must print a `decision`.
 
@@ -24,7 +24,7 @@ Grok's payload is camelCase and Claude's is snake_case. A script shared by both 
 | Inject project context at session start | Grok `SessionStart` |
 | Notify on idle / permission wait | Grok `Notification` — use matcher `idle_prompt` or `permission_prompt` (Grok also fires Notification on every turn-end; see existing `notification_notify.sh`) |
 | Keep the agent working until tests pass | Grok `Stop` / `SubagentStop` gate — `{"decision":"block","reason":"…"}` or exit 2 |
-| Same behavior in Claude Code | Same script, registered in `ensure_claude_settings` (snake_case payload) |
+| Same behavior in Claude Code | Same script, registered in `_HOOKS` in `cli/src/dotcli/ai/claude.py` (snake_case payload) |
 | Same behavior in OpenCode | Not hooks. A TypeScript plugin under `opencode/.config/opencode/plugins/` that shells out to the script |
 
 ## Grok hook locations
@@ -181,7 +181,7 @@ Read **both** camelCase and snake_case when the script runs under Grok and Claud
 
 ## Claude Code registration
 
-`ensure_claude_settings` (run by `install_ai_claude`) removes every hook whose command points into `ai/hooks/`, then adds the wanted set, so a renamed script leaves nothing behind and other tools' hooks stay. The set: `Stop` → `stop_notify.sh` + `session_state.sh idle` + `issue_close_gate.sh`, `Notification` (matcher `permission_prompt|elicitation_dialog`) → `notification_notify.sh` + `session_state.sh blocked`, `UserPromptSubmit` → `user_prompt_submit_clear.sh` + `session_state.sh working`, `PreToolUse` (matcher `AskUserQuestion`) → `session_state.sh blocked`, `PostToolUse` → `session_state.sh working`, `SessionStart` → `session_state.sh idle`, `SessionEnd` → `session_state.sh exited`. The Notification matcher skips `idle_prompt`, which would repeat the Stop flag about a minute after each turn. To register another script for Claude, add it to the `$wanted` list there.
+`claude.ensure_settings` (run by `install_ai_claude`) removes every hook whose command points into `ai/hooks/`, then adds the wanted set, so a renamed script leaves nothing behind and other tools' hooks stay. The set: `Stop` → `stop_notify.sh` + `session_state.sh idle` + `issue_close_gate.sh`, `Notification` (matcher `permission_prompt|elicitation_dialog`) → `notification_notify.sh` + `session_state.sh blocked`, `UserPromptSubmit` → `user_prompt_submit_clear.sh` + `session_state.sh working`, `PreToolUse` (matcher `AskUserQuestion`) → `session_state.sh blocked`, `PostToolUse` → `session_state.sh working`, `SessionStart` → `session_state.sh idle`, `SessionEnd` → `session_state.sh exited`. The Notification matcher skips `idle_prompt`, which would repeat the Stop flag about a minute after each turn. To register another script for Claude, add it to `_HOOKS` in `cli/src/dotcli/ai/claude.py`.
 
 ## OpenCode — plugins, not hooks
 
@@ -190,6 +190,6 @@ OpenCode has no hook system. TypeScript plugins subscribe to `tool.execute.befor
 ## After authoring
 
 1. `bash -n` (and `shellcheck` if installed) the script.
-2. Register it for each harness that should run it (see table above), then `dot update`.
+2. Register it for each harness that should run it (see table above), then `dot self update`.
 3. `grok inspect` and `/hooks` (Grok), `/hooks` (Claude) to confirm it loaded.
 4. Trigger the event.

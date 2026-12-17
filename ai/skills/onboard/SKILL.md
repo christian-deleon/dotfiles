@@ -13,7 +13,7 @@ and the rest behave the same in every project until a project says otherwise.
 `/onboard` studies one project and writes down what is different about it: who
 reads its issues, whether work may land on main directly, what its sessions must
 not collide on. The result is the
-project profile, a file of its own that the skills read with `wto profile` when
+project profile, a file of its own that the skills read with `dot project profile` when
 they need it, plus any project-side additions the user approves. It stays out of
 `AGENTS.md`, which every session loads.
 
@@ -32,7 +32,7 @@ A **work** project's files are never changed: everything `/onboard` writes goes
 to `~/.dotfiles/agent-files/projects/<project>/profile.md`, whatever the
 project's `AGENTS.md` is. `<project>` is the project root's name, the
 directory holding the shared git dir (`git rev-parse --git-common-dir`), the
-name `dot agent` uses. Commit it inside the submodule; never push it. The kind
+name `dot project` uses. Commit it inside the submodule; never push it. The kind
 is settled in step 3, so until then plan for both rows that could apply.
 
 For every other kind:
@@ -40,10 +40,10 @@ For every other kind:
 | Finding | Write the profile to |
 |---|---|
 | `AGENTS.md` is tracked in the repo (`git ls-files AGENTS.md`), or the repo has none | `.agents/profile.md` in the repo. It is a change to the project, made the way the project takes changes. |
-| `AGENTS.md` is a symlink into `~/.dotfiles/agent-files/projects/<name>/` (a `dot agent` overlay) | `profile.md` beside the overlay's `AGENTS.md`, never the project. Commit it inside the submodule, which is its own repository; never push it. |
+| `AGENTS.md` is a symlink into `~/.dotfiles/agent-files/projects/<name>/` (a `dot project` overlay) | `profile.md` beside the overlay's `AGENTS.md`, never the project. Commit it inside the submodule, which is its own repository; never push it. |
 | Only a `CLAUDE.md` | Ask before touching anything; the user may want it migrated to `AGENTS.md` first. |
 
-`wto profile --path` shows a profile that already exists. If `wto profile` says
+`dot project profile --path` shows a profile that already exists. If `dot project profile` says
 the profile is still a `## Project profile` section of `AGENTS.md`, move it into
 the file above and delete the section from `AGENTS.md`, as part of the draft the
 user approves.
@@ -62,7 +62,7 @@ user approves.
 - **Shared resources:** what two worktrees could collide on: deploy targets and
   dev clusters, databases, fixed ports, emulators, external accounts. Look at
   deploy recipes, compose files, skaffold, scripts. Also list every claim name
-  the code already uses: `git grep -nE 'hold_claim|require_claim|wto claim
+  the code already uses: `git grep -nE 'hold_claim|require_claim|dot agent claim
   (take|check)'`. A name the code uses but the profile lacks turns that lock
   off without a word.
 - **Tracker:** priority and severity labels, milestones. Once the kind is known
@@ -106,7 +106,7 @@ The profile block:
 - Onboarded: <date>, dotfiles <short sha of ~/.dotfiles HEAD>
 ```
 
-`Shared resources:` is where `wto claim define` reads the claim names: the
+`Shared resources:` is where `dot agent claim define` reads the claim names: the
 real names, comma-separated, up to the first `;`, which starts the gate. Each
 name is one word, with no placeholders: `deploy/api, deploy/web`, never
 `deploy/<service>`. Notes about a resource go after the `;`: a note in
@@ -133,7 +133,7 @@ Then any project-side additions, each with a one-line reason:
 - A gate in the deploy entry point, for example in a just recipe:
 
   ```bash
-  wto claim check deploy/api || { echo "take it first: wto claim take deploy/api" >&2; exit 1; }
+  dot agent claim check deploy/api || { echo "take it first: dot agent claim take deploy/api" >&2; exit 1; }
   ```
 
 - Changes to the project's own skills: a deploy skill that takes and frees its
@@ -148,13 +148,13 @@ have suggested, so the user can raise them by the project's own process.
 
 Show the whole draft and wait.
 
-**When the project was onboarded before** (`wto profile` prints a profile), draft
+**When the project was onboarded before** (`dot project profile` prints a profile), draft
 from scratch as above, as if it were new, then compare the draft with what is in
-place: the profile, the claim names (`wto claim define` prints them), the deploy
+place: the profile, the claim names (`dot agent claim define` prints them), the deploy
 gate, and (unless the kind is `work`)
 the forge's labels against [labels.md](labels.md). If the profile's
 `Onboarded:` line names a dotfiles commit, `git -C ~/.dotfiles log --oneline
-<sha>..HEAD -- ai/skills ai/rules bin/wto` lists what changed in the skills
+<sha>..HEAD -- ai/skills ai/rules cli/src/dotcli` lists what changed in the skills
 since. Show only the differences, each with a one-line reason:
 
 - what the skills now ask for that is missing (a new field, a new

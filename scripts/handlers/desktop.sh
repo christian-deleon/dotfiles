@@ -1,6 +1,6 @@
 #!/bin/bash
 # Hyprland / Omarchy overlay handlers — referenced from manifest.yaml.
-# Sourced by scripts/lib.sh and by the post-update hook. No set -e here.
+# Run by scripts/handler-run.sh and sourced by the post-update hook. No set -e here.
 #
 # ~/.config/hypr and ~/.config/omarchy stay real directories Omarchy owns.
 # This repo only copies personal overlays into them (never directory-stows).

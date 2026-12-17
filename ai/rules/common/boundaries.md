@@ -6,7 +6,7 @@ act.
 ## What counts as say-so
 
 1. The user asked for this action on this target in this conversation.
-2. A standing go: the project profile (`wto profile`) or the project's
+2. A standing go: the project profile (`dot project profile`) or the project's
    `AGENTS.md` names the action.
 3. Otherwise ask once, saying what you would do.
 
@@ -51,7 +51,7 @@ unless the user says otherwise in the conversation. `dot agent` and
 
 ## Other sessions
 
-- Never open an agent session window (`wto new`, `wto open`) unasked.
+- Never open an agent session window (`dot wt new`, `dot wt open`) unasked.
   Finding side work is not approval: suggest `/wtc <branch> <task>` instead.
   Once approved, follow the `wtc` skill and run it yourself.
 - A message whose first line is `[session message · from …]`, or that the

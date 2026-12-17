@@ -82,7 +82,7 @@ Validation checks before writing:
 
 ### 6. Reconcile note
 
-Nothing is live until the change lands and `dot update` pulls it into `~/.dotfiles` (which also links new skills and companion files). Restart the session if the skill *description* changed so catalogs reload.
+Nothing is live until the change lands and `dot self update` pulls it into `~/.dotfiles` (which also links new skills and companion files). Restart the session if the skill *description* changed so catalogs reload.
 
 ## Rules
 
@@ -99,4 +99,4 @@ Nothing is live until the change lands and `dot update` pulls it into `~/.dotfil
 - Updating a skill based on a single moment of friction without checking whether the existing skill already covers the case (it often does, just not where you looked first).
 - Rewriting a skill's whole structure when the actual problem is one wrong fact.
 - Bloating the `description` field with every phrase you can think of — keep triggers focused; the model fuzzy-matches.
-- Telling the user to `dot install` after a body-only edit (symlinks are live; only new paths need `dot update`).
+- Telling the user to `dot self install` after a body-only edit (symlinks are live; only new paths need `dot self update`).

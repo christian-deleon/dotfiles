@@ -110,16 +110,16 @@ run `/next-issue` in each. Other windows show their issue in two places:
 - **Branch.** Branches carry the issue number right after the type
   (`fix/142-retry-backoff`), or after a Jira-style key if the project uses one.
 - **Window label.** A window still on a detached HEAD has no branch yet. It
-  marks its pick with `wto title`, which `wto ls --json` reports as
+  marks its pick with `dot agent title`, which `dot wt ls --json` reports as
   `session.title` (`#142 retry backoff`).
 
-Run `wto ls --json` and look at every worktree other than this one, idle ones
+Run `dot wt ls --json` and look at every worktree other than this one, idle ones
 included. An issue is taken when another worktree's `branch` or
 `session.title` carries its number as a whole token (`142`, not `1420`). Also
 check `git branch --list` for a local branch with that number and no window,
 and mention it rather than treating it as taken.
 
-Work can also be in progress where `wto` cannot see it: on another machine, or
+Work can also be in progress where `dot wt` cannot see it: on another machine, or
 in a session that was closed. An issue is also taken when an open pull or merge
 request closes it, mentions `#<n>` in its title or body, or has a branch
 carrying its number, or when a branch on the remote carries its number:
@@ -250,14 +250,14 @@ the issue, relabel it, comment, or change files until the user says go.
 
 When the user says go on an issue (this one or another they name), claim it:
 
-1. Run `wto ls --json` again. If another window's label or branch now carries
+1. Run `dot wt ls --json` again. If another window's label or branch now carries
    that number, it was claimed while you waited: say which window has it and
    offer the next untaken issue instead. If a window took up a new issue while
    you waited, run the conflict check from step 4 against it too.
 2. Otherwise label this window so other windows skip it:
 
    ```bash
-   wto title "#<n> <few words of the title>"
+   dot agent title "#<n> <few words of the title>"
    ```
 
 Then go straight on to step 6. The go covers it; do not ask again.

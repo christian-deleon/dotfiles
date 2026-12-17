@@ -75,4 +75,4 @@ For this setup, **normal skills are the default**. User-only is the exception.
 
 ## Editing
 
-Same as skills — edit `ai/skills/<name>/SKILL.md`. Body edits live via symlink; new skills need `dot update`.
+Same as skills — edit `ai/skills/<name>/SKILL.md`. Body edits live via symlink; new skills need `dot self update`.
