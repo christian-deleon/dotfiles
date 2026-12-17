@@ -1,7 +1,13 @@
 add_newline = true
 command_timeout = 1000
 scan_timeout = 100
-format = "$username$hostname[${custom.path}$git_branch$git_status]($style)$python$nodejs$terraform$kubernetes$aws$cmd_duration$jobs$character"
+format = "${env_var.SANDBOX_NAME}$username$hostname[${custom.path}$git_branch$git_status]($style)$python$nodejs$terraform$kubernetes$aws$cmd_duration$jobs$character"
+
+# Docker Sandboxes set SANDBOX_NAME in every shell; the host never does. They are
+# microVMs, so the built-in [container] module can't tell.
+[env_var.SANDBOX_NAME]
+format = '[⬡ sbx]($style) '
+style = 'bold yellow'
 
 [character]
 error_symbol = "[✗](bold cyan)"
