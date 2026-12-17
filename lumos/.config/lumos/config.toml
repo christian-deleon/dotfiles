@@ -18,6 +18,7 @@ auto_probe = true  # Background --help probing of typed $PATH commands (opt-in)
 # sudo_toggle = true  # Alt+S toggle leading sudo
 # alias_remind = true  # Print alias tip when a command matches an existing alias
 # typo_fix = true  # Offline command/subcommand typo suggestions (inline preview, post-failure hint, Alt+X)
+smart_enter = true  # Enter adds a new line while the command is unfinished (Ctrl+J always runs it)
 
 [history]
 # enabled = true  # Enable structured history store (lumos.db)
@@ -69,3 +70,6 @@ G = "| grep"
 # toggle_sudo = "Alt+S"  # Toggle leading sudo on the current command
 # expand_line = "Alt+E"  # Expand aliases, dot-paths, and abbreviations in place
 # typo_fix = "Alt+X"  # Accept offline command or subcommand typo fix
+# insert_newline = "Alt+Enter"  # Insert a newline without running the command
+# line_start = ["Home", "Ctrl+A"]  # Move to start of the current line, then of the whole command
+# line_end = "Ctrl+E"  # Move to end of the current line, then of the whole command
