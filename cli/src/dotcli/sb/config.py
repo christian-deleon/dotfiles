@@ -7,7 +7,8 @@
 
 dot reads a few settings of its own from the files' ``args`` defaults, which sbx leaves
 alone when nothing references them: ``disk`` (the Docker disk size at creation),
-``signingKey`` (a 1Password reference to the bot's SSH signing key) and
+``signingKey`` (a 1Password reference to the bot's SSH signing key), ``netbirdSetupKey``
+(a 1Password reference to the setup key the NetBird kit joins with) and
 ``secretEnv-<NAME>`` (a 1Password reference whose value every session gets as ``NAME``).
 """
 
@@ -68,6 +69,10 @@ class Config:
     @property
     def signing_key(self) -> str | None:
         return self.args.get("signingKey")
+
+    @property
+    def netbird_setup_key(self) -> str | None:
+        return self.args.get("netbirdSetupKey")
 
     @property
     def session_secrets(self) -> dict[str, str]:

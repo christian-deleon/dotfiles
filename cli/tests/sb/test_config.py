@@ -65,7 +65,15 @@ def test_settings_absent_from_every_file(proj: Path, configured: Path) -> None:
     found = config.require(Project.detect(proj))
     assert found.disk is None
     assert found.signing_key is None
+    assert found.netbird_setup_key is None
     assert found.session_secrets == {}
+
+
+def test_the_netbird_key_comes_from_args(proj: Path, configured: Path) -> None:
+    configured.write_text(
+        'schemaVersion: "1"\nargs:\n  netbirdSetupKey:\n    default: op://Agents/nb/credential\n'
+    )
+    assert config.require(Project.detect(proj)).netbird_setup_key == "op://Agents/nb/credential"
 
 
 def test_session_secrets_come_from_args(proj: Path, configured: Path) -> None:

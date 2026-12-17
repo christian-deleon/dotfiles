@@ -7,7 +7,7 @@ from pathlib import Path
 
 from dotcli.core import ui
 from dotcli.core.errors import USAGE, DotError
-from dotcli.sb import botagent, export, sbx, service, state
+from dotcli.sb import botagent, export, netbird, sbx, service, state
 from dotcli.sb.config import Config
 
 
@@ -47,7 +47,8 @@ def create(cfg: Config, out: Path, *, yes: bool) -> None:
 
 
 def up(cfg: Config, *, yes: bool) -> None:
-    """Create the sandbox (asking first unless ``yes``), or start it."""
+    """Create the sandbox (asking first unless ``yes``), or start it, and give it the
+    NetBird setup key it lacks."""
     out = prepare(cfg)
     check_bridge_and_policy()
     current = sbx.status(cfg.name)
@@ -57,3 +58,4 @@ def up(cfg: Config, *, yes: bool) -> None:
         sbx.start(cfg.name, agent(cfg))
     else:
         agent(cfg)
+    netbird.ensure(cfg)

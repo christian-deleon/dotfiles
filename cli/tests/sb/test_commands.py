@@ -7,13 +7,14 @@ import json
 import os
 import stat
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from dotcli.core import paths
 from dotcli.core.errors import DotError
 from dotcli.main import cli, run
-from dotcli.sb import botagent, bridge, config, export, sbx, secret, service, state
+from dotcli.sb import botagent, bridge, config, export, netbird, sbx, secret, service, state
 from tests.git_fixtures import git
 from tests.sb.conftest import FakeSbx
 
@@ -233,6 +234,65 @@ def secrets(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
 def add_args(file: Path, **args: str) -> None:
     lines = "".join(f"  {k}:\n    default: {v}\n" for k, v in args.items())
     file.write_text(file.read_text().replace("args:\n", "args:\n" + lines))
+
+
+def guest_calls(fake: FakeSbx) -> list[dict[str, Any]]:
+    return [c for c in fake.calls() if c["argv"][:1] == ["exec"] and c["argv"][-1] != "true"]
+
+
+def test_up_hands_a_new_sandbox_the_netbird_key_and_joins(
+    proj: Path, configured: Path, fake_sbx: FakeSbx, exported: Path, bridge_up: list[int],
+    secrets: dict[str, str], monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    add_args(configured, netbirdSetupKey="op://Agents/nb/credential")
+    secrets["op://Agents/nb/credential"] = "SETUP-KEY"
+    monkeypatch.chdir(proj / "main")
+    fake_sbx.reply("policy-check", json.dumps({"allowed": False}))
+    fake_sbx.sandboxes({"name": "my-proj", "status": "running"})
+    assert run(cli, ["sb", "up"]) == 0
+    probe, store, join = guest_calls(fake_sbx)
+    assert probe["argv"] == ["exec", "my-proj", "test", "-s", netbird.KEY]
+    assert store["argv"][:3] == ["exec", "-i", "my-proj"]
+    assert store["stdin"] == "SETUP-KEY"
+    assert join["argv"] == ["exec", "my-proj", "sudo", netbird.JOIN]
+
+
+def test_up_leaves_a_sandbox_that_has_the_key_alone(
+    proj: Path, configured: Path, fake_sbx: FakeSbx, exported: Path, bridge_up: list[int],
+    secrets: dict[str, str], monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    add_args(configured, netbirdSetupKey="op://Agents/nb/credential")
+    monkeypatch.chdir(proj / "main")
+    fake_sbx.reply("policy-check", json.dumps({"allowed": False}))
+    fake_sbx.reply("has-setup-key", "")
+    fake_sbx.sandboxes({"name": "my-proj", "status": "running"})
+    assert run(cli, ["sb", "up"]) == 0
+    assert [c["argv"][-3:] for c in guest_calls(fake_sbx)] == [["test", "-s", netbird.KEY]]
+
+
+def test_up_warns_when_the_netbird_key_cannot_be_read(
+    proj: Path, configured: Path, fake_sbx: FakeSbx, exported: Path, bridge_up: list[int],
+    secrets: dict[str, str], monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:  # fmt: skip
+    add_args(configured, netbirdSetupKey="op://Agents/nb/credential")
+    monkeypatch.chdir(proj / "main")
+    fake_sbx.reply("policy-check", json.dumps({"allowed": False}))
+    fake_sbx.sandboxes({"name": "my-proj", "status": "running"})
+    assert run(cli, ["sb", "up"]) == 0
+    assert "NetBird" in capsys.readouterr().err
+    assert len(guest_calls(fake_sbx)) == 1
+
+
+def test_up_without_a_netbird_key_runs_nothing_in_the_guest(
+    proj: Path, configured: Path, fake_sbx: FakeSbx, exported: Path, bridge_up: list[int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    monkeypatch.chdir(proj / "main")
+    fake_sbx.reply("policy-check", json.dumps({"allowed": False}))
+    fake_sbx.sandboxes({"name": "my-proj", "status": "running"})
+    assert run(cli, ["sb", "up"]) == 0
+    assert guest_calls(fake_sbx) == []
 
 
 def test_up_without_a_terminal_needs_yes_to_create(

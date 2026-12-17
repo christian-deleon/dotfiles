@@ -91,6 +91,12 @@ def start(name: str, agent: Path | None) -> None:
     _run(["sbx", "exec", name, "true"], env=agent_env(agent))
 
 
+def guest(name: str, command: Sequence[str], *, input: str | None = None) -> bool:
+    """Run ``command`` in the sandbox, ``input`` on its stdin; whether it exited 0."""
+    argv = ["sbx", "exec", *(["-i"] if input is not None else []), name, *command]
+    return proc.capture(argv, check=False, stderr=True, input=input).returncode == 0
+
+
 def listing() -> list[dict[str, Any]]:
     try:
         done = proc.capture(["sbx", "ls", "--json"], check=False, stderr=True)
