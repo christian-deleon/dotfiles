@@ -7,7 +7,7 @@ schemaVersion: "3"
 kind: mixin
 displayName: Dotfiles
 description: The dotfiles and their shell, shims that reach dot's host bridge, and the house rules for agents in a dot sandbox.
-version: "2.1.0"
+version: "2.2.0"
 provides: ["dotfiles"]
 args:
   export:
@@ -33,9 +33,11 @@ capabilities:
   - type: com.docker.sandbox/network-policy@2
     config:
       install:
-        # apt, GitHub releases, PyPI for the dot CLI, and kubectl's own host.
+        # apt, GitHub releases, PyPI for the dot CLI, and the 1Password CLI's and
+        # kubectl's own hosts.
         allow:
           - "deb.debian.org:443"
+          - "downloads.1password.com:443"
           - "github.com:443"
           - "codeload.github.com:443"
           - "objects.githubusercontent.com:443"
@@ -50,6 +52,9 @@ capabilities:
         allow:
           - "host.docker.internal:${{ kit.args.bridgePort }}"
           - "localhost:${{ kit.args.bridgePort }}"
+          # op, with the service account every session gets (opAccount).
+          - "*.1password.com:443"
+          - "*.1passwordusercontent.com:443"
   - type: com.docker.sandbox/lifecycle@1
     config:
       install:
