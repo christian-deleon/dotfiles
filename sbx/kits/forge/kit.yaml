@@ -8,7 +8,7 @@ schemaVersion: "3"
 kind: mixin
 displayName: Forge rules
 description: No merges through the forge's API, and commit signing with the bot's key only.
-version: "2.1.0"
+version: "2.2.0"
 provides: ["forge-rules"]
 args:
   forge:
@@ -32,7 +32,8 @@ capabilities:
   # When the forge is reached through the NetBird kit, the proxy never sees its traffic
   # and cannot add the token, so sessions carry it as GITEA_TOKEN (a secretEnv- arg,
   # docs/sandbox.md) and git takes it from there. Through the proxy, the variable holds
-  # Docker's placeholder and the proxy replaces the header anyway.
+  # Docker's placeholder and the proxy replaces the header anyway. The bot's key only
+  # signs, so SSH remotes are fetched and pushed over HTTPS instead.
   - type: com.docker.sandbox/lifecycle@1
     config:
       install:
@@ -42,3 +43,10 @@ capabilities:
             git config --system
             credential.https://${{ kit.args.forge }}.helper
             '!f() { [ "$1" = get ] && [ -n "${GITEA_TOKEN:-}" ] || exit 0; echo username=token; echo "password=$GITEA_TOKEN"; }; f'
+        - description: git reaches the forge's SSH remotes over HTTPS
+          user: "0"
+          command: >-
+            git config --system --add
+            url.https://${{ kit.args.forge }}/.insteadOf git@${{ kit.args.forge }}: &&
+            git config --system --add
+            url.https://${{ kit.args.forge }}/.insteadOf ssh://git@${{ kit.args.forge }}/
