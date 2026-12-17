@@ -79,6 +79,15 @@ alias ncz='nc -zv'                       # Quick TCP port check (verbose)
 alias ncscan='nc -zv -w 1'               # TCP port scan with 1s timeout
 alias ncudp='nc -zvu'                    # Quick UDP port check (verbose)
 
+# NetBird
+alias nb='netbird'                       # NetBird CLI
+alias nbs='netbird status'               # Connection status summary
+alias nbsd='netbird status -d'           # Detailed status, per-peer
+alias nbu='netbird up'                   # Connect to the NetBird network
+alias nbd='netbird down'                 # Disconnect from the NetBird network
+alias nbr='netbird down && netbird up'   # Reconnect (down, then up)
+alias nbn='netbird networks list'        # List networks and routes
+
 # DNS
 alias nsl='nslookup'                     # DNS lookup via nslookup
 

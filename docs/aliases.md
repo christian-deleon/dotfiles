@@ -158,6 +158,20 @@ Port connectivity checks. `nc` flags differ between BSD (macOS) and GNU/ncat bui
 
 ---
 
+## NetBird
+
+NetBird VPN client (`netbird`).
+
+- `nb` - NetBird CLI (`netbird`)
+- `nbs` - Connection status summary (`netbird status`)
+- `nbsd` - Detailed status with every peer (`netbird status -d`)
+- `nbu` - Connect (`netbird up`)
+- `nbd` - Disconnect (`netbird down`)
+- `nbr` - Reconnect (`netbird down && netbird up`) — e.g. when the personal Gitea times out
+- `nbn` - List networks and routes (`netbird networks list`)
+
+---
+
 ## DNS
 
 DNS resolution lookups.
