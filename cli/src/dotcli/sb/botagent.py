@@ -28,8 +28,8 @@ def _list(sock: Path) -> int:
     ).returncode
 
 
-def ensure(key_ref: str) -> Path:
-    """The socket of an agent that holds the key ``key_ref`` names."""
+def ensure(key_ref: str, account: str) -> Path:
+    """The socket of an agent that holds the key ``key_ref`` names, read with ``account``."""
     sock = socket()
     answer = _list(sock)
     if answer == 2:
@@ -43,7 +43,7 @@ def ensure(key_ref: str) -> Path:
                 (state.home() / "bot-agent.pid").write_text(value + "\n")
         answer = 1
     if answer == 1:
-        key = secret.read(key_ref).rstrip("\n") + "\n"
+        key = secret.read(key_ref, account).rstrip("\n") + "\n"
         added = subprocess.run(
             ["ssh-add", "-q", "-"],
             env={**os.environ, "SSH_AUTH_SOCK": str(sock)},

@@ -311,11 +311,12 @@ def bridge_status() -> None:
 
 
 @group.command(hidden=True)
+@click.option("--account", required=True, help="Service account whose token reads it")
 @click.argument("ref")
-def secret(ref: str) -> None:
-    """Print the 1Password value REF names, read with the agents' service-account token
-    (~/.config/op/agent-service-account-token);
+def secret(account: str, ref: str) -> None:
+    """Print the 1Password value REF names, read with ACCOUNT's service-account token
+    (~/.config/op/agent-service-accounts/ACCOUNT);
     what a sandbox's command: secrets run."""
     from dotcli.sb import secret as reader
 
-    click.echo(reader.read(ref), nl=False)
+    click.echo(reader.read(ref, account), nl=False)

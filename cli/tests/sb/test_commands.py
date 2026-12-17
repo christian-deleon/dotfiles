@@ -75,13 +75,14 @@ def bot_agent(configured: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     to hold."""
     configured.write_text(
         configured.read_text().replace(
-            "args:\n", "args:\n  signingKey:\n    default: op://Agents/bot/key\n"
+            "args:\n",
+            "args:\n  opAccount:\n    default: personal\n  signingKey:\n    default: op://Agents/bot/key\n",
         )
     )
     asked: list[str] = []
 
-    def ensure(key: str) -> Path:
-        asked.append(key)
+    def ensure(key: str, account: str) -> Path:
+        asked.append(f"{account}:{key}")
         return tmp_path / "bot.sock"
 
     monkeypatch.setattr(botagent, "ensure", ensure)
@@ -183,7 +184,7 @@ def test_up_and_restart_hand_sbx_the_bots_agent_every_time(
     fake_sbx.reply("policy-check", json.dumps({"allowed": False}))
     fake_sbx.sandboxes({"name": "my-proj", "status": "running"})
     assert run(cli, ["sb", "up"]) == 0
-    assert bot_agent == ["op://Agents/bot/key"]
+    assert bot_agent == ["personal:op://Agents/bot/key"]
     fake_sbx.sandboxes({"name": "my-proj", "status": "stopped"})
     assert run(cli, ["sb", "up"]) == 0
     assert run(cli, ["sb", "restart"]) == 0
@@ -219,13 +220,13 @@ def test_up_warns_about_the_bridge_and_an_open_policy(
 
 @pytest.fixture
 def secrets(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
-    """1Password as a dict of reference to value; a missing reference fails like op."""
+    """1Password as a dict of "account:reference" to value; a missing one fails like op."""
     vault: dict[str, str] = {}
 
-    def read(ref: str) -> str:
-        if ref not in vault:
+    def read(ref: str, account: str) -> str:
+        if f"{account}:{ref}" not in vault:
             raise DotError(f"could not read {ref}: item not found")
-        return vault[ref]
+        return vault[f"{account}:{ref}"]
 
     monkeypatch.setattr(secret, "read", read)
     return vault
@@ -244,8 +245,8 @@ def test_up_hands_a_new_sandbox_the_netbird_key_and_joins(
     proj: Path, configured: Path, fake_sbx: FakeSbx, exported: Path, bridge_up: list[int],
     secrets: dict[str, str], monkeypatch: pytest.MonkeyPatch,
 ) -> None:  # fmt: skip
-    add_args(configured, netbirdSetupKey="op://Agents/nb/credential")
-    secrets["op://Agents/nb/credential"] = "SETUP-KEY"
+    add_args(configured, opAccount="personal", netbirdSetupKey="op://Agents/nb/credential")
+    secrets["personal:op://Agents/nb/credential"] = "SETUP-KEY"
     monkeypatch.chdir(proj / "main")
     fake_sbx.reply("policy-check", json.dumps({"allowed": False}))
     fake_sbx.sandboxes({"name": "my-proj", "status": "running"})
@@ -261,7 +262,7 @@ def test_up_leaves_a_sandbox_that_has_the_key_alone(
     proj: Path, configured: Path, fake_sbx: FakeSbx, exported: Path, bridge_up: list[int],
     secrets: dict[str, str], monkeypatch: pytest.MonkeyPatch,
 ) -> None:  # fmt: skip
-    add_args(configured, netbirdSetupKey="op://Agents/nb/credential")
+    add_args(configured, opAccount="personal", netbirdSetupKey="op://Agents/nb/credential")
     monkeypatch.chdir(proj / "main")
     fake_sbx.reply("policy-check", json.dumps({"allowed": False}))
     fake_sbx.reply("has-setup-key", "")
@@ -275,7 +276,7 @@ def test_up_warns_when_the_netbird_key_cannot_be_read(
     secrets: dict[str, str], monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:  # fmt: skip
-    add_args(configured, netbirdSetupKey="op://Agents/nb/credential")
+    add_args(configured, opAccount="personal", netbirdSetupKey="op://Agents/nb/credential")
     monkeypatch.chdir(proj / "main")
     fake_sbx.reply("policy-check", json.dumps({"allowed": False}))
     fake_sbx.sandboxes({"name": "my-proj", "status": "running"})
@@ -293,6 +294,18 @@ def test_up_without_a_netbird_key_runs_nothing_in_the_guest(
     fake_sbx.sandboxes({"name": "my-proj", "status": "running"})
     assert run(cli, ["sb", "up"]) == 0
     assert guest_calls(fake_sbx) == []
+
+
+def test_a_signing_key_needs_a_service_account(
+    proj: Path, configured: Path, fake_sbx: FakeSbx, exported: Path, bridge_up: list[int],
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:  # fmt: skip
+    add_args(configured, signingKey="op://Agents/bot/key")
+    monkeypatch.chdir(proj / "main")
+    fake_sbx.reply("policy-check", json.dumps({"allowed": False}))
+    fake_sbx.sandboxes({"name": "my-proj", "status": "running"})
+    assert run(cli, ["sb", "up"]) != 0
+    assert "opAccount" in capsys.readouterr().err
 
 
 def test_up_without_a_terminal_needs_yes_to_create(
@@ -423,24 +436,38 @@ def test_sessions_get_the_configured_secrets_in_their_env_file(
     add_args(
         configured,
         **{
+            "opAccount": "personal",
             "secretEnv-GITEA_TOKEN": "op://Agents/gitea/credential",
-            "secretEnv-OP_SERVICE_ACCOUNT_TOKEN": "op://Agents/missing/credential",
+            "secretEnv-NPM_TOKEN": "op://Agents/missing/credential",
         },
     )
-    secrets["op://Agents/gitea/credential"] = "gt_123"
+    secrets["personal:op://Agents/gitea/credential"] = "gt_123"
     run_exec(["sb", "sh"])
     env_file = state.sandbox_dir("my-proj") / "env"
     token = state.token("my-proj")
     assert env_file.read_text() == f"DOT_BRIDGE_TOKEN={token}\nGITEA_TOKEN=gt_123\n"
     assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
-    assert "OP_SERVICE_ACCOUNT_TOKEN" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "NPM_TOKEN" in err and "OP_SERVICE_ACCOUNT_TOKEN" in err
+
+
+def test_sessions_get_the_projects_service_account(
+    running: Path, configured: Path, secrets: dict[str, str], execs: None
+) -> None:
+    add_args(configured, opAccount="work")
+    tokens = Path.home() / ".config/op/agent-service-accounts"
+    tokens.mkdir(parents=True)
+    (tokens / "work").write_text("ops_work\n")
+    run_exec(["sb", "sh"])
+    env = (state.sandbox_dir("my-proj") / "env").read_text().splitlines()
+    assert "OP_SERVICE_ACCOUNT_TOKEN=ops_work" in env
 
 
 def test_a_secret_spanning_lines_is_refused(
     running: Path, configured: Path, secrets: dict[str, str], execs: None,
 ) -> None:  # fmt: skip
-    add_args(configured, **{"secretEnv-KEY": "op://Agents/key/credential"})
-    secrets["op://Agents/key/credential"] = "line one\nline two"
+    add_args(configured, opAccount="personal", **{"secretEnv-KEY": "op://Agents/key/credential"})
+    secrets["personal:op://Agents/key/credential"] = "line one\nline two"
     assert run(cli, ["sb", "sh"]) != 0
     assert not (state.sandbox_dir("my-proj") / "env").exists()
 
@@ -466,7 +493,10 @@ def test_agent_sessions_get_the_bots_agent_and_never_the_users(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:  # fmt: skip
     done = exec_of(["sb", "agent", "claude"])
-    assert (bot_agent, done.ssh_auth_sock) == (["op://Agents/bot/key"], str(tmp_path / "bot.sock"))
+    assert (bot_agent, done.ssh_auth_sock) == (
+        ["personal:op://Agents/bot/key"],
+        str(tmp_path / "bot.sock"),
+    )
     assert exec_of(["sb", "sh"]).ssh_auth_sock == str(tmp_path / "bot.sock")
 
 

@@ -53,19 +53,23 @@ def harness_command(name: str, where: Path, tool: str | None = None) -> list[str
 
 
 def _secret_lines(cfg: config.Config) -> str:
-    """``NAME=value`` for each session secret, read fresh from 1Password; one that cannot
-    be read is left out with a warning, so the session still starts."""
-    lines = ""
+    """``NAME=value`` for the project's service account and each session secret, read
+    fresh; one that cannot be read is left out with a warning, so the session starts."""
+    values: dict[str, str] = {}
+    if cfg.op_account is not None:
+        try:
+            values["OP_SERVICE_ACCOUNT_TOKEN"] = secret.token(cfg.op_account)
+        except DotError as err:
+            ui.warn(f"OP_SERVICE_ACCOUNT_TOKEN is not set in this session: {err}")
     for name, ref in cfg.session_secrets.items():
         try:
-            value = secret.read(ref)
+            values[name] = secret.read(ref, cfg.require_op_account())
         except DotError as err:
             ui.warn(f"{name} is not set in this session: {err}")
-            continue
+    for name, value in values.items():
         if "\n" in value or "\r" in value:
-            raise DotError(f"{name}: {ref} spans lines, which an env file cannot hold")
-        lines += f"{name}={value}\n"
-    return lines
+            raise DotError(f"{name} spans lines, which an env file cannot hold")
+    return "".join(f"{name}={value}\n" for name, value in values.items())
 
 
 def _env_file(cfg: config.Config, token: str) -> Path:

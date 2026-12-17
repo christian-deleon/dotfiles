@@ -7,7 +7,9 @@
 
 dot reads a few settings of its own from the files' ``args`` defaults, which sbx leaves
 alone when nothing references them: ``disk`` (the Docker disk size at creation),
-``signingKey`` (a 1Password reference to the bot's SSH signing key), ``netbirdSetupKey``
+``opAccount`` (the agents' service account dot reads 1Password with, and every session
+gets as ``OP_SERVICE_ACCOUNT_TOKEN``), ``signingKey`` (a 1Password reference to the bot's
+SSH signing key), ``netbirdSetupKey``
 (a 1Password reference to the setup key the NetBird kit joins with) and
 ``secretEnv-<NAME>`` (a 1Password reference whose value every session gets as ``NAME``).
 """
@@ -65,6 +67,16 @@ class Config:
     @property
     def disk(self) -> str | None:
         return self.args.get("disk")
+
+    @property
+    def op_account(self) -> str | None:
+        return self.args.get("opAccount")
+
+    def require_op_account(self) -> str:
+        """The service account for dot's own 1Password reads."""
+        if self.op_account is None:
+            raise DotError(f"{self.name} reads 1Password but sets no opAccount (docs/sandbox.md)")
+        return self.op_account
 
     @property
     def signing_key(self) -> str | None:

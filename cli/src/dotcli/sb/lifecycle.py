@@ -37,7 +37,9 @@ def agent(cfg: Config) -> Path | None:
     """The bot's ssh-agent, started again when a reboot ended it; None without a
     signing key. sbx takes whatever SSH_AUTH_SOCK it is given, so every sbx call that
     can start the sandbox gets this, never the user's own agent."""
-    return botagent.ensure(cfg.signing_key) if cfg.signing_key else None
+    if cfg.signing_key is None:
+        return None
+    return botagent.ensure(cfg.signing_key, cfg.require_op_account())
 
 
 def create(cfg: Config, out: Path, *, yes: bool) -> None:

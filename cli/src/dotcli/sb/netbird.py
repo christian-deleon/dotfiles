@@ -22,7 +22,7 @@ def ensure(cfg: Config) -> None:
     if ref is None or sbx.guest(cfg.name, ["test", "-s", KEY]):
         return
     try:
-        key = secret.read(ref)
+        key = secret.read(ref, cfg.require_op_account())
     except DotError as err:
         ui.warn(f"NetBird: {err}; {cfg.name} stays off the NetBird network")
         return

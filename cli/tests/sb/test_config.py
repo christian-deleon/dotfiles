@@ -66,6 +66,7 @@ def test_settings_absent_from_every_file(proj: Path, configured: Path) -> None:
     assert found.disk is None
     assert found.signing_key is None
     assert found.netbird_setup_key is None
+    assert found.op_account is None
     assert found.session_secrets == {}
 
 
@@ -124,3 +125,14 @@ def test_a_git_dir_not_named_dot_git_is_refused(tmp_path: Path, agent_files: Pat
     file.write_text('schemaVersion: "1"\n')
     with pytest.raises(DotError, match=r"\.git"):
         config.require(Project.detect(root / "wt"))
+
+
+def test_a_project_picks_its_own_service_account(
+    proj: Path, agent_files: Path, configured: Path
+) -> None:
+    private = agent_files / "sandbox/defaults.sbxenv.yaml"
+    private.parent.mkdir()
+    private.write_text('schemaVersion: "1"\nargs:\n  opAccount:\n    default: personal\n')
+    assert config.require(Project.detect(proj)).op_account == "personal"
+    configured.write_text('schemaVersion: "1"\nargs:\n  opAccount:\n    default: work\n')
+    assert config.require(Project.detect(proj)).op_account == "work"
