@@ -2,7 +2,9 @@
 
 `dot sb` runs a project's agents in a [Docker Sandbox](https://docs.docker.com/ai/sandboxes/) (`sbx`): a microVM with its own kernel and Docker, the project mounted at the same path, and a network proxy that lets through only the hosts its config allows. One sandbox serves a whole project, every worktree included. Your editor and shell panes stay on the host.
 
-The agents see the project folder and a read-only export of the dotfiles, nothing else of yours: no `~/.ssh`, no `~/.config`, no 1Password. They commit as a bot account and cannot merge. `.git/config`, `.git/hooks` and the claims folder are read-only inside.
+The agents see the project folder and a read-only export of the dotfiles and agent-files, nothing else of yours: no `~/.ssh`, no `~/.config`, no 1Password. They commit as a bot account and cannot merge. `.git/config`, `.git/hooks` and the claims folder are read-only inside.
+
+Inside, `~/.dotfiles` is a real clone at the host's commit with the `sandbox` profile installed, so a shell in the sandbox (`dot sb sh`) has your shell config, the `dot` CLI and your tools (see [Inside a sandbox](#inside-a-sandbox)).
 
 The commands are in `dot sb --help`; this page covers what help does not.
 
@@ -42,13 +44,26 @@ secrets:
     command: <dotfiles>/bin/dot sb secret op://Agents/bedrock/credential
 ```
 
+## Inside a sandbox
+
+dot's export (`$XDG_STATE_HOME/dotfiles/sb/export/current`, mounted read-only) holds the production checkout's HEAD as files and as a git bundle, the private agent-files at their HEAD, and the harness homes rendered from them. When a sandbox is created, the dotfiles kit:
+
+1. installs a C compiler, for Neovim's treesitter parsers;
+2. clones the bundle into `~/.dotfiles`, on the host's branch and commit, with `origin` set to the GitHub URL;
+3. runs `~/.dotfiles/install.sh --profile sandbox` (`profiles/sandbox.yaml`): the shell config sourced from `~/.bashrc`, the `dot` CLI and the tools;
+4. installs Neovim's plugins and parsers, while the install allow list still reaches GitHub, and puts back the committed `lazy-lock.json`.
+
+A failed tool leaves the sandbox usable: the install's log is `~/.cache/dot-sb/install.log`, and `~/.dotfiles/install.sh --profile sandbox` runs again inside. GitHub, PyPI and the release hosts are open only while the kits install, so the clone does not update itself: `dot sb rebuild` makes a new one at the host's current commit. `DOT_AGENT_FILES` points every session at the export's agent-files. The harness homes still come from the export, placed by `sbx/guest/launch` when a session starts.
+
+`~/.local/bin/dot` is the real CLI. The commands the bridge allows (below) still run on the host: inside a sandbox, where `DOT_BRIDGE` is set, dot hands them to `sbx/guest/dot`, which sends them to the bridge. Everything else runs in the sandbox.
+
 ## Secrets
 
 The sandbox never holds a credential: the sbx proxy injects it on the way out, and the agents see a placeholder. Each `secrets:` entry's `command:` runs on the host, as you, from sbx's daemon without your environment, so it must not prompt. `dot sb secret <op://…>` is that command: it reads 1Password with the agents' own service account, whose token sits in `~/.config/op/agent-service-account-token`. That account reads only the agents' vault; your personal token and the desktop app are never used, so a sandbox secret cannot reach your own vaults. Nothing comes from `~/.localrc`.
 
 ## The bridge
 
-Inside the sandbox, `dot` and `tmux` are shims that call `dot sb bridge serve` on the host (`127.0.0.1:47787`, a systemd user unit or a LaunchAgent). Each sandbox has its own token, and the bridge runs only:
+Inside the sandbox, `tmux` and the bridge's `dot` commands go through shims that call `dot sb bridge serve` on the host (`127.0.0.1:47787`, a systemd user unit or a LaunchAgent). Each sandbox has its own token, and the bridge runs only:
 
 - the tmux forms the agent hooks use, on the caller's own pane (the status dots and window names keep working);
 - `dot agent claim`, `title`, `header`, and `send` to sessions in the same sandbox;

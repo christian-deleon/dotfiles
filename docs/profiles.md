@@ -31,7 +31,7 @@ models:                     # replaces ai/models.yaml entries on this machine
 
 ### `requires:`
 
-A list of host predicates that must all pass on the current host for the profile to be selectable. If any predicate fails, the profile is filtered out of the picker entirely (not shown as disabled — just hidden). Available predicates: `linux`, `darwin`, `wsl`, `amazonlinux`, `omarchy`, `hyprland`, `fprintd` (host facts in `cli/src/dotcli/engine/host.py`).
+A list of host predicates that must all pass on the current host for the profile to be selectable. If any predicate fails, the profile is filtered out of the picker entirely (not shown as disabled — just hidden). Available predicates: `linux`, `darwin`, `wsl`, `amazonlinux`, `omarchy`, `hyprland`, `fprintd`, `sandbox` (inside a Docker Sandbox; host facts in `cli/src/dotcli/engine/host.py`).
 
 Examples:
 - `requires: [omarchy]` — Omarchy-only

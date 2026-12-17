@@ -1,0 +1,34 @@
+# profiles/sandbox.yaml
+# Inside a dot sandbox (Docker Sandboxes, Debian): the shell, the dot CLI and the
+# command-line tools, installed by the dotfiles kit when the sandbox is created
+# (docs/sandbox.md). Left out: the harnesses and their homes, which Docker's kits
+# and sbx/guest/launch provide; MCP servers; tmux, whose panes live on the host;
+# git-config and ssh-config, since the bot's identity and signing key come from
+# the sandbox; and git-submodules, which are private or cloned over SSH.
+
+name: sandbox
+description: Inside a dot sandbox (Docker Sandboxes microVM)
+
+requires: [sandbox]
+
+core_extras: []
+
+items:
+  - bat
+  - cloc
+  - delta
+  - fd
+  - fzf
+  - jq
+  - just
+  - k9s
+  - kubectl
+  - lazygit
+  - lumos
+  - neovim
+  - ripgrep
+  - starship
+  - yq
+
+mcp:
+  enable: []
