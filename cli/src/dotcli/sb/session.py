@@ -12,7 +12,7 @@ from pathlib import Path
 from dotcli.ai import harness
 from dotcli.core import fs, ui
 from dotcli.core.errors import USAGE, DotError
-from dotcli.sb import config, export, lifecycle, sbx, state
+from dotcli.sb import config, export, lifecycle, sbx, secret, state
 
 SHELL = "shell"
 """What ``launch`` is told runs when it is not a harness; commits made there are signed
@@ -52,9 +52,26 @@ def harness_command(name: str, where: Path, tool: str | None = None) -> list[str
     return shlex.split(launch.build(alias + sep + rest, where, prompt=False))
 
 
-def _env_file(name: str, token: str) -> Path:
-    file = state.sandbox_dir(name) / "env"
-    fs.atomic_write(file, f"DOT_BRIDGE_TOKEN={token}\n", mode=0o600)
+def _secret_lines(cfg: config.Config) -> str:
+    """``NAME=value`` for each session secret, read fresh from 1Password; one that cannot
+    be read is left out with a warning, so the session still starts."""
+    lines = ""
+    for name, ref in cfg.session_secrets.items():
+        try:
+            value = secret.read(ref)
+        except DotError as err:
+            ui.warn(f"{name} is not set in this session: {err}")
+            continue
+        if "\n" in value or "\r" in value:
+            raise DotError(f"{name}: {ref} spans lines, which an env file cannot hold")
+        lines += f"{name}={value}\n"
+    return lines
+
+
+def _env_file(cfg: config.Config, token: str) -> Path:
+    """Written for each session, mode 600: it holds the session secrets' real values."""
+    file = state.sandbox_dir(cfg.name) / "env"
+    fs.atomic_write(file, f"DOT_BRIDGE_TOKEN={token}\n{_secret_lines(cfg)}", mode=0o600)
     return file
 
 
@@ -85,7 +102,7 @@ def run(cfg: config.Config, tool: str, command: Sequence[str], *, resume: bool =
         [str(export.guest_launch(out)), tool, *command],
         cwd=folder(cfg),
         env=env,
-        env_file=_env_file(cfg.name, token),
+        env_file=_env_file(cfg, token),
         tty=sys.stdin.isatty() and sys.stdout.isatty(),
     )
     sys.stdout.flush()

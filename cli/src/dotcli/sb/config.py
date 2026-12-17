@@ -6,8 +6,9 @@
    project has no sandbox).
 
 dot reads a few settings of its own from the files' ``args`` defaults, which sbx leaves
-alone when nothing references them: ``disk`` (the Docker disk size at creation) and
-``signingKey`` (a 1Password reference to the bot's SSH signing key).
+alone when nothing references them: ``disk`` (the Docker disk size at creation),
+``signingKey`` (a 1Password reference to the bot's SSH signing key) and
+``secretEnv-<NAME>`` (a 1Password reference whose value every session gets as ``NAME``).
 """
 
 from __future__ import annotations
@@ -24,6 +25,8 @@ from dotcli.projects.project import Project, home_of
 
 PUBLIC = Path("sbx/defaults.sbxenv.yaml")
 _UNSAFE = re.compile(r"[^a-z0-9]+")
+_SECRET_ENV = "secretEnv-"
+_ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
 def name_for(project: str) -> str:
@@ -65,6 +68,19 @@ class Config:
     @property
     def signing_key(self) -> str | None:
         return self.args.get("signingKey")
+
+    @property
+    def session_secrets(self) -> dict[str, str]:
+        """Variable name to 1Password reference, from the ``secretEnv-<NAME>`` args."""
+        found: dict[str, str] = {}
+        for key, ref in self.args.items():
+            if not key.startswith(_SECRET_ENV):
+                continue
+            name = key.removeprefix(_SECRET_ENV)
+            if not _ENV_NAME.fullmatch(name):
+                raise DotError(f"{key}: the part after {_SECRET_ENV} must be a variable name")
+            found[name] = ref
+        return found
 
 
 def _arg_defaults(file: Path) -> dict[str, str]:

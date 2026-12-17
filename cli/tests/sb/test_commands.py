@@ -11,8 +11,9 @@ from pathlib import Path
 import pytest
 
 from dotcli.core import paths
+from dotcli.core.errors import DotError
 from dotcli.main import cli, run
-from dotcli.sb import botagent, bridge, config, export, sbx, service, state
+from dotcli.sb import botagent, bridge, config, export, sbx, secret, service, state
 from tests.git_fixtures import git
 from tests.sb.conftest import FakeSbx
 
@@ -215,6 +216,25 @@ def test_up_warns_about_the_bridge_and_an_open_policy(
     assert "global policy allows unknown hosts" in err
 
 
+@pytest.fixture
+def secrets(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    """1Password as a dict of reference to value; a missing reference fails like op."""
+    vault: dict[str, str] = {}
+
+    def read(ref: str) -> str:
+        if ref not in vault:
+            raise DotError(f"could not read {ref}: item not found")
+        return vault[ref]
+
+    monkeypatch.setattr(secret, "read", read)
+    return vault
+
+
+def add_args(file: Path, **args: str) -> None:
+    lines = "".join(f"  {k}:\n    default: {v}\n" for k, v in args.items())
+    file.write_text(file.read_text().replace("args:\n", "args:\n" + lines))
+
+
 def test_up_without_a_terminal_needs_yes_to_create(
     proj: Path, configured: Path, fake_sbx: FakeSbx, exported: Path, bridge_up: list[int],
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
@@ -334,6 +354,35 @@ def test_agent_runs_the_harness_through_the_guest_launcher(
         "--verbose",
     ]
     assert state.pane("%9") == state.Pane("my-proj", "/tmp/tmux-1/default,7,0", os.getpid())
+
+
+def test_sessions_get_the_configured_secrets_in_their_env_file(
+    running: Path, configured: Path, secrets: dict[str, str], execs: None,
+    capsys: pytest.CaptureFixture[str],
+) -> None:  # fmt: skip
+    add_args(
+        configured,
+        **{
+            "secretEnv-GITEA_TOKEN": "op://Agents/gitea/credential",
+            "secretEnv-OP_SERVICE_ACCOUNT_TOKEN": "op://Agents/missing/credential",
+        },
+    )
+    secrets["op://Agents/gitea/credential"] = "gt_123"
+    run_exec(["sb", "sh"])
+    env_file = state.sandbox_dir("my-proj") / "env"
+    token = state.token("my-proj")
+    assert env_file.read_text() == f"DOT_BRIDGE_TOKEN={token}\nGITEA_TOKEN=gt_123\n"
+    assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
+    assert "OP_SERVICE_ACCOUNT_TOKEN" in capsys.readouterr().err
+
+
+def test_a_secret_spanning_lines_is_refused(
+    running: Path, configured: Path, secrets: dict[str, str], execs: None,
+) -> None:  # fmt: skip
+    add_args(configured, **{"secretEnv-KEY": "op://Agents/key/credential"})
+    secrets["op://Agents/key/credential"] = "line one\nline two"
+    assert run(cli, ["sb", "sh"]) != 0
+    assert not (state.sandbox_dir("my-proj") / "env").exists()
 
 
 def test_agent_runs_a_windows_whole_tool(running: Path, execs: None) -> None:

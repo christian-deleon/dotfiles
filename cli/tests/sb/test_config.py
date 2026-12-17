@@ -65,6 +65,27 @@ def test_settings_absent_from_every_file(proj: Path, configured: Path) -> None:
     found = config.require(Project.detect(proj))
     assert found.disk is None
     assert found.signing_key is None
+    assert found.session_secrets == {}
+
+
+def test_session_secrets_come_from_args(proj: Path, configured: Path) -> None:
+    configured.write_text(
+        'schemaVersion: "1"\nargs:\n'
+        "  secretEnv-GITEA_TOKEN:\n    default: op://Agents/gitea/credential\n"
+        "  secretEnv-OP_SERVICE_ACCOUNT_TOKEN:\n    default: op://Agents/op/credential\n"
+    )
+    found = config.require(Project.detect(proj))
+    assert found.session_secrets == {
+        "GITEA_TOKEN": "op://Agents/gitea/credential",
+        "OP_SERVICE_ACCOUNT_TOKEN": "op://Agents/op/credential",
+    }
+
+
+@pytest.mark.parametrize("arg", ["secretEnv-", "secretEnv-1BAD", "secretEnv-has-hyphen"])
+def test_a_session_secret_needs_a_variable_name(proj: Path, configured: Path, arg: str) -> None:
+    configured.write_text(f'schemaVersion: "1"\nargs:\n  {arg}:\n    default: op://A/b/c\n')
+    with pytest.raises(DotError, match=arg):
+        _ = config.require(Project.detect(proj)).session_secrets
 
 
 def test_an_unreadable_file_is_reported(proj: Path, configured: Path) -> None:
