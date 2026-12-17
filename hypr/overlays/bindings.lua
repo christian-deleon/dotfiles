@@ -40,6 +40,11 @@ o.bind("SUPER + SHIFT + T", "Todoist", 'omarchy-launch-webapp "https://app.todoi
 -- Stock SUPER+SHIFT+A is ChatGPT.
 hl.unbind("SUPER + SHIFT + A")
 o.bind("SUPER + SHIFT + A", "Claude", 'omarchy-launch-webapp "https://claude.ai" --profile-directory="Default"')
+-- Stock HEY Calendar, Email and New email; HEY isn't used here.
+hl.unbind("SUPER + SHIFT + C")
+hl.unbind("SUPER + SHIFT + E")
+hl.unbind("SUPER + SHIFT + ALT + E")
+o.bind("SUPER + SHIFT + C", "Open WebUI", 'omarchy-launch-webapp "https://chat.deleon.me/" --profile-directory="Default"')
 hl.unbind("SUPER + SHIFT + X")
 o.bind("SUPER + SHIFT + X", "X", 'omarchy-launch-webapp "https://x.com/" --profile-directory="Default"')
 hl.unbind("SUPER + SHIFT + Y")
