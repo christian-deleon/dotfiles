@@ -11,6 +11,7 @@ from tests.engine.fakes import FakeBin
 @pytest.fixture
 def fake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeBin:
     monkeypatch.setattr(pkg, "_tried_stow", False)
+    monkeypatch.setattr(pkg, "_apt_updated", False)
     return FakeBin(tmp_path, monkeypatch, alone=True)
 
 
@@ -31,15 +32,31 @@ def test_arch_prefers_yay(fake: FakeBin) -> None:
     assert fake.calls() == ["yay -S --noconfirm --needed jq"]
 
 
-@pytest.mark.parametrize(
-    ("pm", "tool", "argv"),
-    [("apt", "apt-get", "apt-get install -y jq"), ("dnf", "dnf", "dnf install -y jq")],
-)
-def test_apt_and_dnf(fake: FakeBin, pm: str, tool: str, argv: str) -> None:
+def test_dnf_installs_through_sudo(fake: FakeBin) -> None:
     fake.sudo()
-    fake.add(tool)
-    assert pkg.install(pm, ["jq"])
-    assert fake.calls()[1] == argv
+    fake.add("dnf")
+    assert pkg.install("dnf", ["jq"])
+    assert fake.calls() == ["sudo dnf install -y jq", "dnf install -y jq"]
+
+
+def test_apt_reads_the_package_lists_once_before_installing(fake: FakeBin) -> None:
+    """A fresh Debian image ships without lists, so install alone finds nothing."""
+    fake.sudo()
+    fake.add("apt-get")
+    assert pkg.install("apt", ["jq"])
+    assert pkg.install("apt", ["fzf"])
+    assert [c for c in fake.calls() if not c.startswith("sudo ")] == [
+        "apt-get update",
+        "apt-get install -y jq",
+        "apt-get install -y fzf",
+    ]
+
+
+def test_apt_installs_even_when_a_list_fails_to_update(fake: FakeBin) -> None:
+    fake.sudo()
+    fake.add("apt-get", '[ "$1" = update ] && exit 100; exit 0')
+    assert pkg.install("apt", ["jq"])
+    assert "apt-get install -y jq" in fake.calls()
 
 
 def test_brew_splits_casks(fake: FakeBin) -> None:
