@@ -49,6 +49,8 @@ items:
   - mise
   - mold
   - neovim
+  - netbird
+  - netbird-ui
   - npm
   - ollama
   - omarchy
