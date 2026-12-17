@@ -37,8 +37,9 @@ _PREDICATE_PMS = {
     "omarchy": {"arch"},
     "amazonlinux": {"dnf"},
     "wsl": {"apt"},
+    "sandbox": {"apt"},
 }
-_LINUX_PREDICATES = {"linux", "wsl", "amazonlinux", "omarchy", "hyprland"}
+_LINUX_PREDICATES = {"linux", "wsl", "amazonlinux", "omarchy", "hyprland", "sandbox"}
 
 
 def _oses(requires: tuple[str, ...]) -> set[str]:

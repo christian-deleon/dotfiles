@@ -19,7 +19,16 @@ from dotcli.core.errors import DotError
 
 HARNESSES = ("claude", "grok", "opencode", "antigravity")
 PKG_MANAGERS = ("arch", "apt", "brew", "dnf")
-PREDICATES = ("linux", "darwin", "wsl", "amazonlinux", "omarchy", "hyprland", "fprintd")
+PREDICATES = (
+    "linux",
+    "darwin",
+    "wsl",
+    "amazonlinux",
+    "omarchy",
+    "hyprland",
+    "fprintd",
+    "sandbox",
+)
 CHECK_ROOTS = ("apps", "xdg_config", "xdg_data", "xdg_state", "xdg_cache", "home")
 TOMBSTONE_ROOTS = ("xdg_config", "xdg_data", "xdg_state", "xdg_cache", "home")
 MCP_OVERRIDE_FIELDS = ("command", "args", "env", "url", "headers", "type")
