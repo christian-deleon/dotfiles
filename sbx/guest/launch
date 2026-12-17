@@ -132,7 +132,7 @@ trust_here() {
 [ "$harness" = shell ] || trust_here
 
 if [ -n "${DOT_BOT_NAME:-}" ]; then
-    export GIT_AUTHOR_NAME="$DOT_BOT_NAME ($harness)" GIT_COMMITTER_NAME="$DOT_BOT_NAME ($harness)"
+    export GIT_AUTHOR_NAME="$DOT_BOT_NAME" GIT_COMMITTER_NAME="$DOT_BOT_NAME"
 fi
 if [ -n "${DOT_BOT_EMAIL:-}" ]; then
     export GIT_AUTHOR_EMAIL="$DOT_BOT_EMAIL" GIT_COMMITTER_EMAIL="$DOT_BOT_EMAIL"
