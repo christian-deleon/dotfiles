@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import os
 import sys
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -105,6 +106,14 @@ by: @christian-deleon
 
 def main() -> None:
     argv = sys.argv[1:]
+    # In a sandbox these act on the host (claims, tmux panes, the project's profile).
+    if os.environ.get("DOT_BRIDGE"):
+        from dotcli.core import paths
+        from dotcli.sb import bridge
+
+        if bridge.forwarded(argv):
+            shim = paths.dotfiles_dir() / "sbx/guest/dot"
+            os.execv(shim, [str(shim), *argv])
     if not argv:
         click.echo(BANNER)
     sys.exit(run(cli, argv))

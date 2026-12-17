@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 import click
 import pytest
 
+from dotcli import main as main_module
 from dotcli.core.errors import DotError, Exit
 from dotcli.main import DotGroup, run
 
@@ -91,3 +93,53 @@ def test_aliases_run_their_command_and_stay_out_of_the_menu(
     assert capsys.readouterr().out == "listed\n"
     assert run(root, []) == 0
     assert " ls " not in capsys.readouterr().out
+
+
+@pytest.fixture
+def execs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[list[str]]:
+    """Every exec main() makes, instead of making it; the checkout is tmp_path."""
+    calls: list[list[str]] = []
+
+    def execv(path: str | Path, argv: list[str]) -> None:
+        calls.append([str(path), *argv[1:]])
+        raise SystemExit(0)
+
+    monkeypatch.setattr(main_module.os, "execv", execv)
+
+    def run_locally(_root: click.Group, _argv: list[str]) -> int:
+        return 0
+
+    monkeypatch.setattr(main_module, "run", run_locally)
+    monkeypatch.setenv("DOTFILES_DIR", str(tmp_path))
+    return calls
+
+
+def test_in_a_sandbox_the_bridge_commands_go_to_the_host(
+    execs: list[list[str]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("DOT_BRIDGE", "http://host.docker.internal:47787")
+    monkeypatch.setattr(sys, "argv", ["dot", "agent", "title", "fixing it"])
+    with pytest.raises(SystemExit):
+        main_module.main()
+    assert execs == [[str(tmp_path / "sbx/guest/dot"), "agent", "title", "fixing it"]]
+
+
+def test_in_a_sandbox_other_commands_run_here(
+    execs: list[list[str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DOT_BRIDGE", "http://host.docker.internal:47787")
+    monkeypatch.setattr(sys, "argv", ["dot", "self", "doctor"])
+    with pytest.raises(SystemExit) as done:
+        main_module.main()
+    assert done.value.code == 0
+    assert execs == []
+
+
+def test_without_a_bridge_nothing_is_forwarded(
+    execs: list[list[str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("DOT_BRIDGE", raising=False)
+    monkeypatch.setattr(sys, "argv", ["dot", "agent", "title", "fixing it"])
+    with pytest.raises(SystemExit):
+        main_module.main()
+    assert execs == []
