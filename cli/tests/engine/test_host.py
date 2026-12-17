@@ -21,6 +21,7 @@ def system(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(host, "PROC_VERSION", tmp_path / "proc_version")
     monkeypatch.setattr(host, "OS_RELEASE", tmp_path / "os-release")
     monkeypatch.setattr(host, "PAM_DIR", tmp_path / "pam.d")
+    monkeypatch.setattr(host, "SANDBOX_MARKER", tmp_path / "sandbox-persistent.sh")
     monkeypatch.setattr(host, "PLATFORM", "linux")
     monkeypatch.setattr(host.shutil, "which", no_command)
     return tmp_path
@@ -83,6 +84,12 @@ def test_fprintd_looks_for_the_pam_module(system: Path) -> None:
     assert not Host().has("fprintd")
     (pam / "system-local-login").write_text("auth sufficient pam_fprintd.so\n")
     assert Host().has("fprintd")
+
+
+def test_sandbox_is_dockers_marker_file(system: Path) -> None:
+    assert not Host().has("sandbox")
+    (system / "sandbox-persistent.sh").write_text("")
+    assert Host().has("sandbox")
 
 
 def test_predicates_are_memoized(system: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1,12 +1,13 @@
 # syntax=docker/sandbox-kit:3
-# Every dot sandbox gets this kit. It puts the guest shims from dot's export on
-# PATH, opens the host bridge's port, and tells the agents how this sandbox
-# differs from the user's machine.
+# Every dot sandbox gets this kit. It clones the dotfiles from dot's export into
+# ~/.dotfiles and installs the sandbox profile there (the shell, the dot CLI and
+# the tools), puts the guest shims on PATH, opens the host bridge's port, and
+# tells the agents how this sandbox differs from the user's machine.
 schemaVersion: "3"
 kind: mixin
 displayName: Dotfiles
-description: Shims that reach dot's host bridge, and the house rules for agents in a dot sandbox.
-version: "2.0.0"
+description: The dotfiles and their shell, shims that reach dot's host bridge, and the house rules for agents in a dot sandbox.
+version: "2.1.0"
 provides: ["dotfiles"]
 args:
   export:
@@ -23,16 +24,26 @@ capabilities:
         You commit and push as a bot account, not as the user, and you cannot
         merge to the default branch: open a merge request instead, as the
         project profile says.
-        These `dot` commands work here (dot's host bridge runs them for this
-        sandbox's project): `dot agent claim …`, `dot agent title`,
+        These `dot` commands act on the host (dot's host bridge runs them for
+        this sandbox's project): `dot agent claim …`, `dot agent title`,
         `dot agent header`, `dot agent send` (to sessions in this sandbox only),
-        `dot project profile|default|dir`, and `dot wt ls --json`. Every other
-        `dot` command is refused. Network access is limited to the hosts this
-        sandbox's kits allow.
+        `dot project profile|default|dir`, and `dot wt ls --json`. The rest run
+        here, from the dotfiles clone in ~/.dotfiles. Network access is limited
+        to the hosts this sandbox's kits allow.
   - type: com.docker.sandbox/network-policy@2
     config:
       install:
-        allow: ["deb.debian.org:443"]
+        # apt, GitHub releases, PyPI for the dot CLI, and kubectl's own host.
+        allow:
+          - "deb.debian.org:443"
+          - "github.com:443"
+          - "codeload.github.com:443"
+          - "objects.githubusercontent.com:443"
+          - "release-assets.githubusercontent.com:443"
+          - "pypi.org:443"
+          - "files.pythonhosted.org:443"
+          - "dl.k8s.io:443"
+          - "cdn.dl.k8s.io:443"
       runtime:
         # The guest reaches the host only as host.docker.internal, which the
         # proxy also matches as localhost.
@@ -50,3 +61,38 @@ capabilities:
             sed -i 's#http://deb.debian.org#https://deb.debian.org#g' /etc/apt/sources.list.d/*.sources 2>/dev/null || true
             ln -sf "${{ kit.args.export }}/current/dotfiles/sbx/guest/dot" /usr/local/bin/dot
             ln -sf "${{ kit.args.export }}/current/dotfiles/sbx/guest/tmux" /usr/local/bin/tmux
+        - description: A C compiler, which Neovim's treesitter parsers are built with
+          user: "0"
+          command: |
+            set -e
+            # A list that fails to update (the image has one on plain HTTP) leaves the rest usable.
+            apt-get update -qq || true
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends gcc libc6-dev
+        - description: The dotfiles, cloned from dot's export at the host's commit
+          user: "1000"
+          command: |
+            set -e
+            git clone --quiet "${{ kit.args.export }}/current/dotfiles.bundle" "$HOME/.dotfiles"
+            git -C "$HOME/.dotfiles" remote set-url origin https://github.com/christian-deleon/dotfiles.git
+        # A tool that fails to download leaves the sandbox usable: the log says
+        # what failed, and the install can be run again inside.
+        - description: The sandbox profile, and Neovim's plugins and parsers (GitHub is closed later)
+          user: "1000"
+          command: |
+            log=$HOME/.cache/dot-sb/install.log
+            mkdir -p "${log%/*}"
+            if DOT_AGENT_FILES="${{ kit.args.export }}/current/agent-files" \
+                "$HOME/.dotfiles/install.sh" --profile sandbox >"$log" 2>&1; then
+                echo "dotfiles: sandbox profile installed"
+            else
+                echo "dotfiles: the install failed in part; see $log, then run ~/.dotfiles/install.sh --profile sandbox"
+            fi
+            if command -v nvim >/dev/null 2>&1; then
+                nvim --headless "+Lazy! restore" +qa >>"$log" 2>&1 \
+                    || echo "dotfiles: Neovim's plugins did not install; see $log"
+                # LazyVim installs parsers in the background, after a headless start quits.
+                nvim --headless "+lua require('nvim-treesitter').install(LazyVim.opts('nvim-treesitter').ensure_installed or {}):wait(600000)" +qa >>"$log" 2>&1 \
+                    || echo "dotfiles: Neovim's parsers did not install; see $log"
+                # Lazy rewrites its lockfile as it installs; the clone keeps the committed one.
+                git -C "$HOME/.dotfiles" checkout -- nvim/.config/nvim/lazy-lock.json
+            fi

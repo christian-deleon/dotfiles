@@ -3,12 +3,14 @@
     $XDG_STATE_HOME/dotfiles/sb/export/
       current -> <id>        the export sandboxes use
       <id>/dotfiles/         git archive of the production checkout's HEAD
+      <id>/dotfiles.bundle   its history up to HEAD, which the guest clones into ~/.dotfiles
+      <id>/agent-files/      git archive of the private agent-files' HEAD, when it is here
       <id>/home/             the harness homes rendered from it (no MCP servers)
       <id>/complete          written last
 
-Never the checkout itself, which holds generated configs with real tokens and the
-private submodule. An ``<id>`` stands for the commit, the active profile and the
-harnesses, so nothing is rebuilt while they stay the same. Homes are rendered through
+Never the checkouts themselves, which hold generated configs with real tokens. An
+``<id>`` stands for both commits, the active profile and the harnesses, so nothing is
+rebuilt while they stay the same. Homes are rendered through
 ``current``, so every path in them, and every link the guest makes to them, stays valid
 when a later export replaces this one.
 """
@@ -73,7 +75,47 @@ def render(home: Path, root: Path) -> None:
             print(line, file=sys.stderr, flush=True)
 
 
+def _head(checkout: Path) -> str | None:
+    found = subprocess.run(
+        ["git", "-C", str(checkout), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return found.stdout.strip() if found.returncode == 0 else None
+
+
+def _bundle(checkout: Path, dest: Path) -> None:
+    """HEAD and its branch, so a clone checks out that branch at the exported commit."""
+    branch = subprocess.run(
+        ["git", "-C", str(checkout), "symbolic-ref", "-q", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.strip()
+    refs = [branch] if branch else []
+    done = subprocess.run(
+        ["git", "-C", str(checkout), "bundle", "create", "--quiet", str(dest), "HEAD", *refs],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        raise DotError(f"git bundle of {checkout} failed: {done.stderr.strip()}")
+
+
 def _archive(checkout: Path, rev: str, dest: Path) -> None:
+    # The archive of an empty tree is only end-of-archive blocks, which tarfile's
+    # stream reader refuses.
+    listed = subprocess.run(
+        ["git", "-C", str(checkout), "ls-tree", "--name-only", rev],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if listed.returncode == 0 and not listed.stdout.strip():
+        dest.mkdir(parents=True, exist_ok=True)
+        return
     with subprocess.Popen(
         ["git", "-C", str(checkout), "archive", "--format=tar", rev], stdout=subprocess.PIPE
     ) as archive:
@@ -97,16 +139,12 @@ def _collect(out: Path, current: str) -> None:
 def refresh() -> Path:
     """Bring the export up to date; returns its root (the mount)."""
     checkout = source()
-    found = subprocess.run(
-        ["git", "-C", str(checkout), "rev-parse", "HEAD"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if found.returncode != 0:
+    rev = _head(checkout)
+    if rev is None:
         raise DotError(f"cannot export {checkout}: not a git checkout with a commit")
-    rev = found.stdout.strip()
-    key = f"{rev}\n{_profile_name()}\n{','.join(HARNESSES)}\n"
+    private = paths.agent_files_dir()
+    private_rev = _head(private) if private.is_dir() else None
+    key = f"{rev}\n{private_rev or ''}\n{_profile_name()}\n{','.join(HARNESSES)}\n"
     ident = hashlib.sha256(key.encode()).hexdigest()[:16]
     out = root()
     out.mkdir(exist_ok=True)
@@ -119,6 +157,9 @@ def refresh() -> Path:
             return out
         shutil.rmtree(dest, ignore_errors=True)
         _archive(checkout, rev, dest / "dotfiles")
+        _bundle(checkout, dest / "dotfiles.bundle")
+        if private_rev:
+            _archive(private, private_rev, dest / "agent-files")
         before = str(link.readlink()) if link.is_symlink() else None
         fs.symlink(ident, link)
         try:

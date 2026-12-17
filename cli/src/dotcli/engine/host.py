@@ -12,6 +12,8 @@ from pathlib import Path
 PROC_VERSION = Path("/proc/version")
 OS_RELEASE = Path("/etc/os-release")
 PAM_DIR = Path("/etc/pam.d")
+SANDBOX_MARKER = Path("/etc/sandbox-persistent.sh")
+"""In every Docker Sandbox image; its environment variables are unset while kits install."""
 PLATFORM = sys.platform
 
 _AMAZON_ID = re.compile(r'^ID="?amzn"?$', re.MULTILINE)
@@ -44,6 +46,7 @@ DETECTORS: dict[str, Callable[[], bool]] = {
     "omarchy": lambda: (Path.home() / ".local/share/omarchy").is_dir(),
     "hyprland": lambda: shutil.which("Hyprland") is not None,
     "fprintd": _fprintd,
+    "sandbox": lambda: SANDBOX_MARKER.exists(),
 }
 
 

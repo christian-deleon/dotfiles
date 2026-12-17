@@ -64,6 +64,24 @@ def test_refused_commands(argv: list[str]) -> None:
 
 
 @pytest.mark.parametrize(
+    ("argv", "expected"),
+    [
+        (["agent", "title", "fixing the parser"], True),
+        (["wt", "ls", "--json"], True),
+        (["agent", "send", "-f", "note.md", "amber"], True),
+        (["agent", "send", "--file=note.md", "amber"], True),
+        (["wt", "ls"], False),
+        (["self", "update"], False),
+        (["project", "edit"], False),
+        (["agent"], False),
+    ],
+)
+def test_the_guest_forwards_what_the_bridge_runs(argv: list[str], expected: bool) -> None:
+    """Sends with a file count too: the guest's shim turns the file into stdin."""
+    assert bridge.forwarded(argv) is expected
+
+
+@pytest.mark.parametrize(
     ("argv", "forms"),
     [
         (

@@ -14,6 +14,9 @@ args:
     default: "47787"
     description: The host bridge's port, the one host port the guest may reach
 workspace: ${{ env.args.root }}
+env:
+  # The private agent-files, read-only from the export; the clone has no submodules.
+  DOT_AGENT_FILES: ${{ env.args.export }}/current/agent-files
 additionalWorkspaces:
   # Writable, these would let an agent set config or hooks that run on the host.
   - path: ${{ env.args.root }}/.git/config

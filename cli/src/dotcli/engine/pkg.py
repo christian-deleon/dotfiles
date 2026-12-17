@@ -12,6 +12,7 @@ HOMEBREW_INSTALLER = "https://raw.githubusercontent.com/Homebrew/install/HEAD/in
 OMADOT_URL = "https://raw.githubusercontent.com/tomhayes/omadot/main/omadot"
 
 _tried_stow = False
+_apt_updated = False
 
 
 def path_prepend(directory: Path | str) -> None:
@@ -49,12 +50,24 @@ def install(pm: str, packages: Sequence[str]) -> bool:
                 return _ok(["yay", "-S", "--noconfirm", "--needed", *packages])
             return _ok(["sudo", "pacman", "-S", "--noconfirm", "--needed", *packages])
         case "apt":
+            _apt_update()
             return _ok(["sudo", "apt-get", "install", "-y", *packages])
         case "dnf":
             return _ok(["sudo", "dnf", "install", "-y", *packages])
         case _:
             ui.warn(f"Unknown package manager: {pm}")
             return False
+
+
+def _apt_update() -> None:
+    """Read the package lists once per process: fresh images ship without them. A list
+    that fails leaves the others usable, so the install still runs."""
+    global _apt_updated
+    if _apt_updated:
+        return
+    _apt_updated = True
+    if not _ok(["sudo", "apt-get", "update"]):
+        ui.warn("apt-get update failed for some lists — installing from the rest")
 
 
 def ensure_homebrew() -> bool:

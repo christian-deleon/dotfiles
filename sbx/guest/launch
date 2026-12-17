@@ -72,7 +72,8 @@ place_dir() {
 }
 
 if [ -d "$rendered" ]; then
-    ln -sfn "$dotfiles" "$HOME/.dotfiles"
+    # Without the dotfiles kit's clone, ~/.dotfiles is the export's copy.
+    [ -d "$HOME/.dotfiles/.git" ] || ln -sfn "$dotfiles" "$HOME/.dotfiles"
     for dir in .claude .grok .config/opencode .gemini/config .gemini/antigravity-cli; do
         place_dir "$dir"
     done

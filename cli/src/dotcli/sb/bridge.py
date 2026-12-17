@@ -87,6 +87,12 @@ def allowed(argv: list[str]) -> bool:
             return False
 
 
+def forwarded(argv: list[str]) -> bool:
+    """Whether ``dot <argv>`` inside a sandbox goes to the bridge: what it runs, and
+    ``send -f``, whose file the guest's shim turns into stdin."""
+    return allowed(argv) or argv[:2] == ["agent", "send"]
+
+
 def _form(words: list[str], pane: str) -> list[str] | None:
     """One tmux command, normalized, when it is a hook form for ``pane``."""
     if not words:
