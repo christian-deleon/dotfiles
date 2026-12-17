@@ -92,5 +92,19 @@ def run(root: click.Group, argv: Sequence[str]) -> int:
     return 0
 
 
+BANNER = r"""
+      _       _    __ _ _
+   __| | ___ | |_ / _(_) | ___  ___
+  / _` |/ _ \| __| |_| | |/ _ \/ __|
+ | (_| | (_) | |_|  _| | |  __/\__ \
+(_)__,_|\___/ \__|_| |_|_|\___||___/
+
+by: @christian-deleon
+"""
+
+
 def main() -> None:
-    sys.exit(run(cli, sys.argv[1:]))
+    argv = sys.argv[1:]
+    if not argv:
+        click.echo(BANNER)
+    sys.exit(run(cli, argv))
