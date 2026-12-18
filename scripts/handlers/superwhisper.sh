@@ -27,10 +27,17 @@ install_superwhisper_config() {
         done < <(jq -r --arg s "$section" '.[$s] // {} | to_entries[] | [.key, (.value | tojson)] | @tsv' "$src")
     done
 
+    # Every `shortcuts set` reloads Hyprland, even with an unchanged value, and a
+    # reload re-runs the monitor layout. Set only the shortcuts that differ;
+    # `show` reports an unbound shortcut as "" where the tracked file says "none".
     while IFS=$'\t' read -r key value; do
         superwhisper shortcuts set "$key" "${value:-none}" >/dev/null ||
             _warn "superwhisper shortcuts set $key failed"
-    done < <(jq -r '.shortcuts // {} | to_entries[] | [.key, .value] | @tsv' "$src")
+    done < <(superwhisper shortcuts show | jq -r --slurpfile want "$src" '
+        .shortcuts as $have
+        | $want[0].shortcuts // {} | to_entries[]
+        | select((if .value == "none" then "" else .value end) != ($have[.key] // ""))
+        | [.key, .value] | @tsv')
 
     local have term
     have=$(superwhisper vocab show | jq -r '.config.terms[]')
