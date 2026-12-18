@@ -484,6 +484,85 @@ def test_stop_restart_rebuild_and_rm(
     assert state.pane("%1") is None
 
 
+def test_disable_removes_the_sandbox_and_config_and_remembers_no(
+    proj: Path, pushed_to: Path, configured: Path, agent_files: Path, fake_sbx: FakeSbx,
+    exported: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    (configured.parent / "kit").mkdir()
+    (configured.parent / "kit/kit.yaml").write_text("displayName: My.Proj\n")
+    fake_sbx.sandboxes({"name": "my-proj", "status": "running"})
+    state.ensure("my-proj", proj)
+    monkeypatch.chdir(proj / "main")
+    assert config.sandboxed(proj / "amber")
+
+    assert run(cli, ["sb", "disable"]) == 64
+    assert configured.is_file()
+
+    assert run(cli, ["sb", "disable", "-y"]) == 0
+    assert [a[:2] for a in fake_sbx.argv() if a[0] == "env"] == [["env", "rm"]]
+    assert state.token("my-proj") is None
+    home = agent_files / "projects/My.Proj/sandbox"
+    assert sorted(p.name for p in home.iterdir()) == ["declined"]
+    assert not config.sandboxed(proj / "amber")
+    assert last_subject(pushed_to) == "chore(My.Proj): decline a sandbox"
+    assert git("status", "--porcelain", cwd=agent_files) == ""
+
+
+def test_disable_without_a_sandbox_only_remembers_no(
+    proj: Path, pushed_to: Path, configured: Path, agent_files: Path, fake_sbx: FakeSbx,
+    exported: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    monkeypatch.chdir(proj / "main")
+    assert run(cli, ["sb", "disable", "-y"]) == 0
+    assert not [a for a in fake_sbx.argv() if a[0] == "env"]
+    assert not configured.exists()
+    assert (configured.parent / "declined").is_file()
+
+
+def test_disable_needs_no_config(
+    proj: Path, pushed_to: Path, agent_files: Path, fake_sbx: FakeSbx,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    monkeypatch.chdir(proj / "main")
+    assert run(cli, ["sb", "disable"]) == 0
+    assert fake_sbx.argv() == []
+    assert (agent_files / "projects/My.Proj/sandbox/declined").is_file()
+    assert last_subject(pushed_to) == "chore(My.Proj): decline a sandbox"
+
+
+def test_disable_all_keeps_every_project_on_the_host_until_enable(
+    proj: Path, pushed_to: Path, configured: Path, agent_files: Path, fake_sbx: FakeSbx,
+    terminal: Callable[[str], None], monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    flag = agent_files / "sandbox/disabled"
+    (agent_files / "sandbox").mkdir()
+    (agent_files / "sandbox/defaults.sbxenv.yaml").write_text("schemaVersion: '1'\n")
+    monkeypatch.chdir(proj / "main")
+    assert config.sandboxed(proj / "amber")
+
+    assert run(cli, ["sb", "disable", "--all"]) == 0
+    assert flag.is_file()
+    assert configured.is_file()
+    assert not config.sandboxed(proj / "amber")
+    assert fake_sbx.argv() == []
+    assert last_subject(pushed_to) == "chore: disable sandboxes everywhere"
+    status = git("status", "--porcelain", cwd=agent_files)
+    assert "?? sandbox/defaults.sbxenv.yaml" in status  # the commit took only the flag
+    assert "sandbox/disabled" not in status
+
+    configured.unlink()
+    terminal("y\n")
+    assert run(cli, ["sb", "offer"]) == 1
+    assert not (configured.parent / "declined").exists()
+
+    configured.write_text("args: {}\n")
+    assert run(cli, ["sb", "enable"]) == 0
+    assert not flag.exists()
+    assert config.sandboxed(proj / "amber")
+    assert last_subject(pushed_to) == "chore: enable sandboxes"
+    assert run(cli, ["sb", "enable"]) == 0  # nothing to clear
+
+
 def test_status_ls_and_policy(
     proj: Path, configured: Path, fake_sbx: FakeSbx, monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],

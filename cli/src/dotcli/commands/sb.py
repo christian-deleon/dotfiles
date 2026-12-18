@@ -99,6 +99,73 @@ def _write_config(project: Project, *, push: bool) -> None:
     )
 
 
+def _decline(project: Project) -> None:
+    """Record in agent-files, pushed, that this project gets no sandbox and no offer."""
+    from dotcli.core import agentfiles
+    from dotcli.sb import config
+
+    declined = config.declined_file(project)
+    root = agentfiles.ensure()
+    declined.parent.mkdir(parents=True, exist_ok=True)
+    declined.write_text("no sandbox for this project; dot sb init overrides\n")
+    agentfiles.commit(
+        root,
+        f"projects/{project.name}/sandbox",
+        f"chore({project.name}): decline a sandbox",
+        push=True,
+    )
+
+
+@group.command()
+@click.option("--all", "everywhere", is_flag=True, help="Every project, not just this one.")
+@click.option("-y", "--yes", is_flag=True, help="Do not ask first.")
+def disable(everywhere: bool, yes: bool) -> None:
+    """Keep this project's agents on the host, for good.
+
+    Removes the project's sandbox and its config from agent-files and records a no, so
+    nothing offers one again; dot sb init sets it up anew. With --all, no project's agents
+    run in a sandbox and none is offered one, while configs and running sandboxes stay;
+    dot sb enable undoes it. Both are committed and pushed in agent-files.
+    """
+    import shutil
+
+    from dotcli.core import agentfiles
+    from dotcli.projects.project import Project
+    from dotcli.sb import config, export, sbx, state
+
+    if everywhere:
+        flag = config.off_everywhere_file()
+        root = agentfiles.ensure()
+        flag.parent.mkdir(parents=True, exist_ok=True)
+        flag.write_text("sandboxes are off for every project; dot sb enable undoes it\n")
+        agentfiles.commit(
+            root, "sandbox/disabled", "chore: disable sandboxes everywhere", push=True
+        )
+        return
+    project = Project.detect()
+    cfg = config.load(project)
+    if cfg is not None:
+        _confirm(f"Remove {cfg.name} and its config? Its disk and installs are lost.", yes, "-y")
+        if shutil.which("sbx") is not None and sbx.status(cfg.name) is not None:
+            sbx.remove(cfg, export.root())
+        state.forget(cfg.name)
+        shutil.rmtree(config.project_file(project).parent)
+    _decline(project)
+
+
+@group.command()
+def enable() -> None:
+    """Undo dot sb disable --all: projects with a sandbox config use it again.
+
+    A project turned off by dot sb disable has no config left; dot sb init sets it up.
+    """
+    from dotcli.core import agentfiles
+    from dotcli.sb import config
+
+    config.off_everywhere_file().unlink(missing_ok=True)
+    agentfiles.commit(agentfiles.ensure(), "sandbox/disabled", "chore: enable sandboxes", push=True)
+
+
 @group.command()
 def offer() -> None:
     """Ask once whether to give this project a sandbox: yes writes the starter config,
@@ -111,7 +178,7 @@ def offer() -> None:
     """
     import shutil
 
-    from dotcli.core import agentfiles, ui
+    from dotcli.core import ui
     from dotcli.projects.project import Project
     from dotcli.sb import config, lifecycle
 
@@ -122,21 +189,13 @@ def offer() -> None:
     if (
         config.project_file(project).is_file()
         or config.declined_file(project).is_file()
+        or config.off_everywhere_file().is_file()
         or shutil.which("sbx") is None
         or not ui.interactive()
     ):
         raise Exit(1)
     if not ui.confirm(f"Set up a sandbox for {project.name}? No is remembered."):
-        declined = config.declined_file(project)
-        root = agentfiles.ensure()
-        declined.parent.mkdir(parents=True, exist_ok=True)
-        declined.write_text("dot sb offer asked and the answer was no; dot sb init overrides\n")
-        agentfiles.commit(
-            root,
-            f"projects/{project.name}/sandbox",
-            f"chore({project.name}): decline a sandbox",
-            push=True,
-        )
+        _decline(project)
         raise Exit(1)
     try:
         _write_config(project, push=True)
