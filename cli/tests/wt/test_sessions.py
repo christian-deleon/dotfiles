@@ -68,7 +68,9 @@ def harness_args(server: TmuxServer, pane: str, name: str) -> str:
 
     def look() -> bool:
         listed = subprocess.run(
-            ["ps", "-e", "-o", "pid=,ppid=,ucomm=,args="], capture_output=True, text=True
+            ["ps", "-ww", "-e", "-o", "pid=,ppid=,ucomm=,args="],
+            capture_output=True,
+            text=True,
         ).stdout
         parents: dict[str, str] = {}
         rows: list[tuple[str, str, str]] = []
