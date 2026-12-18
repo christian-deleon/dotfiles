@@ -177,8 +177,11 @@ for the worktree, so a reopened session keeps it.
 Notes:
 
 - A handoff is required whenever there is a task description (almost always).
-- `dot wt new` creates a real worktree + branch and a new tmux window, and does
-  **not** switch the client to it.
+- `dot wt new` creates a real worktree. In tmux it also opens a window and does
+  not switch the client to it. A bare project keeps the folder beside `.git`;
+  a plain clone (Grok Build or OpenCode Desktop) keeps it in `<repo>.worktrees`
+  next to the clone. With no tmux, run `dot wt new --no-window` and do the work
+  in the printed path instead of asking the user to re-run it.
 
 ### 4. Report back (after the spawn actually ran)
 

@@ -142,13 +142,13 @@ class _Taken:
         return self._opencode
 
 
-def _free(root: Path, name: str, taken: _Taken) -> bool:
+def _free(root: Path, name: str, taken: _Taken, git_cwd: Path) -> bool:
     path = root / name
     if path.exists() or path.is_symlink():
         return False
     if proc.ok(
         ["git", "show-ref", "--verify", "--quiet", f"refs/heads/{name}"],
-        cwd=root,
+        cwd=git_cwd,
         env=git.safe_env(),
     ):
         return False
@@ -157,17 +157,22 @@ def _free(root: Path, name: str, taken: _Taken) -> bool:
     return str(path) not in taken.antigravity() and str(path) not in taken.opencode()
 
 
-def reserve(root: Path) -> Path:
+def reserve(root: Path, *, git_cwd: Path | None = None) -> Path:
     """Create a free codename folder under ``root`` and return it.
-    ``DOT_WT_CODENAME_ADJ`` and ``DOT_WT_CODENAME_NOUN`` replace the word lists."""
+
+    ``git_cwd`` is the checkout ``git show-ref`` runs in when ``root`` is not one
+    (a plain clone's ``<name>.worktrees`` directory). ``DOT_WT_CODENAME_ADJ`` and
+    ``DOT_WT_CODENAME_NOUN`` replace the word lists.
+    """
     adjectives = _words("DOT_WT_CODENAME_ADJ", ADJECTIVES)
     nouns = _words("DOT_WT_CODENAME_NOUN", NOUNS)
     taken = _Taken()
+    where = git_cwd or root
     for attempt in range(_TRIES):
         name = f"{random.choice(adjectives)}-{random.choice(nouns)}"
         if attempt >= _PLAIN_TRIES:
             name += f"-{random.randrange(0x10000):04x}"
-        if not _free(root, name, taken):
+        if not _free(root, name, taken, where):
             continue
         try:
             (root / name).mkdir()

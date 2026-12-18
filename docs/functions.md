@@ -513,7 +513,7 @@ tw    # fzf picker over every window in every session
 
 ## Agent sessions
 
-One agent session per git worktree, each in its own tmux window with the `tav` layout. Worktrees live beside a bare repository (`<project>/.git`, set up by [`gcb`](#gcb-repo-url)); every new session gets its own folder with a generated two-word name (`brisk-otter`), and the window shows the branch checked out there. `wtc`, `wta`, `wtx`, `tav` and `tavk` are thin wrappers over `dot wt` (`dot wt --help` lists its commands; `dot agent` sends messages, labels windows and handles claims).
+One agent session per git worktree, each in its own tmux window with the `tav` layout. The tmux layout keeps worktrees beside a bare repository (`<project>/.git`, set up by [`gcb`](#gcb-repo-url)). A plain clone, which is what Grok Build and OpenCode Desktop open, gets the same codename folder in `<repo>.worktrees` next to the clone, and `dot wt new --no-window` prints that path without a tmux window. Every new session gets a generated two-word name (`brisk-otter`), and the window shows the branch checked out there. `wtc`, `wta`, `wtx`, `tav` and `tavk` are thin wrappers over `dot wt` (`dot wt --help` lists its commands; `dot agent` sends messages, labels windows and handles claims).
 
 ### `wtc [-p|--prompt <text>] [-n|--no-switch] [-j|--job <job>] [-m|--model <model>] [-e|--effort <level>] [branch [base]]`
 
@@ -526,7 +526,7 @@ Pass `-p`/`--prompt` (or `-f`/`--prompt-file`) to start the agent on a prompt. P
 
 Pass `-j`/`--job` to use a job's model and effort from `ai/models.yaml` (`plan`, `implement`, `review`, `small`) for the harness in `$AI_TOOL`; `-m`/`--model` and `-e`/`--effort` override it. The choice is saved in the worktree's git directory (`ai-launch`), so every later launch there (`wta`, `tav`, a continued conversation) keeps it. OpenCode has no per-session flag and starts on its configured default; Antigravity passes only `--effort` from `-j` (its job entries hold subagent tiers, not `agy --model` names). A job spawn refuses the default branch itself.
 
-The project must be bare; a normal clone with its own checkout is refused (`dot wt ls` still works there). Requires `$AI_TOOL` / `$AI_TOOL_RESUME` — run `dot ai tool` first.
+A bare project and a plain clone both work. The tmux wrappers need a terminal running tmux; a desktop session uses `dot wt new --no-window` and does the work in the printed folder. Requires `$AI_TOOL` / `$AI_TOOL_RESUME` — run `dot ai tool` first.
 
 ```bash
 wtc                                         # detached session on the latest default branch, jump to it
@@ -617,5 +617,5 @@ Notes:
 - Functions marked with \* use fzf for interactive selection
 - Most Kubernetes functions respect the current namespace context
 - Many functions provide both interactive (fzf) and direct argument modes
-- `wtc` needs a bare repo clone (use `gcb` to set up)
+- `wtc` in tmux is happiest on a bare clone (`gcb`); a plain clone uses `dot wt new --no-window`
 - `wtc` / `wta` create tmux sessions — use `tl` to list and `tka` to kill all

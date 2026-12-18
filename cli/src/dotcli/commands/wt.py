@@ -135,7 +135,11 @@ def new(
     sandbox: bool | None,
     no_window: bool,
 ) -> None:
-    """Open a session in a new codename folder beside the others (a bare project only).
+    """Open a session in a new codename folder.
+
+    A bare project (``<project>/.git``) keeps the folder beside its other worktrees.
+    A plain clone, which a desktop app opens, keeps it in ``<name>.worktrees`` next
+    to the clone. ``--no-window`` prints that path and starts no tmux session.
 
     BRANCH is checked out (fast-forwarded to origin's), tracked from origin, or created
     from BASE or the latest default branch; without it the folder starts detached there.

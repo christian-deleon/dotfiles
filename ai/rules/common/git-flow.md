@@ -17,9 +17,12 @@
 
 ## Detached folders
 
-A `wtc` folder starts on a detached HEAD. In a linked worktree on a
-detached HEAD with no rebase or bisect running, name the branch once the
-work is clear, by the profile's `New work:` line:
+A `wtc` folder starts on a detached HEAD. `dot wt new` creates that folder
+for a bare project (beside `.git`) and for a plain clone (in `<repo>.worktrees`
+next to it, which is the checkout a desktop app has open). Without tmux,
+`dot wt new --no-window` prints the path; do the work there. In a linked
+worktree on a detached HEAD with no rebase or bisect running, name the
+branch once the work is clear, by the profile's `New work:` line:
 
 | `New work:` | Do |
 |---|---|
