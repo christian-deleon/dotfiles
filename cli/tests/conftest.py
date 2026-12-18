@@ -87,6 +87,9 @@ def isolated_host(
     home = tmp_path_factory.mktemp("home")
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("PATH", system_path())
+    for var in list(os.environ):
+        if var.startswith("GIT_CONFIG"):
+            monkeypatch.delenv(var, raising=False)
     for var in (
         "TMUX",
         "TMUX_PANE",

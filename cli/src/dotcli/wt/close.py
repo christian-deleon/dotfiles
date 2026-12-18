@@ -228,13 +228,14 @@ def _confirm_discard(count: int, worktrees: int) -> bool:
 
 
 def _windows_of(entry: Entry) -> set[str]:
-    if not tmux.run("info"):
-        return set()
-    found = {
-        row[1]
-        for row in tmux.panes(("#{@ai_wt}", "#{window_id}")) or []
-        if len(row) == 2 and row[0] == str(entry.path)
-    }
+    # ``tmux info`` exits 1 on tmux 3.5 when the server has sessions but no attached
+    # client, which is the usual state of a detached worktree window. ``list-panes``
+    # is what actually says whether those windows exist.
+    rows = tmux.panes(("#{@ai_wt}", "#{window_id}"))
+    if not rows:
+        found: set[str] = set()
+    else:
+        found = {row[1] for row in rows if len(row) == 2 and row[0] == str(entry.path)}
     if entry.session:
         window = tmux.output("display-message", "-p", "-t", entry.session.pane, "#{window_id}")
         if window:

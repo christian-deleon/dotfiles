@@ -1,0 +1,19 @@
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools the suite shells out to
+        run: sudo apt-get update && sudo apt-get install -y shellcheck tmux
+      - name: scripts/check.sh
+        run: bash scripts/check.sh
