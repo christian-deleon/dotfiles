@@ -112,7 +112,7 @@ git log --oneline -10 # recent commits for style/scope reference
 
 ### 2. Check for Sensitive Files
 
-**NEVER commit files that likely contain secrets:**
+Do not commit files that likely contain secrets:
 
 - `.env`, `.env.*` (except `.env.example`)
 - `credentials.json`, `secrets.yaml`, `*token*`, `*secret*`
@@ -121,10 +121,9 @@ git log --oneline -10 # recent commits for style/scope reference
 
 If the user explicitly asks to commit these, **warn them** and ask for confirmation.
 
-### 3. Verify Before Commit — MANDATORY (unless `--no-verify` or already verified)
+### 3. Verify before commit (unless `--no-verify` or already verified)
 
-> **CRITICAL: Never create a git commit until the pending changes are verified — unless the user explicitly passed `--no-verify` (or an equivalent phrase above).**
-> A passing run from **this conversation** that covers the current tree counts — do not re-run it. A clean `git status` is not enough.
+Do not create a git commit until the pending changes are verified, unless the user explicitly passed `--no-verify` (or an equivalent phrase above). A passing run from this conversation that covers the current tree counts; do not re-run it. A clean `git status` is not enough.
 
 **If `--no-verify` (or equivalent) was given:** skip this entire step and continue to step 4. Do not run formatters, linters, typechecks, or tests as part of this skill. Proceed immediately.
 
@@ -170,7 +169,7 @@ Run verification **once** against the full pending tree — once this session, n
 
 If the repo truly has no verify/format/test tooling and the change is docs-only or similarly inert, note that in the final summary and proceed. When in doubt whether prior coverage matches the current tree, run the missing gates — do not re-run a passing coverage you can point to.
 
-### 4. Identify Logical Groups — ALWAYS DO THIS
+### 4. Identify logical groups
 
 **Default assumption: changes need multiple commits.** Start by treating every changed file as its own potential commit, then merge files together ONLY when they clearly serve the same purpose. Never start from the assumption that everything is one commit.
 
@@ -187,7 +186,7 @@ Follow this process:
 - **Tightly coupled** — a code change and its directly corresponding test = one commit
 - **Same type AND scope** — e.g., two related doc updates = one commit
 
-**You MUST split into multiple commits when ANY of these are true:**
+Split into multiple commits when any of these are true:
 
 - Changes touch unrelated features, bug fixes, or modules
 - There are new features mixed with unrelated refactors or cleanups

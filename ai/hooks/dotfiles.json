@@ -7,6 +7,9 @@
       { "hooks": [{ "type": "command", "command": "user_prompt_submit_clear.sh" }] },
       { "hooks": [{ "type": "command", "command": "session_state.sh", "args": ["working"] }] }
     ],
+    "PreToolUse": [
+      { "hooks": [{ "type": "command", "command": "pre_tool_use_boundaries.sh", "timeout": 10 }] }
+    ],
     "PostToolUse": [
       { "hooks": [{ "type": "command", "command": "session_state.sh", "args": ["working"], "timeout": 5 }] }
     ],

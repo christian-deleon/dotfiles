@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Host-only PreToolUse gate for the permission-bypass launchers (cca, gra, aga).
+# Inside a dot sandbox the microVM is the boundary, so this allows the call.
+# Registered for Claude by dotcli.ai.claude, for Grok by dotfiles.json and for
+# Antigravity by dotcli.ai.antigravity. Prints a decision either way: Antigravity
+# requires one, and exit 2 is the deny for Claude and Grok.
+#
+# Blocks, on the host only: reading SSH keys, AWS credentials, 1Password agent
+# config or a netrc; writing the live ~/.dotfiles checkout (agent-files is the
+# private overlay those commands are allowed to touch); merging a request;
+# force-pushing the default branch.
+
+[ -f /etc/sandbox-persistent.sh ] && { printf '%s\n' '{"decision":"allow"}'; exit 0; }
+
+payload=$(cat 2>/dev/null || true)
+command -v jq >/dev/null 2>&1 || { printf '%s\n' '{"decision":"allow"}'; exit 0; }
+
+file=$(jq -r '.tool_input.file_path // .tool_input.path // .toolInput.file_path // .toolInput.path // ""' <<<"$payload" 2>/dev/null)
+cmd=$(jq -r '.tool_input.command // .toolInput.command // ""' <<<"$payload" 2>/dev/null)
+
+deny() {
+    jq -n --arg r "$1" '{decision: "deny", reason: $r}'
+    exit 2
+}
+
+home=${HOME%/}
+case $file in
+    "$home"/.ssh | "$home"/.ssh/* | ~/.ssh | ~/.ssh/* | \
+        "$home"/.aws | "$home"/.aws/* | ~/.aws | ~/.aws/* | \
+        "$home"/.config/op | "$home"/.config/op/* | ~/.config/op | ~/.config/op/* | \
+        "$home"/.netrc | ~/.netrc)
+        deny "That file is a credential. Read it only when the user asks for this file."
+        ;;
+    "$home"/.dotfiles/agent-files | "$home"/.dotfiles/agent-files/* | \
+        ~/.dotfiles/agent-files | ~/.dotfiles/agent-files/*) ;;
+    "$home"/.dotfiles | "$home"/.dotfiles/* | ~/.dotfiles | ~/.dotfiles/*)
+        deny "The live ~/.dotfiles checkout is not where work lands. Use a worktree."
+        ;;
+esac
+
+case $cmd in
+    *~/.ssh* | *"$home"/.ssh* | *~/.aws* | *"$home"/.aws* | \
+        *~/.config/op* | *"$home"/.config/op* | *~/.netrc* | *"$home"/.netrc*)
+        deny "That command reads a credential. Run it only when the user asks for that file."
+        ;;
+esac
+
+case $cmd in
+    *~/.dotfiles/agent-files* | *"$home"/.dotfiles/agent-files*) ;;
+    *~/.dotfiles* | *"$home"/.dotfiles*)
+        deny "The live ~/.dotfiles checkout is not where work lands. Use a worktree."
+        ;;
+esac
+
+case $cmd in
+    *'gh pr merge'* | *'gt pr merge'* | *'glab mr merge'*)
+        deny "Merging is the closeout skill's call, or a review the user asked for."
+        ;;
+esac
+
+# A force-push of the default branch. --force-with-lease contains --force.
+case $cmd in
+    *'git push '*)
+        case $cmd in
+            *--force* | *' -f '* | *'+main'* | *'+master'*)
+                case $cmd in
+                    *' main'* | *' master'*)
+                        deny "A force-push of the default branch needs the user to ask for it."
+                        ;;
+                esac
+                ;;
+        esac
+        ;;
+esac
+
+printf '%s\n' '{"decision":"allow"}'
+exit 0

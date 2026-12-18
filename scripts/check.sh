@@ -44,7 +44,8 @@ fi
 
 step "shellcheck"
 if command -v shellcheck >/dev/null; then
-    shellcheck -S warning install.sh dot.sh bin/dot scripts/*.sh scripts/handlers/*.sh ||
+    shellcheck -S warning install.sh dot.sh bin/dot scripts/*.sh scripts/handlers/*.sh \
+        scripts/tools/*.sh ai/hooks/*.sh ||
         bad shellcheck
 else
     echo "  skipped (shellcheck not installed)"

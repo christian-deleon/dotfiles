@@ -26,7 +26,8 @@ def wanted(root: Path) -> dict[str, list[dict[str, object]]]:
             }
         ],
         "PreToolUse": [
-            {"hooks": [hook(root, "session_state.sh blocked")], "matcher": "AskUserQuestion"}
+            {"hooks": [hook(root, "session_state.sh blocked")], "matcher": "AskUserQuestion"},
+            {"hooks": [hook(root, "pre_tool_use_boundaries.sh")]},
         ],
         "PostToolUse": [{"hooks": [hook(root, "session_state.sh working")]}],
         "Stop": [
@@ -53,6 +54,7 @@ def wanted(root: Path) -> dict[str, list[dict[str, object]]]:
 
 
 ATTRIBUTION = {"commit": "", "pr": "", "sessionUrl": False}
+DENY = ["Read(~/.ssh/**)", "Read(~/.aws/**)", "Read(~/.config/op/**)"]
 
 
 def test_install_links_and_writes_settings(root: Path, home: Path, make_target: MakeTarget) -> None:
@@ -63,7 +65,11 @@ def test_install_links_and_writes_settings(root: Path, home: Path, make_target: 
     assert sorted(p.name for p in (home / ".claude/rules").iterdir()) == ["one.md", "two.md"]
     settings = home / ".claude/settings.json"
     text = settings.read_text()
-    assert json.loads(text) == {"hooks": wanted(root), "attribution": ATTRIBUTION}
+    assert json.loads(text) == {
+        "hooks": wanted(root),
+        "attribution": ATTRIBUTION,
+        "permissions": {"deny": DENY},
+    }
     assert text.startswith('{\n  "hooks": {\n    "SessionStart": [\n')
     assert stat.S_IMODE(settings.stat().st_mode) == 0o600
     assert "updated Claude hooks in ~/.claude/settings.json" in target.changes.entries
@@ -90,13 +96,16 @@ def test_settings_keep_foreign_hooks_and_drop_retired_ones(
                     "Old": [{"hooks": [hook(root, "gone.sh")]}],
                 },
                 "attribution": {"commit": "x", "extra": 1},
+                "permissions": {"deny": ["Read(/.env)"], "allow": ["Bash(npm test)"]},
             }
         ),
     )
     target = make_target("claude")
     claude.ensure_settings(target)
     data = json.loads((home / ".claude/settings.json").read_text())
-    assert list(data) == ["model", "hooks", "attribution"]
+    assert list(data) == ["model", "hooks", "attribution", "permissions"]
+    assert data["permissions"]["deny"] == ["Read(/.env)", *DENY]
+    assert data["permissions"]["allow"] == ["Bash(npm test)"]
     assert data["attribution"] == {"commit": "", "extra": 1, "pr": "", "sessionUrl": False}
     assert "Old" not in data["hooks"]
     assert data["hooks"]["Stop"] == [{"hooks": [foreign]}, *wanted(root)["Stop"]]

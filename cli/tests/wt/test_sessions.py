@@ -68,7 +68,9 @@ def harness_args(server: TmuxServer, pane: str, name: str) -> str:
 
     def look() -> bool:
         listed = subprocess.run(
-            ["ps", "-e", "-o", "pid=,ppid=,ucomm=,args="], capture_output=True, text=True
+            ["ps", "-ww", "-e", "-o", "pid=,ppid=,ucomm=,args="],
+            capture_output=True,
+            text=True,
         ).stdout
         parents: dict[str, str] = {}
         rows: list[tuple[str, str, str]] = []
@@ -232,15 +234,24 @@ def test_window_commands_need_tmux(
     assert "layout: run it inside tmux" in capsys.readouterr().err
 
 
-def test_new_needs_a_bare_project(
+def test_new_in_a_plain_clone_lands_beside_it(
     tmp_path: Path,
-    launcher: TmuxServer,
+    tmux_absent: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.chdir(make_clone(tmp_path, "other"))
-    assert run(cli, ["wt", "new"]) == 1
-    assert "new: needs a bare project" in capsys.readouterr().err
+    """A desktop app opens a normal clone. The new worktree sits beside it, and the
+    clone's own checkout is left on its branch."""
+    (Path.home() / ".localrc").write_text(LOCALRC)
+    (tmp_path / "agent-files").mkdir()
+    monkeypatch.setenv("DOT_AGENT_FILES", str(tmp_path / "agent-files"))
+    clone = make_clone(tmp_path, "other")
+    monkeypatch.chdir(clone)
+    assert run(cli, ["wt", "new", "--no-window", "desk"]) == 0
+    printed = Path(capsys.readouterr().out.strip())
+    assert printed.parent == tmp_path / "other.worktrees"
+    assert git("branch", "--show-current", cwd=printed) == "desk"
+    assert git("branch", "--show-current", cwd=clone) == "main"
 
 
 # ─── open ─────────────────────────────────────────────────────────────────────

@@ -77,7 +77,8 @@ def test_hooks_own_only_the_dotfiles_entry(root: Path, home: Path, make_target: 
                     "hooks": [
                         cmd(f"notification_notify.sh; {d}/session_state.sh blocked; {allow}", 10)
                     ],
-                }
+                },
+                {"matcher": "", "hooks": [cmd("pre_tool_use_boundaries.sh", 10)]},
             ],
             "PostToolUse": [{"matcher": "", "hooks": [cmd("session_state.sh working", 5)]}],
             "Stop": [

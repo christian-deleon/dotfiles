@@ -209,7 +209,11 @@ def _sandboxed(args: str) -> str | None:
 def _harness_procs(pane_pids: set[str]) -> dict[str, _Proc]:
     """The harness running under each pane, by pane pid: the one fewest parents up."""
     listed = proc.capture(
-        ["ps", "-e", "-o", "pid=,ppid=,ucomm=,args="], check=False, errors="replace"
+        # -ww: without it ps stops the command at the terminal width, so a narrow
+        # CI log hides the flags that say a harness is auto-approving.
+        ["ps", "-ww", "-e", "-o", "pid=,ppid=,ucomm=,args="],
+        check=False,
+        errors="replace",
     ).stdout
     parents: dict[str, str] = {}
     running: list[tuple[str, _Proc]] = []

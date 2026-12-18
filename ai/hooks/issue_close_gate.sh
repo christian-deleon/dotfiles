@@ -109,7 +109,6 @@ case $tool in
     gt) state=$(timeout 10 gt issue view "$issue" --host "$host" -R "$repo" --json state -q .state 2>/dev/null) ;;
     glab) state=$(timeout 10 glab issue view "$issue" -R "$url" --output json 2>/dev/null | jq -r '.state // empty' 2>/dev/null) ;;
 esac
-state=${state,,}
 if [[ -n $state ]]; then
     mkdir -p -- "${tracker_cache%/*}" 2>/dev/null \
         && printf '%s %s\n' "$tool" "$login" >"$tracker_cache" 2>/dev/null
@@ -118,11 +117,11 @@ else
 fi
 
 case $state in
-    closed)
+    closed | CLOSED)
         mkdir -p -- "$close_dir" 2>/dev/null && : >"$stamp" 2>/dev/null
         exit 0
         ;;
-    open | opened) ;;
+    open | opened | OPEN | OPENED) ;;
     *)
         if [[ -z $tool ]]; then
             allow_with_note "Could not check whether issue #$issue is closed: no logged-in gh, gt, or glab knows $host. If it is still open, close it from this session."

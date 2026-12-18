@@ -45,7 +45,7 @@ Harnesses are manifest items (`claude`, `grok`, `opencode`, `antigravity`). With
 | `ai/skills/<name>/` | `~/.claude/skills/<name>` (per-directory symlink; `skills/synced/` is Claude's and is left alone) |
 | `ai/agents/*.md` | `~/.claude/agents/` (symlink, or a rendered file for an agent with a `job:`) |
 | `ai/rules/**/*.md` | `~/.claude/rules/<basename>.md` (flattened) |
-| `ai/hooks/*.sh` (tmux waiting flag, `session_state.sh`) | merged into `~/.claude/settings.json` `hooks`, plus blank commit/PR attribution |
+| `ai/hooks/*.sh` (tmux waiting flag, `session_state.sh`, host boundary) | merged into `~/.claude/settings.json` `hooks`, plus blank commit/PR attribution and `Read` denies for `~/.ssh`, `~/.aws` and `~/.config/op` |
 
 Do not add a project `CLAUDE.md`. Claude Code reads a repo `AGENTS.md` on its own, and ignores it when a `CLAUDE.md` is also present in that directory or a parent.
 

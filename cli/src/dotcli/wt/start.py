@@ -115,6 +115,20 @@ def _link_agent_files(worktree: Path) -> None:
         )
 
 
+def _worktree_parent(project: Project) -> Path:
+    """Where a new codename folder goes.
+
+    A bare project keeps worktrees beside ``.git``. A plain clone, which is what a
+    desktop app opens, keeps them in a sibling ``<name>.worktrees`` directory so the
+    clone's own checkout stays the branch it already has.
+    """
+    if project.bare:
+        return project.root
+    parent = project.root.parent / f"{project.root.name}.worktrees"
+    parent.mkdir(exist_ok=True)
+    return parent
+
+
 def new(
     branch: str | None,
     base: str | None,
@@ -143,11 +157,6 @@ def new(
     if branch and not proc.ok(["git", "check-ref-format", "--branch", branch]):
         raise DotError(f"new: '{branch}' is not a valid branch name", USAGE)
     project = Project.detect()
-    if not project.bare:
-        raise DotError(
-            "new: needs a bare project (<project>/.git, worktrees beside it); this repository "
-            "has its own checkout"
-        )
     text = prompt.read()
     here = with_window and switch and window.caller_free(project.root)
     cwd = project.here
@@ -174,7 +183,7 @@ def new(
             launch.save(other, name, model, effort)
         worktree = other
     else:
-        worktree = codename.reserve(project.root)
+        worktree = codename.reserve(_worktree_parent(project), git_cwd=cwd)
         if not _add(worktree, branch, base, start, cwd):
             with contextlib.suppress(OSError):
                 worktree.rmdir()

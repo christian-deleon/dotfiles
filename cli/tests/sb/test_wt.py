@@ -160,6 +160,10 @@ def windows(
     for name in ("nvim", "k9s"):
         (stubs / name).write_text("#!/bin/sh\nsleep 600\n")
         (stubs / name).chmod(0o755)
+    # The pane's ``bin/dot`` bootstraps uv when it is not on PATH. On Arch that
+    # binary is in /usr/bin; elsewhere the download is a guarded curl.
+    (stubs / "uv").write_text("#!/bin/sh\nexit 0\n")
+    (stubs / "uv").chmod(0o755)
     (stubs / "sbx").unlink()
     path = system_path(tmux_server.bin_dir, fake_sbx.folder, stubs)
     monkeypatch.setenv("PATH", path)

@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # notify_common.sh — shared helpers for AI agent notification hooks.
 # No shebang, no strict-mode (callers control their own shell options).
 
@@ -11,6 +12,7 @@
 # Walks the process tree to find the agent — env vars are unreliable
 # here because they leak across shells if you launched one agent from
 # another's session.
+# shellcheck disable=SC2034 # callers read tool, project, worktree, hook_reason, hook_fully_idle
 notify::collect_context() {
     local payload out cwd dir head pid stat comm toplevel gitdir tmux_session=""
 

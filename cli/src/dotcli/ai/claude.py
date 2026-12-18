@@ -17,6 +17,7 @@ _HOOKS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("SessionStart", "", ("session_state.sh idle",)),
     ("UserPromptSubmit", "", ("user_prompt_submit_clear.sh", "session_state.sh working")),
     ("PreToolUse", "AskUserQuestion", ("session_state.sh blocked",)),
+    ("PreToolUse", "", ("pre_tool_use_boundaries.sh",)),
     ("PostToolUse", "", ("session_state.sh working",)),
     ("Stop", "", ("stop_notify.sh", "session_state.sh idle", "issue_close_gate.sh")),
     ("StopFailure", "", ("session_state.sh idle",)),
@@ -31,6 +32,14 @@ _HOOKS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
 # Empty strings keep Claude out of commit trailers and PR bodies; sessionUrl drops the
 # Claude-Session trailer from cloud sessions.
 _ATTRIBUTION = {"commit": "", "pr": "", "sessionUrl": False}
+
+# Home credentials. A repo .claude/settings.json would not reach Grok or Antigravity,
+# and would not apply on a machine whose session never starts inside this repo.
+_SECRET_DENY = (
+    "Read(~/.ssh/**)",
+    "Read(~/.aws/**)",
+    "Read(~/.config/op/**)",
+)
 
 
 def _merge(settings: Json, hooks_dir: str) -> Json:
@@ -60,7 +69,22 @@ def _merge(settings: Json, hooks_dir: str) -> Json:
         events[event] = [*events.get(event, []), group]
     merged["hooks"] = events
     merged["attribution"] = {**cast(Json, settings.get("attribution") or {}), **_ATTRIBUTION}
+    _deny_secrets(merged)
     return merged
+
+
+def _deny_secrets(settings: Json) -> None:
+    """Add the home-credential Read rules, keeping every deny the user already set."""
+    raw = settings.get("permissions")
+    permissions: Json = cast(Json, raw) if isinstance(raw, dict) else {}
+    settings["permissions"] = permissions
+    found = permissions.get("deny")
+    items = cast(list[object], found) if isinstance(found, list) else []
+    deny = [str(item) for item in items]
+    for rule in _SECRET_DENY:
+        if rule not in deny:
+            deny.append(rule)
+    permissions["deny"] = deny
 
 
 def ensure_settings(target: Target) -> None:
