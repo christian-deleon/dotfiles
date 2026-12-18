@@ -91,16 +91,17 @@ def _checkout_branch(path: Path) -> None:
 
 
 def commit(path: Path, subdir: str, message: str, *, push: bool = False) -> None:
-    """Commit what changed under ``subdir``; silent when nothing did. With ``push``, push
-    the branch to its upstream too; a failed push only warns, the commit stays."""
+    """Commit what changed at ``subdir``, a folder or one file; silent when nothing did.
+    With ``push``, push the branch to its upstream too; a failed push only warns, the
+    commit stays."""
     if not (path / ".git").exists():
         return
     status = proc.capture(
-        ["git", "-C", path, "status", "--porcelain", "--", f"{subdir}/"], check=False, stderr=True
+        ["git", "-C", path, "status", "--porcelain", "--", subdir], check=False, stderr=True
     )
     if not status.stdout.strip():
         return
-    proc.ok(["git", "-C", path, "add", f"{subdir}/"])
+    proc.ok(["git", "-C", path, "add", "--", subdir])
     if not proc.ok(["git", "-C", path, "commit", "-m", message]):
         return
     if not push:

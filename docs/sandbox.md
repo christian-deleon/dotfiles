@@ -114,6 +114,12 @@ Everything else is refused with exit 77, and so is a request from a folder whose
 
 When the project picker (prefix+C, `tp`) opens a new session for a project with no sandbox config, it runs `dot sb offer`, which asks once whether to set one up. Yes writes the starter config, commits and pushes agent-files, and builds the sandbox (`dot sb up -y`). The session itself opens on the host in the project folder; agents in worktrees (`wtc`, `wta`) run in the sandbox. Edit the config afterwards and `dot sb rebuild`. No writes `agent-files/projects/<name>/sandbox/declined`, committed and pushed, so no machine asks again; `dot sb init` still sets one up and drops the file. It asks only in a terminal with `sbx` installed. A failed push leaves the commit local with a warning.
 
+## Turning sandboxes off
+
+`dot sb disable` keeps one project's agents on the host for good: it removes the sandbox and the project's config from agent-files, records a no (the same `declined` file the offer writes), and commits and pushes, so no machine uses or offers a sandbox for it. `dot sb init` sets one up again. Without `-y` it asks first, since the sandbox's disk is lost.
+
+`dot sb disable --all` is the switch for every project: it writes `agent-files/sandbox/disabled`, pushed, and from then on worktree agents run on the host and no new session offers a sandbox. Configs and running sandboxes stay (stop them with `dot sb rm`), and `dot sb up` and `dot sb agent` still work by hand. `dot sb enable` removes the file; projects with a config use their sandbox again.
+
 ## Worktree windows
 
 In a project with a sandbox config, `dot wt new`, `open` and `layout` (and `wtc`, `wta`) start its agents in the sandbox, creating the sandbox first when it does not exist yet, also after `dot sb rm`. `--no-sandbox` keeps a worktree's agents on the host until `--sandbox`. dot decides from its own state on the host, never from the worktree or its git files, which the sandbox can write: it records the project's root the first time it sees the project, and from then on goes by that folder.

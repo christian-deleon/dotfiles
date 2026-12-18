@@ -54,6 +54,12 @@ def declined_file(project: Project) -> Path:
     return project_file(project).with_name("declined")
 
 
+def off_everywhere_file() -> Path:
+    """``dot sb disable --all`` writes it: no project's agents run in a sandbox and none
+    is offered one. Configs and running sandboxes are left alone."""
+    return paths.agent_files_dir() / "sandbox" / "disabled"
+
+
 def private_defaults() -> Path:
     return paths.agent_files_dir() / "sandbox" / "defaults.sbxenv.yaml"
 
@@ -160,8 +166,8 @@ def require(project: Project) -> Config:
 
 
 def sandboxed(folder: Path) -> bool:
-    """Whether agents for ``folder`` run in a sandbox: its project has a sandbox file and
-    no --no-sandbox keeps the folder on the host.
+    """Whether agents for ``folder`` run in a sandbox: its project has a sandbox file,
+    sandboxes are not off everywhere, and no --no-sandbox keeps the folder on the host.
 
     The project is the recorded root holding the folder (dot sb init and up record it),
     never what git says, since a sandbox can rewrite the git links in its folders. A
@@ -170,6 +176,8 @@ def sandboxed(folder: Path) -> bool:
     """
     from dotcli.sb import state
 
+    if off_everywhere_file().is_file():
+        return False
     top = state.covering(folder)
     if top is None:
         try:
