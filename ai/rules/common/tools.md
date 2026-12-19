@@ -26,7 +26,8 @@ may be off on this machine.
   no match, read the official docs through Firecrawl, not random posts.
 - When a needed server is off, ask the user to enable it before falling
   back to a CLI or guessing, unless a skill names the tool for that step
-  (the forge CLIs in `issue` and `merge-request`).
+  (the forge CLIs in `capture-issue`, `next-issue`, `triage-issues` and
+  `merge-request`).
 
 ## Searching and subagents
 
