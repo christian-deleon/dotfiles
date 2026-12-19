@@ -8,7 +8,7 @@ user-invocable: true
 
 # /onboard — record how this project works with the agent setup
 
-The user's skills are generic: `/issue`, `/closeout`
+The user's skills are generic: `/capture-issue`, `/closeout`
 and the rest behave the same in every project until a project says otherwise.
 `/onboard` studies one project and writes down what is different about it: who
 reads its issues, whether work may land on main directly, what its sessions must
@@ -52,7 +52,7 @@ user approves.
 
 - **Instructions and docs:** `AGENTS.md`, `README`, `CONTRIBUTING`, issue and
   merge-request templates, CI configuration.
-- **Forge:** the remote, the tool that claims it (see the `issue` skill), and
+- **Forge:** the remote, the tool that claims it (see `capture-issue`), and
   the repository's visibility (`gh repo view --json visibility`, the Gitea or
   GitLab equivalent). Public visibility means `Kind: public`.
 - **Merging:** protected branches, required reviews, a merge-request skill or
@@ -126,7 +126,7 @@ user's go.
 push` makes the merge go cover a fast-forward push of main and deleting the
 pushed work branch. `agents:` names the label and account through which an
 agent service takes issues; `own work:` says how the owner's own work is
-tracked, which `wtc` and `issue` then follow.
+tracked, which `wtc` and `capture-issue` then follow.
 
 Then any project-side additions, each with a one-line reason:
 

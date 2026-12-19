@@ -32,7 +32,7 @@ git status --short
 - Use `origin` unless it is unclear where the request belongs (fork with an
   `upstream`); then ask one question.
 
-Find the forge and its tool with [the issue skill's forges.md](../issue/forges.md);
+Find the forge and its tool with [capture-issue's forges.md](../capture-issue/forges.md);
 the create commands are in step 5. If a repo has its own template
 (`.github/PULL_REQUEST_TEMPLATE*`, `.gitea/`, `.gitlab/merge_request_templates/`),
 read it and tell the user it exists; the section layout below still applies
