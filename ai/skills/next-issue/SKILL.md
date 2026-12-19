@@ -1,346 +1,206 @@
 ---
 name: next-issue
-description: Start a session by picking the next issue to work on from the current repo's tracker (GitHub, Gitea, GitLab): highest priority group first, then judgment within it, skipping issues already being worked on (another window, an open pull or merge request, a pushed branch) or that would conflict with that work; once approved, checks whether it is already fixed and recommends next steps. Use for /next-issue, 'what should I work on', or 'pick an issue'.
-argument-hint: "[priority label prefix, default: priority]"
+description: "Pick the next issue to work on in this session — from the priority queue when given no context, or filtered by topic, milestone, effort, or #number when context is given — skipping blocked or in-progress work, then dig into the chosen issue and codebase to align before coding. Use for /next-issue, 'what should I work on', or 'pick an issue'."
+argument-hint: "[#number | topic, milestone, or filter] (empty = from priority queue)"
 user-invocable: true
 ---
 
-# /next-issue — pick the next issue by priority, then judgment
+# /next-issue — pick the right issue, then orient before coding
 
-The user opens a session in a project and wants the tracker to decide what to
-work on: group the open issues by priority, take the highest group, and within
-it judge which issue matters most next. The job is to find that one
-issue, show it, and stop for a go-ahead. Nothing in the tracker changes, and
-the window is not labeled with the issue until the user approves it.
+The user is starting (or continuing) a session and wants the next issue to work
+on. Two ways this runs:
 
-Until the user approves an issue, this skill only recommends: no reading the
-repo's code, no reproducing, no diagnosing, no proposing a fix or plan.
-Everything you say about the issue comes from its own text. Once they approve,
-step 6 investigates it, still without changing anything.
+- **Queue mode (no context given):** rank open, unblocked issues by priority and
+  judgment, skipping anything another session or open pull/merge request already
+  owns or collides with.
+- **Context-steered mode (`$ARGUMENTS` or conversation context names a
+  `#number`, topic, area, milestone, effort size, or follow-up):** apply the
+  same blocker and collision checks, filtered and ranked by that context. When
+  the user names a single `#number` directly, skip the candidate menu and go
+  straight to checking collisions, claiming, and orienting (step 5).
 
-The user reads your answers instead of the issue: they have not opened it and
-will not. Every answer must make sense without it.
+The user reads your messages instead of opening the tracker: every reply must
+make sense on its own, with context **before** conclusions, options, or
+questions (`talk-like-a-human`).
 
-The most common failure is inventing a priority order the repo does not
-define. Trackers here express priority in labels, and the order comes from the
-labels' own names. Read them, do not guess.
+The most common failures are:
+1. Grouping from a truncated issue list instead of paging the whole tracker.
+2. Inventing a priority order instead of reading the repo's own labels.
+3. Recommending an issue that is `blocked_by` another open ticket or collides
+   with another worktree.
+4. Forcing every picked issue through a rigid bug-triage template (inventing
+   implementation steps on open design issues, or inventing test/verification
+   plans on wording edits).
+5. Jumping straight into editing files once an issue is picked instead of
+   orienting and talking with the user first.
 
-## 1. Find the forge and repo
+## 1. Find the forge and gather tracker state
 
-Follow [the issue skill's forges.md](../issue/forges.md).
+Follow [../capture-issue/forges.md](../capture-issue/forges.md), including full
+pagination on every list call.
 
-## 2. Find the priority labels
+During candidate selection (steps 1–4), read tracker metadata and git/worktree
+state only — do not read project source files or diagnose code before an issue
+is chosen.
 
-List the repo's labels with a high limit so nothing silently truncates at 30:
+1. **Labels:** list all repo labels (`--limit 1000` / paged). Priority labels
+   are scoped under `priority` (`priority/high`, `priority: high`, `P1`) unless
+   the repo uses another obvious priority prefix:
+   - `critical` / `urgent` > `high` > `medium` / `normal` > `low`
+   - `p0` > `p1` > `p2` … (lowest number first)
+   - No priority labels: treat all open issues as one `"unprioritized"` group
+     without creating labels or asking. Ask one question only if priority labels
+     exist and their order is genuinely ambiguous.
+2. **Open issues & milestones:** list **every** open issue (not pull/merge
+   requests) with number, title, creation date, labels, assignees, milestone,
+   `blockedBy` (where returned in list JSON), and URL. Note total open count and
+   `#lowest` to `#highest` issue numbers seen so any truncation is visible.
 
-| Tool | Command |
-|---|---|
-| `gh` | `gh label list -R [host/]owner/repo --limit 1000 --json name` |
-| `gt` | `gt label list --host <host> -R owner/repo --limit 1000` |
-| `glab` | `glab label list -R owner/repo --per-page 100 --output json` (page with `--page` if 100 returned) |
-| `gitea` MCP | the label read tool, paged (below) |
+## 2. Filter out blocked, taken and colliding work
 
-Gitea caps every page at its server limit (often 50) whatever `per_page` asks
-for, and its MCP list tools give no total or next-page link. Request page 1,
-2, 3 … until one comes back empty; never stop because a page was shorter than
-requested. This applies to every Gitea MCP list in this skill.
+Always run this check so parallel windows never step on each other:
 
-Priority labels are those scoped under the prefix given as the argument,
-default `priority` (`priority/high`, `priority: high`, `P1`).
+1. **Blocked:** skip any issue blocked by an open issue via native forge
+   dependency links (`blockedBy` on `gh`, `issue_read` `get_blocked_by` on
+   `gitea` MCP, GitLab links) or explicit blocker references in its text.
+2. **Taken in another session or branch:**
+   - Run `dot wt ls --json` (when `dot` is available) and inspect every other
+     worktree, idle ones included. An issue is taken when another worktree's
+     `branch` (`fix/142-retry-backoff`) or `session.title` (`#142 retry
+     backoff`) carries its number as a whole token (`142`, not `1420`).
+   - Check `git branch --list` for an unattached local branch with that number;
+     mention it rather than hard-skipping.
+   - List open pull/merge requests (`gh pr list`, `gt pr list`, `glab mr list`,
+     or `gitea` MCP, fully paginated) and `git ls-remote --heads <remote>`. Skip
+     issues referenced by an open PR/MR or remote branch, recording the link and
+     last-updated age so the user can spot abandoned work.
+3. **Colliding with active work:** for each active sibling worktree or open
+   PR/MR, inspect its linked issue title/body and changed files:
 
-Rank them from the names:
+   ```bash
+   git -C <path> diff --name-only <default_branch>...HEAD
+   git -C <path> status --porcelain
+   ```
 
-| Names look like | Order |
-|---|---|
-| critical / urgent, high, medium / normal, low | in that sense, most urgent first |
-| `p0`, `p1`, `p2` … or numbered | lowest number first |
+   Judge from issue text and file lists only:
+   - **Clearly conflicts** (same files/component, sibling piece of the same
+     split, or direct dependency): skip it and note what it collides with.
+   - **Uncertain overlap:** keep it out of slot #1, mark its number with `\*`
+     (`**2. \*#89 Title**`, escaped so Markdown does not italicize), and state
+     what it might touch.
 
-If there are no priority labels, do not ask or create labels — treat all open
-issues as a single group ("unprioritized") and pick the oldest one. Only ask
-one question when priority labels exist and their order is not clear from the
-names.
+If the user explicitly asked for `#<n>` and it is blocked, taken, or colliding,
+stop and tell them what holds or blocks it before claiming.
 
-## 3. Group and pick
+## 3. Rank candidates
 
-List all open issues (not pull or merge requests) with number, title, creation
-timestamp, labels, assignees, and URL. Use a high limit and page if needed; the
-default of 30 silently truncates.
+- **With context (`$ARGUMENTS` or chat context):** filter or weight the
+  remaining open issues by what the user asked for (topic, subsystem/area,
+  milestone, size like `"something quick"`, or continuation of work just
+  discussed). Order matches by priority group, foundational order, and judgment.
+  Show only genuine matches (1–3; never pad with unrelated tickets).
+- **Without context:** take the highest non-empty priority group (unlabeled
+  issues form the last `"unprioritized"` group) and order within it by what
+  costs most to leave undone, judged from titles, labels, milestones, and bodies:
+  1. Broken behavior before new capability or upkeep (read label descriptions
+     rather than ranking by label name alone).
+  2. Foundational work that unblocks other open issues before leaf work.
+  3. Active milestone and core project purpose (`README`, `AGENTS.md`) before
+     side work.
+  4. Age breaks ties; prefer unassigned issues (if #1 is assigned to someone
+     else, note that and offer the next unassigned one).
 
-| Tool | Command |
-|---|---|
-| `gh` | `gh issue list -R [host/]owner/repo --state open --limit 1000 --json number,title,createdAt,labels,assignees,url` |
-| `gt` | `gt issue list --host <host> -R owner/repo --state open --kind issues --limit 1000 --json number,title,created_at,labels,assignees,url` |
-| `glab` | `glab issue list -R owner/repo --per-page 100 --output json` (page with `--page` if 100 returned) |
-| `gitea` MCP | the issue list tool (`state: open`, `type: issues`), paged until empty |
+Read the full body and comments of the 1–3 candidates you will show. Adjust
+their relative order if full text reveals an unmarked dependency or an
+unresolved user decision blocking one of them.
 
-Note the JSON field names differ slightly by CLI: `gh` uses `createdAt` (with
-`labels[].name`), `gt` uses `created_at` (with `labels[].name`), and `glab`
-uses `iid`, `created_at`, `web_url`, and string `labels`.
+## 4. Show candidates and wait
 
-Before grouping, note how many issues you collected and the lowest and highest
-issue numbers; the Reasoning states them so a cut-off list is visible.
+Skip this step **only** when the user explicitly named a single `#<n>` that
+passed step 2 cleanly — in that case claim it below and go straight to step 5.
 
-Then group them with the Bash tool and order the top group yourself:
-
-1. Put each issue in the group of its highest-ranked priority label. An issue
-   with two priority labels counts in the higher one.
-2. Issues with no priority label form a last group, "unprioritized".
-3. Take the first non-empty group in rank order and order it by judgment, not
-   by a fixed type ranking. Projects name types differently (`type/chore`,
-   `kind/cleanup`, `docs`, or none at all), so read the repo's type labels and
-   their descriptions for what each means here. First comes what costs most
-   to leave undone, judged from each issue's title, labels and text:
-   - something broken before new capability or upkeep, whatever the repo
-     calls those
-   - work that unblocks other open issues before work that unblocks nothing
-   - work on the project's core purpose (README, `AGENTS.md`, open milestones)
-     before side work
-
-   Age breaks ties. You must be able to explain the order in a sentence. Never
-   let a type rank above another just because of its name.
-
-Prefer issues nobody is assigned to; if the first in the order is assigned to
-someone else, mention it and suggest the next unassigned one.
-
-## 4. Skip issues already in progress or that would conflict
-
-Always run this step; it is the reason the user can open several windows and
-run `/next-issue` in each. Other windows show their issue in two places:
-
-- **Branch.** Branches carry the issue number right after the type
-  (`fix/142-retry-backoff`), or after a Jira-style key if the project uses one.
-- **Window label.** A window still on a detached HEAD has no branch yet. It
-  marks its pick with `dot agent title`, which `dot wt ls --json` reports as
-  `session.title` (`#142 retry backoff`).
-
-Run `dot wt ls --json` and look at every worktree other than this one, idle ones
-included. An issue is taken when another worktree's `branch` or
-`session.title` carries its number as a whole token (`142`, not `1420`). Also
-check `git branch --list` for a local branch with that number and no window,
-and mention it rather than treating it as taken.
-
-Work can also be in progress where `dot wt` cannot see it: on another machine, or
-in a session that was closed. An issue is also taken when an open pull or merge
-request closes it, mentions `#<n>` in its title or body, or has a branch
-carrying its number, or when a branch on the remote carries its number:
-
-| Tool | Open pull / merge requests |
-|---|---|
-| `gh` | `gh pr list -R [host/]owner/repo --state open --limit 1000 --json number,title,body,headRefName,closingIssuesReferences,files,updatedAt,url` |
-| `gt` | `gt pr list --host <host> -R owner/repo --state open --limit 1000 --json number,title,body,head,updated_at,url`; files with `gt pr diff <n> --name-only` |
-| `glab` | `glab mr list -R owner/repo --per-page 100 --output json` (`iid`, `title`, `description`, `source_branch`, `updated_at`, `web_url`); files from `glab mr diff <iid> --raw` |
-| `gitea` MCP | the pull request list tool (`state: open`), paged until empty; the read tool for one |
-
-```bash
-git ls-remote --heads <remote>
-```
-
-Name each one skipped this way with its link and when it was last updated, so
-the user can spot abandoned work and take the issue anyway.
-
-Related issues are often filed together, so an untaken issue can still collide
-with work in progress. For each other window holding an issue, read that
-issue's title and body, and list the files the window has changed:
-
-```bash
-git -C <path> diff --name-only <default_branch>...HEAD
-git -C <path> status --porcelain
-```
-
-Open pull or merge requests count the same way: their linked issues, title and
-body, and changed files.
-
-A candidate conflicts when it points at the same code as work in progress:
-it names the same files, commands, or component as that work's issue or
-changed files; one issue references the other (`#n`, related to, blocked by,
-same parent), or the forge's dependency links show it blocked by an
-open issue (on Gitea, `issue_read` `get_blocked_by`; a blocked issue is
-not ready to take); or the two are pieces of one split-up change. Judge from the issue
-text and those file lists only; do not read the repo's source to work out what
-the candidate would touch.
-
-- **Clearly conflicts:** skip it as if taken.
-- **Clearly separate:** keep it.
-- **Can't tell:** do not guess either way. Never recommend it first (step 5);
-  show it as option 2 or 3 with its flag, or name it in the Reasoning, and say
-  which window or pull request it might collide with and why it is unclear.
-
-Walk down the ordered list, then down the groups, and take the first issue that
-is neither taken nor conflicting. Skipping many issues is fine; recommending
-one that collides with work in progress is not. If none is left, say so and
-stop. Name every issue you skipped, the window, pull request, or branch that
-has it or that it would collide with, and why, so the user can see why the
-first one was passed over.
-
-Do not label this window yet. A recommendation is not a claim: the window
-takes an issue only once the user says go (step 5).
-
-## 5. Show it and wait
-
-Read the three issues you will show fully (body and comments):
-
-| Tool | Read one |
-|---|---|
-| `gh` | `gh issue view <n> -R [host/]owner/repo --comments` |
-| `gt` | `gt issue view <n> --host <host> -R owner/repo --comments` |
-| `glab` | `glab issue view <n> -R owner/repo --comments` |
-| `gitea` MCP | the issue read tool |
-
-Answer in plain sentences, in two sections separated by a horizontal rule:
+Present in natural top-to-bottom order (no `· <owner/repo>` suffix in headings):
 
 ```markdown
-### Next issue · <owner/repo>
+### Next issue
+
+<One compact paragraph of context first: how many open issues were scanned
+(#lowest to #highest), which priority group or context filter drove the pick,
+why #1 leads, any higher-ranked issues skipped (with the worktree, PR, branch,
+or blocker and its age), any uncertain \* conflict, and any orphan local branch.>
 
 **1. #n Title** (recommended) · <URL> · opened <age>
 
-<Two or three sentences on what the issue asks for, from its own text.>
+<Two or three plain sentences on what the issue asks for and why it matters,
+from its own text. Say plainly if the issue is thin.>
 
 **2. #n Title** · <URL> · opened <age>
 
-<Two or three sentences on what the issue asks for.>
-
-**3. #n Title** · <URL> · opened <age>
-
-<Two or three sentences on what the issue asks for.>
-
-<Ask whether to start on 1, or on 2 or 3.>
-
----
-
-### Reasoning
-
-<how many open issues were listed, from #lowest to #highest; the priority group it came from and how many issues that group has; the
-order you judged within that group and what it rests on; every issue skipped, with the
-window, pull request, or branch that has it or that it would collide with, and
-why; any possible conflict you could not settle; any local branch carrying an
-issue number with no window>
+<Two or three plain sentences on what the issue asks for.>
 ```
 
-Start with the heading line exactly as shown: no other title, greeting, or
-comment before or after it. Progress notes while you work stay out of the
-answer.
+Show up to three candidates (fewer when fewer qualify). Format candidates as
+bold-numbered paragraphs rather than a Markdown list so terminal renderers keep
+blank lines between items. End by asking which one to take, then **stop** — do
+not claim the window, inspect source files, or edit anything yet.
 
-Step 3 ordered the issues before you read them in full. Keep that order for
-the issues step 4 does not skip unless their full text gives a concrete reason
-to change it: one blocks or must land before another,
-or one cannot start until the user makes a decision another does not need. An
-issue further down that explicitly blocks a leading one may go first. Item 1 is
-your recommendation and never carries a conflict flag: when the leading issue
-has a possible conflict, recommend the next one that has none. Whenever your
-order differs from step 3's, the Reasoning says so and why. Show fewer
-items when fewer than three are left. Write the items as bold-numbered
-paragraphs, not a Markdown list: the terminal drops the blank line between list
-items, so each summary runs into the next title.
-
-Flag any option with a possible conflict by putting `\*` right before its
-number (`**2. \*#89 Title**`): a conflict step 4 could not settle, or overlap
-with another of the shown options. Escape it, or the terminal reads it as
-emphasis. The Reasoning says what each flag is about.
-
-If an issue is thin (no reproduction, no clear scope or done condition), say
-so in its summary; do not fill the gaps yet.
-
-Summarize what each issue says, not what you think is wrong. Do not open source
-files, run commands against the project, or speculate about causes or fixes,
-even when the issue is a bug whose cause looks obvious. Investigation starts
-only after the user says go.
-
-After asking, stop. Do not label the window, assign
-the issue, relabel it, comment, or change files until the user says go.
-
-When the user says go on an issue (this one or another they name), claim it:
-
-1. Run `dot wt ls --json` again. If another window's label or branch now carries
-   that number, it was claimed while you waited: say which window has it and
-   offer the next untaken issue instead. If a window took up a new issue while
-   you waited, run the conflict check from step 4 against it too.
-2. Otherwise label this window so other windows skip it:
+Once the user approves an issue (or named `#<n>` up front):
+1. Re-check `dot wt ls --json` (when available) to confirm another window did
+   not claim `#<n>` while waiting; if one did, say which window has it and offer
+   the next candidate.
+2. Label this window when `dot` / tmux is in use:
 
    ```bash
    dot agent title "#<n> <few words of the title>"
    ```
 
-Then go straight on to step 6. The go covers it; do not ask again.
+3. Proceed straight to step 5 unless the user explicitly instructed you to go
+   ahead and implement right away.
 
-## 6. Check it is still a problem, then recommend
+## 5. Dig in and talk before coding
 
-This step reads and runs; it does not edit files, create the branch, or touch
-the tracker.
+This step reads and checks only — do not edit files, create a work branch, or
+write to the tracker unless the user already told you to go ahead and build.
 
-Treat the issue as a lead, not a spec. Issues are often filed in a hurry in the
-middle of other work: the text may be a guess, describe a symptom rather than
-the cause, miss steps or scope, or rest on code that has since changed.
+1. **Check reality against the issue:**
+   - Look for commits or PRs/MRs that already landed part or all of `#<n>`
+     (`git fetch`, `git log --oneline <remote>/<default> --grep '#<n>'`, recent
+     commits touching the area since `createdAt`, `closedByPullRequestsReferences`
+     or PR search, and the issue's comments).
+   - Treat the issue as context to verify, not blind truth: check code paths,
+     behaviors, or assumptions it mentions against the current tree. Reproduce a
+     bug only when safe, local, and fast.
 
-- **Context:** find what was going on when it was filed: commits, branches,
-  and pull requests around its creation time (`git log --since --until`), and
-  any issue, commit, or file it names.
-- **Claims:** check each one against the current code; say which held up,
-  which did not, and which you could not check.
-- **Proposals:** a fix or set of options in the issue is a quick first take,
-  not the menu. Weigh each against what you found, and add a better one when
-  the evidence points to it.
-- **Gaps:** look for what it leaves out: other places with the same problem,
-  how to reproduce it, and what done looks like.
+2. **Brief the user top-to-bottom, adapted to what the issue actually is:**
 
-1. **Already fixed?** Before digging into the problem, look for a fix that
-   already landed:
-   - the issue's state and comments (closed while you waited, "fixed in …")
-   - pull or merge requests that reference it: `gh issue view <n> --json
-     closedByPullRequestsReferences`; elsewhere, search PRs/MRs in any state
-     for `#<n>`
-   - commits: `git fetch`, then `git log --oneline <remote>/<default> --grep
-     '#<n>'`, and commits since the issue was opened that touch what it names
-     (`--since <created> -- <paths>`)
-   - the current code on the default branch: does what the issue describes
-     still exist?
-2. **Still a problem?** Confirm it on the current code. Reproduce it only when
-   that is cheap and harmless (nothing that changes the system, the tracker,
-   or remote state); otherwise trace it in the code. Make no assumptions:
-   every claim cites evidence (a `file:line`, a command and its output, or a
-   quote from the issue).
-   Where the issue is unclear about what is wanted, that is a question for the
-   user, not something to decide.
+   Start with `### #n Title` (no repo name), then give **context first** (what
+   the issue wants and why, so the user never has to open it), followed by
+   **what current code and history show**, and then the **next step that fits
+   this kind of issue**:
 
-Answer in plain sentences, in this layout:
+   - **Already fixed or obsolete:** cite the commit, PR, or current code that
+     resolved it, show a short draft closing comment, and ask whether to close
+     the issue (never close it unasked).
+   - **Bug:** state which claims held up, the verified root cause (or narrowed
+     suspects and how to tell them apart, with `file:line` or command evidence),
+     and your recommended fix (plus alternatives only when there is a real
+     trade-off).
+   - **Feature or refactor:** summarize the goal, reasoning, and guardrails from
+     the issue, map where it meets the codebase today (noting any drift since it
+     was filed or overlap with sibling issues), propose a concrete approach, and
+     surface any open choices.
+   - **Open design, architecture discussion, or experiment:** do **not** invent
+     a code-change plan — lay out what is already settled vs. open in the issue,
+     bring in relevant codebase facts you checked, and start the conversation on
+     the open decisions (or on how to run the experiment).
+   - **Small doc, skill, rule, or config wording edit:** keep it to a few plain
+     sentences naming the target file and exact change. **Never** propose tests
+     or a verification plan for wording, doc, skill, or rule edits; mention
+     verification only when executable code or config has a real check to run.
 
-```markdown
-### #n Title · <owner/repo>
+   If the issue body itself is badly outdated or contradicted by current code,
+   note that you can update it via `capture-issue` once aligned.
 
-**Status:** <already fixed, partly fixed, still a problem, or can't tell>.
-<One or two sentences with the key evidence.>
-
-**Options:**
-1. <a plain name, what it does, and what it costs>
-2. <...>
-
-**Recommendation:** <which option or what you would do, and why; the files or
-areas it touches, and how it would be verified.>
-
-**Open questions:**
-1. <only what the user must decide or the issue leaves unclear>
-
-<Ask whether to go ahead with the recommendation.>
-
----
-
-### What I found
-
-<the context the issue was filed in; each claim it makes and whether it held
-up, with evidence (a file:line, a command and its output, or a quote from the
-issue); what it left out; anything not confirmed, labeled so>
-
-### Draft for the tracker
-
-<the closing comment if it is already fixed, or the updated issue body if the
-issue was thin or wrong>
-```
-
-Start with the heading line exactly as shown. Leave out **Options** when there
-is only one sensible way forward, and **Open questions** and **Draft for the
-tracker** when there is nothing for them. Never point at the issue by its own
-labels ("option A", "the issue's example") without saying what they are. If it
-is already fixed, recommend closing it. Never post the draft or close the issue
-yourself.
-
-Then stop for a go on the recommendation. From there the work follows the
-project's normal rules, including branch naming for the issue number.
+End by discussing any open questions or asking whether to go ahead with the
+recommended direction. Once the user says go, follow the project's normal
+workflow (`git-flow`, `plan-implement-review`).
