@@ -105,8 +105,8 @@ Each child gets a self-contained prompt with **no** access to this conversation:
 ## Coordination
 - <only when the profile's `Issues:` line has an `own work:` part> This is the
   owner's own work. Before starting, check that the branch is pushed and that an
-  open issue names it. Offer once to file the missing issue (through the `issue`
-  skill, assigned as the profile says) and to push the branch.
+  open issue names it. Offer once to file the missing issue (through `capture-issue`,
+  assigned as the profile says) and to push the branch.
 - Use `dot agent claim` for shared resources the project profile names.
 
 ## How to work

@@ -1,6 +1,6 @@
 # Label convention
 
-Personal and public projects share one label scheme, so `/issue` and
+Personal and public projects share one label scheme, so `/capture-issue`, `/triage-issues` and
 the user read the same labels everywhere. Work projects are left alone: no study,
 no suggestions, no changes.
 

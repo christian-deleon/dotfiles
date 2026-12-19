@@ -81,12 +81,13 @@ body names the branch, if there is one; otherwise skip this step. The work
 has landed, so the issue is done; leaving it open is the failure this step
 prevents.
 
-1. **Tracker:** find the forge and tool with the `issue` skill's `forges.md`;
+1. **Tracker:** find the forge and tool with
+   [capture-issue's forges.md](../capture-issue/forges.md);
    the profile's `Issues:` line wins over the git remote.
 2. **Draft the closing comment** for a reader who never saw this session: what
    landed, the default branch's new short sha, and how it was verified. Two to four
-   lines. The `issue` skill's privacy rules (step 5) apply.
-3. **Post now, or show it first**, by the `issue` skill's step 6 table. On a
+   lines. `capture-issue`'s privacy rules (step 6) apply.
+3. **Post now, or show it first**, by `capture-issue`'s step 7 table. On a
    project that reviews issue text, save the draft to
    `"$(dot project dir)/issue-close/<branch, / as ->.md"`, show it, and wait for the
    owner's OK; post what they approved, with their edits.

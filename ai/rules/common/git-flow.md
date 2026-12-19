@@ -26,7 +26,7 @@ branch once the work is clear, by the profile's `New work:` line:
 
 | `New work:` | Do |
 |---|---|
-| `issue and branch` | File the issue with the `issue` skill, then create the branch with its number. No ask. |
+| `issue and branch` | File the issue with `capture-issue`, then create the branch with its number. No ask. |
 | `branch` | Create the local branch. No ask. |
 | `on request`, missing, or no profile | Offer a name once; create it when the user agrees. |
 
