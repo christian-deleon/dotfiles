@@ -10,16 +10,28 @@
 # private overlay those commands are allowed to touch); merging a request;
 # force-pushing the default branch.
 
-[ -f /etc/sandbox-persistent.sh ] && { printf '%s\n' '{"decision":"allow"}'; exit 0; }
+# Claude Code rejects a top-level "allow" (only approve|block) and shows a deny
+# only from stderr; Grok and Antigravity take the top-level decision.
+allow() {
+    if [ -n "${CLAUDECODE:-}" ]; then
+        printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow"}}'
+    else
+        printf '%s\n' '{"decision":"allow"}'
+    fi
+    exit 0
+}
+
+[ -f /etc/sandbox-persistent.sh ] && allow
 
 payload=$(cat 2>/dev/null || true)
-command -v jq >/dev/null 2>&1 || { printf '%s\n' '{"decision":"allow"}'; exit 0; }
+command -v jq >/dev/null 2>&1 || allow
 
 file=$(jq -r '.tool_input.file_path // .tool_input.path // .toolInput.file_path // .toolInput.path // ""' <<<"$payload" 2>/dev/null)
 cmd=$(jq -r '.tool_input.command // .toolInput.command // ""' <<<"$payload" 2>/dev/null)
 
 deny() {
     jq -n --arg r "$1" '{decision: "deny", reason: $r}'
+    printf '%s\n' "$1" >&2
     exit 2
 }
 
@@ -73,5 +85,4 @@ case $cmd in
         ;;
 esac
 
-printf '%s\n' '{"decision":"allow"}'
-exit 0
+allow
