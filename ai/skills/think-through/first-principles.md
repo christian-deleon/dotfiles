@@ -1,16 +1,10 @@
----
-name: first-principles
-description: Break a stuck, recurring or high-stakes problem down to what is verifiably true, then rebuild the answer from that instead of from habit or analogy. Use when a fix has failed twice, a failure keeps coming back, a decision is hard to undo, or nobody can say why something is done the way it is.
----
-
 # First principles
 
 Most work should copy what works: the project's existing pattern, the
 technology's established practice. That is fast and usually right. It fails
 when a problem is stuck, new or expensive, because copying an answer also
-copies every assumption inside it. This skill is the slow path for those
-cases: separate what is true from what is assumed, then rebuild from the
-true part.
+copies every assumption inside it. This is the slow path for those cases:
+separate what is true from what is assumed, then rebuild from the true part.
 
 The most common failure is doing it in name only: a list of "assumptions"
 that were never checked, followed by the same answer as before. Every step

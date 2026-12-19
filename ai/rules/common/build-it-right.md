@@ -20,6 +20,8 @@ the agent happens to stand.
 - Find why it happens before changing anything. A guard, retry, fallback,
   wrapper or cleanup step that hides a broken step is not a fix: fix the
   step.
+- When a problem keeps coming back or spans several parts, find the step
+  everything waits on, or the loop feeding it, before changing any one part.
 - If the right fix is a refactor, say so and do it, or propose it when it
   goes beyond the code the task touches. Never ship the band-aid silently.
 
@@ -31,6 +33,9 @@ the agent happens to stand.
   reasons hold here.
 - Pick the smallest design that meets the goal. No abstraction, option or
   flag for a case that doesn't exist yet.
+- Before a choice that is hard to undo or that others will depend on, say
+  what it sets off later, what will react to it or undo it, and how it would
+  most likely fail. Mention it; don't build for it.
 
 ## One mechanism per job
 
@@ -55,6 +60,5 @@ cost. List every structural change in your report.
 ## Questions
 
 Ask only when the answer would change the design, scope or behavior and no
-check can settle it. Ask in plain prose, each question with your
-recommendation. Never present a fact or a settled recommendation as a
+check can settle it. Never present a fact or a settled recommendation as a
 decision for the user, and never re-ask what they already answered.

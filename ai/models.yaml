@@ -31,11 +31,12 @@ review:
   antigravity: { model: pro, effort: high }
 
 # Small, fully specified changes: a known error with an obvious cause, a
-# rename, a config change.
+# rename, a config change. High effort, not medium: at medium, Sonnet often
+# changed a config file without checking that anything reads it.
 small:
-  claude: { model: sonnet, effort: medium }
+  claude: { model: sonnet, effort: high }
   grok: { model: grok-4.7-build-fast }
-  opencode: { model: amazon-bedrock/deleon-claude-sonnet-5.5, effort: medium }
+  opencode: { model: amazon-bedrock/deleon-claude-sonnet-5.5, effort: high }
   antigravity: { model: flash, effort: medium }
 
 # Long watches that mostly wait (the monitor agent): read state, follow the

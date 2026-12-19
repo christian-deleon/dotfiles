@@ -24,7 +24,7 @@ Workflow:
 3. When the cause is unknown, find it before planning a fix. Say what proved
    it; mark anything unproven as suspected. When earlier fixes have failed,
    the cause stays unknown after a first pass, or the change is hard to
-   undo, load the `first-principles` skill and follow it.
+   undo, load the `think-through` skill and follow it.
 4. Pick the smallest approach that meets the goal and keeps one mechanism
    per job: extend or reshape what exists before adding something beside it.
    Put any reshape in its own step, ahead of the behavior change. Note the alternatives you
