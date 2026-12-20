@@ -171,6 +171,10 @@ write to the tracker unless the user already told you to go ahead and build.
    - Treat the issue as context to verify, not blind truth: check code paths,
      behaviors, or assumptions it mentions against the current tree. Reproduce a
      bug only when safe, local, and fast.
+   - When the picked issue is not routine — an uncertain cause, a recurring or
+     cross-cutting problem, or a hard-to-undo design choice (`facts-first`) —
+     load `think-through` before briefing and fold what it finds into the brief
+     below rather than adding a separate report block.
 
 2. **Brief the user top-to-bottom, adapted to what the issue actually is:**
 
