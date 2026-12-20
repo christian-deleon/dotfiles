@@ -169,13 +169,13 @@ def test_generate_writes_every_harness(
     assert (cache / "mcp-servers.hash").read_text() == expected_hash(root, PROFILE_MCP, HARNESSES)
     assert target.changes.entries == [
         "updated Claude MCP servers",
-        "updated Grok MCP servers",
+        "updated Grok Build CLI MCP servers",
         "updated OpenCode MCP servers",
         "updated Antigravity MCP servers",
     ]
 
 
-def test_grok_desktop_gets_the_servers_when_it_has_a_cursor_home(
+def test_grok_build_desktop_app_gets_the_servers_when_it_has_a_cursor_home(
     home: Path, fake_op: Path, make_target: MakeTarget
 ) -> None:
     write(
@@ -207,12 +207,12 @@ def test_grok_desktop_gets_the_servers_when_it_has_a_cursor_home(
     cache = home / ".cache/dotfiles"
     assert (cache / "grok-desktop-mcp-servers").read_text() == "context7\ndocker\nflux\ngithub\n"
     assert target.changes.entries == [
-        "updated Grok MCP servers",
-        "updated Grok Desktop MCP servers",
+        "updated Grok Build CLI MCP servers",
+        "updated Grok Build desktop app MCP servers",
     ]
 
 
-def test_grok_desktop_is_left_alone_without_a_cursor_home(
+def test_grok_build_desktop_app_is_left_alone_without_a_cursor_home(
     home: Path, fake_op: Path, make_target: MakeTarget
 ) -> None:
     mcp.generate(make_target("grok", profile_text=PROFILE))
@@ -236,7 +236,7 @@ def test_a_grok_desktop_file_that_is_not_json_is_left_and_retried(
 ) -> None:
     write(home / ".cursor/mcp.json", "[not an object]")
     mcp.generate(make_target("grok", profile_text=PROFILE))
-    assert "leaving Grok Desktop MCP unchanged" in capsys.readouterr().err
+    assert "leaving Grok Build desktop app MCP unchanged" in capsys.readouterr().err
     assert (home / ".cursor/mcp.json").read_text() == "[not an object]"
     assert not (home / ".cache/dotfiles/mcp-servers.hash").exists()
 

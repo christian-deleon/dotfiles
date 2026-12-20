@@ -240,12 +240,12 @@ def write_grok(target: Target, resolved: Json, written: Path, roster: set[str]) 
         )
         changed = grok.write_config(cfg, raw, text)
     except OSError, UnicodeDecodeError, TypeError:
-        ui.warn("Failed to merge Grok MCP servers into ~/.grok/config.toml")
+        ui.warn("Failed to merge Grok Build CLI MCP servers into ~/.grok/config.toml")
         return False
     _record(written, resolved)
     if changed:
-        target.changes.note("updated Grok MCP servers")
-        ui.info("Updated Grok MCP servers in ~/.grok/config.toml")
+        target.changes.note("updated Grok Build CLI MCP servers")
+        ui.info("Updated Grok Build CLI MCP servers in ~/.grok/config.toml")
     return _write_grok_desktop(target, resolved, written, roster)
 
 
@@ -254,14 +254,19 @@ def _desktop_record(written: Path) -> Path:
 
 
 def _write_grok_desktop(target: Target, resolved: Json, written: Path, roster: set[str]) -> bool:
-    """Grok Desktop runs Cursor's agent host, which reads ``~/.cursor/mcp.json`` and not
-    ``~/.grok/config.toml``. The app creates ``~/.cursor``, so a machine without it has no
-    Desktop to feed."""
+    """The Grok Build desktop app (not the CLI, which is also called Grok Build) runs
+    Cursor's agent host, which reads ``~/.cursor/mcp.json`` and not ``~/.grok/config.toml``.
+    The app creates ``~/.cursor``, so a machine without it has no desktop app to feed."""
     cursor = target.home / ".cursor"
     if not cursor.is_dir():
         return True
     return _write_mcp_servers_json(
-        target, cursor / "mcp.json", "Grok Desktop", resolved, _desktop_record(written), roster
+        target,
+        cursor / "mcp.json",
+        "Grok Build desktop app",
+        resolved,
+        _desktop_record(written),
+        roster,
     )
 
 

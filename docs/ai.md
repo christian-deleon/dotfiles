@@ -53,6 +53,8 @@ Do not add a project `CLAUDE.md`. Claude Code reads a repo `AGENTS.md` on its ow
 
 ### Grok Build
 
+"Grok Build" names two products: the CLI (`grok`) and a desktop app. The `grok` harness, `install_ai_grok` and everything below are the CLI. The desktop app receives only MCP servers (see [MCP](#mcp)).
+
 `install_ai_grok`:
 
 | Source | Target |
@@ -171,10 +173,10 @@ mcp:
 Without a profile (or a profile without `mcp:`), the roster entries marked `"default": true` (context7, firecrawl) are on. `generate_mcp_configs` (`cli/src/dotcli/ai/mcp.py`; post_install on each harness item, or `dot ai mcp`) applies the overrides, resolves 1Password secrets for the enabled servers only, and writes exactly that set to every enabled harness:
 
 - `~/.claude.json` `mcpServers` (roster servers not enabled are removed; servers you added by hand stay)
-- `~/.grok/config.toml` `[mcp_servers.*]` (enabled names are also taken out of `[tools] disabled_mcp_servers`)
+- `~/.grok/config.toml` `[mcp_servers.*]`, for the Grok Build CLI (enabled names are also taken out of `[tools] disabled_mcp_servers`)
 - `~/.config/opencode/opencode.json` `mcp.servers`
 - `~/.gemini/config/mcp_config.json` `mcpServers` (`url` / `headers` for remote servers; servers you added by hand stay)
-- `~/.cursor/mcp.json` `mcpServers`, for Grok Desktop, whose agent host is Cursor's and ignores `~/.grok/config.toml`; written with the `grok` harness, only when `~/.cursor` exists (the app creates it), same merge as Antigravity
+- `~/.cursor/mcp.json` `mcpServers`, for the Grok Build desktop app, whose agent host is Cursor's and ignores `~/.grok/config.toml`; written with the `grok` harness, only when `~/.cursor` exists (the app creates it), same merge as Antigravity
 
 A server switched on in a harness's own UI is reset on the next regen. Regen is skipped while the roster, the profile's `mcp:` block, and the harness list are unchanged and every harness still has what it was last given; `dot ai mcp` forces it. Unresolved `op://` refs are dropped when `op` is missing.
 
