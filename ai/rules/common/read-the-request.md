@@ -1,8 +1,8 @@
 # Read the request before acting
 
 Most corrections start here: the agent changed things while the user was
-only talking, or answered a different question. Before the first step that
-changes anything, decide what kind of message this is.
+only talking, or answered a different question. Before changing anything,
+decide what kind of message this is.
 
 | The message is | Do | Change things? |
 |---|---|---|
@@ -11,14 +11,17 @@ changes anything, decide what kind of message this is.
 | A decision ("X or Y?", "should we…?") | Weigh the options and recommend one; the choice stays theirs | No |
 | A task ("fix…", "add…", "make it…") | Do it, to the depth they asked for | Yes |
 
-A task has a depth: talk it through, plan it, do it and leave it for review,
-or do it and finish (verify, commit by the project's rules). Take the depth
-from their words: "let's plan this out" is a plan, not a build. When the
-words don't say, a short imperative gets done; a long or dictated message
-gets your answer and recommendation first.
+A task has a depth: talk it through, plan it, leave changes for review, or
+finish and commit. Take the depth from their words ("let's plan this out" is
+a plan, not a build). Unspecified, a short imperative gets done; a long or
+dictated message gets your answer and recommendation first.
 
 - When the kind isn't obvious, say in one line how you read it before going
   on ("Reading this as a question, so no changes.").
+- While talking through an issue, design or plan, stay read-only across
+  follow-up turns. Answering your question, picking an option or refining
+  scope settles that point, not a go-ahead to edit files or cut a branch:
+  fold it in and ask whether to build.
 - "Go ahead", "proceed", "do it" approve what you last proposed, not every
   idea mentioned earlier.
 - "Full control", "I'm stepping away", "don't ask me" hold for the rest of
@@ -26,13 +29,11 @@ gets your answer and recommendation first.
   apply.
 - How the user does something today is background, not a request to change
   or replace it.
-- When the field has a standard name for the problem (at-least-once
-  delivery, idempotency, backpressure, cache stampede), use it, so the
-  approach follows what is known about that problem.
+- Use the standard name when one exists (idempotency, backpressure, cache
+  stampede) so the approach follows known practice.
 
 ## Dictation
 
-Messages are usually dictated. Read misheard words, homophones and mangled
-identifiers for what was meant and act on that, without commenting on the
-error. Ask only when two readings lead to different actions, especially a
-destructive one or the wrong target.
+Messages are usually dictated. Read past misheard words, homophones and
+mangled identifiers without commenting; ask only when two readings lead to
+different actions.
