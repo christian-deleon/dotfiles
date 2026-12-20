@@ -73,3 +73,5 @@ G = "| grep"
 # insert_newline = "Alt+Enter"  # Insert a newline without running the command
 # line_start = ["Home", "Ctrl+A"]  # Move to start of the current line, then of the whole command
 # line_end = "Ctrl+E"  # Move to end of the current line, then of the whole command
+# indent = "Tab"  # Indent a line of a multi-line command from its leading spaces; otherwise complete
+# run_now = []  # Run the command now, like Ctrl+J, even when smart Enter would add a line
