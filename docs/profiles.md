@@ -8,7 +8,7 @@ Profiles are read-only at runtime: the installer never edits them. To change wha
 
 Tools-and-configs as a flat picker works, but a fresh machine forces you to remember "what did I install last time?" Profiles answer that with a name. `./install.sh` → pick `omarchy-personal` (or whatever) → ten minutes later your machine is set up the same as the last one with that profile.
 
-Profiles also encode environment context: a profile that requires WSL won't appear in the picker on a macOS box. The picker on each host shows only what's actually applicable plus the manual fallback.
+Profiles also encode environment context: a profile that requires WSL is listed after the compatible ones on a macOS box, marked `(not detected: wsl)`. The picker shows every profile, then the manual fallback, so a host that detection gets wrong can still pick the one it wants.
 
 ## Schema
 
@@ -31,7 +31,7 @@ models:                     # replaces ai/models.yaml entries on this machine
 
 ### `requires:`
 
-A list of host predicates that must all pass on the current host for the profile to be selectable. If any predicate fails, the profile is filtered out of the picker entirely (not shown as disabled — just hidden). Available predicates: `linux`, `darwin`, `wsl`, `amazonlinux`, `omarchy`, `hyprland`, `fprintd`, `sandbox` (inside a Docker Sandbox; host facts in `cli/src/dotcli/engine/host.py`).
+A list of host predicates that must all pass on the current host for the profile to install without `--force`. If any predicate fails, the picker still lists the profile, after the compatible ones, labeled with what was not detected; picking it installs it anyway (see [Forcing an undetected profile](#forcing-an-undetected-profile)). Available predicates: `linux`, `darwin`, `wsl`, `amazonlinux`, `omarchy`, `hyprland`, `fprintd`, `sandbox` (inside a Docker Sandbox; host facts in `cli/src/dotcli/engine/host.py`).
 
 Examples:
 - `requires: [omarchy]` — Omarchy-only
@@ -128,7 +128,7 @@ If no profile is active (e.g. you used Manual mode), `dot self update` skips ite
 
 ## Unattended install
 
-`./install.sh --profile <name>` runs the core config and then that profile with no picker, for provisioning tools such as Ansible. With no terminal it never prompts. Re-running it is safe: installed tools are skipped, links that are already right are left alone, and `.active-profile` is rewritten. It exits non-zero if the profile is unknown, its `requires:` fail, or any item failed. `dot self install --dry-run --profile <name>` shows the plan first.
+`./install.sh --profile <name>` runs the core config and then that profile with no picker, for provisioning tools such as Ansible. With no terminal it never prompts. Re-running it is safe: installed tools are skipped, links that are already right are left alone, and `.active-profile` is rewritten. It exits non-zero if the profile is unknown, its `requires:` fail (unless `--force`), or any item failed. `dot self install --dry-run --profile <name>` shows the plan first.
 
 With no terminal, the `git-config` extra only links `~/.gitconfig` and leaves `~/.gitconfig.local` as it is, so the provisioner writes that file first. A profile without the `ssh-config` extra skips the `.ssh` submodule.
 
@@ -138,6 +138,19 @@ The picker always includes "Manual selection" as the last option. Picking it sho
 
 Useful for: ad-hoc installs, recovery, experimenting before committing to a profile.
 
+## Forcing an undetected profile
+
+When detection is wrong (a VM, an unusual image), pick the profile anyway:
+
+```bash
+dot self install                              # picker: undetected profiles are listed last
+dot self install --profile omarchy-personal --force
+dot self profile use omarchy-personal --force
+dot self install --dry-run --profile omarchy-personal --force   # the plan first
+```
+
+The host then treats that profile's `requires:` as met, so items with the same `requires:` install too. The override is recorded next to `.active-profile` in `.active-profile-forced` (gitignored), so `dot self update`, `dot self profile show` and `dot self doctor` keep treating the profile as compatible. Installing any profile without needing the override clears it. `--force` needs `--profile`; it never skips a `DOTFILES_PROFILE` pin.
+
 ## Switching profiles
 
 ```bash
@@ -146,7 +159,7 @@ dot self profile show             # print the currently active profile
 dot self profile use <name>       # switch active profile + reconcile
 ```
 
-`dot self profile use` aborts if the requested profile's `requires:` aren't met on the host. There's no `dot self profile save` — profiles are hand-authored by intent.
+`dot self profile use` aborts if the requested profile's `requires:` aren't met on the host, unless you pass `--force`. There's no `dot self profile save` — profiles are hand-authored by intent.
 
 ## Cross-references
 

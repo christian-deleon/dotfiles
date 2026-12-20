@@ -42,6 +42,10 @@ def state_file(root: Path) -> Path:
     return root / ".active-profile"
 
 
+def override_file(root: Path) -> Path:
+    return root / ".active-profile-forced"
+
+
 def names(root: Path) -> list[str]:
     """Profile names, without templates (files starting with ``_`` or ``.``)."""
     folder = directory(root)
@@ -59,6 +63,30 @@ def load(root: Path, name: str) -> Profile:
 
 def compatible(profile: Profile, host: Host) -> bool:
     return host.requires_met(profile.requires)
+
+
+def unmet(profile: Profile, host: Host) -> list[str]:
+    """The ``requires`` predicates this host does not meet."""
+    return [p for p in profile.requires if not host.has(p)]
+
+
+def set_override(root: Path, name: str | None) -> None:
+    """Record that ``name`` was installed though its ``requires`` were not detected."""
+    if name:
+        override_file(root).write_text(f"{name}\n")
+    else:
+        override_file(root).unlink(missing_ok=True)
+
+
+def active_compatible(root: Path, profile: Profile, host: Host) -> bool:
+    """``compatible`` for the active profile, honoring an override kept when it was installed."""
+    try:
+        kept = override_file(root).read_text().strip()
+    except FileNotFoundError:
+        kept = ""
+    if kept and kept == profile.name and kept == active_name(root):
+        host.assume(profile.requires)
+    return compatible(profile, host)
 
 
 def active_name(root: Path) -> str | None:
@@ -86,9 +114,9 @@ def active(root: Path) -> Profile | None:
     return load_profile(path(root, name))
 
 
-def for_install(root: Path, name: str, host: Host) -> Profile:
+def for_install(root: Path, name: str, host: Host, *, force: bool = False) -> Profile:
     """The profile ``name`` once it may be installed here: it exists, no other is pinned,
-    and this host meets its ``requires``."""
+    and this host meets its ``requires``. With ``force`` the host assumes them instead."""
     profile = load(root, name)
     pin = localrc.pinned_profile()
     if pin and pin != name:
@@ -96,6 +124,11 @@ def for_install(root: Path, name: str, host: Host) -> Profile:
             f"DOTFILES_PROFILE={pin} is pinned in ~/.localrc — change it there before "
             f"switching to {name}"
         )
-    if not compatible(profile, host):
-        raise DotError(f"Profile '{name}' requirements not met on this host")
+    if force:
+        host.assume(profile.requires)
+    elif not compatible(profile, host):
+        raise DotError(
+            f"Profile '{name}' requirements not met on this host "
+            f"(not detected: {', '.join(unmet(profile, host))}); --force installs it anyway"
+        )
     return profile

@@ -12,8 +12,6 @@ from dotcli.engine.model import Item, Profile
 from dotcli.main import cli, run
 from tests.fixture_repo import make_repo
 
-OMARCHY = Host(facts={"linux": True, "omarchy": True}, pkg_manager="arch")
-
 
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
@@ -24,7 +22,8 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.delenv("DOTFILES_PROFILE_FROM_STATE", raising=False)
     root = make_repo(tmp_path / "dotfiles")
     monkeypatch.setenv("DOTFILES_DIR", str(root))
-    monkeypatch.setattr(host, "current", lambda: OMARCHY)
+    here = Host(facts={"linux": True, "omarchy": True}, pkg_manager="arch")
+    monkeypatch.setattr(host, "current", lambda: here)
 
     def present(item: Item) -> bool:
         return item.name == "jq"
@@ -91,6 +90,13 @@ def test_dry_run_for_a_profile(repo: Path, capsys: pytest.CaptureFixture[str]) -
     assert "install_neovim_extras" in out
 
 
+def test_dry_run_can_force_an_undetected_profile(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(cli, ["self", "install", "--dry-run", "--force", "--profile", "server"]) == 0
+    assert "profile server" in capsys.readouterr().out
+
+
 def test_dry_run_refuses_an_incompatible_profile(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -151,9 +157,9 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     def core(root: Path, here: Host) -> None:
         log.append("core")
 
-    def install_profile(root: Path, name: str, here: Host) -> bool:
-        profiles.for_install(root, name, here)
-        log.append(f"profile {name}")
+    def install_profile(root: Path, name: str, here: Host, force: bool = False) -> bool:
+        profiles.for_install(root, name, here, force=force)
+        log.append(f"profile {name}{' forced' if force else ''}")
         return True
 
     monkeypatch.setattr(install, "install_items", items)
@@ -197,6 +203,30 @@ def test_install_without_a_terminal_needs_a_profile(repo: Path, calls: list[str]
 def test_profile_use_skips_core_config(repo: Path, calls: list[str]) -> None:
     assert run(cli, ["self", "profile", "use", "desk"]) == 0
     assert calls == ["profile desk"]
+
+
+def test_install_can_force_an_undetected_profile(repo: Path, calls: list[str]) -> None:
+    assert run(cli, ["self", "install", "--profile", "server", "--force"]) == 0
+    assert calls == ["core", "profile server forced"]
+
+
+def test_force_needs_a_profile(repo: Path, calls: list[str]) -> None:
+    assert run(cli, ["self", "install", "--force", "jq"]) == 64
+    assert run(cli, ["self", "install", "--force"]) == 64
+
+
+def test_profile_use_can_force_an_undetected_profile(repo: Path, calls: list[str]) -> None:
+    assert run(cli, ["self", "profile", "use", "server", "--force"]) == 0
+    assert calls == ["profile server forced"]
+
+
+def test_profile_show_reports_a_kept_override(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (repo / ".active-profile").write_text("server\n")
+    profiles.set_override(repo, "server")
+    assert run(cli, ["self", "profile", "show"]) == 0
+    assert "Compatible:     forced" in capsys.readouterr().out
 
 
 def test_profile_use_refuses_an_incompatible_profile(

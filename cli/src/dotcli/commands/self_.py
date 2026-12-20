@@ -26,6 +26,12 @@ def _items(ctx: click.Context, param: click.Parameter, incomplete: str) -> list[
     return [name for name in sorted(manifest.items) if name.startswith(incomplete)]
 
 
+FORCE_HELP = (
+    "Install the profile although this host does not meet its requires. "
+    "Updates keep reconciling it."
+)
+
+
 def _profiles(ctx: click.Context, param: click.Parameter, incomplete: str) -> list[str]:
     from dotcli.engine import profiles
 
@@ -97,22 +103,26 @@ def profile_show() -> None:
         ui.out("No active profile (manual mode or never installed via picker)")
         return
     ui.out(f"Active profile: {name}")
+    here = host.current()
     if not profiles.path(root, name).is_file():
         ui.out(f"Compatible:     NO — profiles/{name}.yaml not found")
-    elif profiles.compatible(profiles.load(root, name), host.current()):
+    elif profiles.compatible(loaded := profiles.load(root, name), here):
         ui.out("Compatible:     yes")
+    elif profiles.active_compatible(root, loaded, here):
+        ui.out(f"Compatible:     forced — not detected: {', '.join(sorted(here.assumed))}")
     else:
         ui.out("Compatible:     NO — requirements not met on this host")
 
 
 @profile.command("use")
+@click.option("--force", is_flag=True, help=FORCE_HELP)
 @click.argument("name", shell_complete=_profiles)
-def profile_use(name: str) -> None:
+def profile_use(name: str, force: bool) -> None:
     """Install profile NAME's core extras and items and make it the active profile."""
     from dotcli.core import changes
     from dotcli.engine import host, machine
 
-    ok = machine.install_profile(paths.dotfiles_dir(), name, host.current())
+    ok = machine.install_profile(paths.dotfiles_dir(), name, host.current(), force=force)
     changes.RECORDER.report()
     if not ok:
         raise Exit(FAILURE)
@@ -126,21 +136,23 @@ def profile_use(name: str) -> None:
     help="Install this profile.",
     shell_complete=_profiles,
 )
+@click.option("--force", is_flag=True, help=FORCE_HELP)
 @click.option("--dry-run", is_flag=True, help="Show the plan; change nothing.")
 @click.option(
     "--tools-only", is_flag=True, help="Install the ITEMs' tools; skip configs and hooks."
 )
 @click.argument("items", nargs=-1, shell_complete=_items)
 def install(
-    profile_name: str | None, dry_run: bool, tools_only: bool, items: tuple[str, ...]
+    profile_name: str | None, force: bool, dry_run: bool, tools_only: bool, items: tuple[str, ...]
 ) -> None:
     """Install ITEMs, a profile, or what the picker selects.
 
     ITEMs (aliases such as rg or nvim work) install within the active profile. With
     --profile, set up core config, install that profile and make it active. With
-    neither, pick a profile (or items) on a terminal. With --dry-run, show what would
-    happen instead: with neither ITEMs nor --profile, for the active profile's items,
-    as `dot self update` reconciles them. Exits 1 when an item fails (or would).
+    neither, pick a profile (or items) on a terminal; the picker also lists profiles
+    whose requirements were not detected, and picking one forces it. With --dry-run,
+    show what would happen instead: with neither ITEMs nor --profile, for the active
+    profile's items, as `dot self update` reconciles them. Exits 1 when an item fails (or would).
     """
     from dotcli.core import changes
     from dotcli.engine import host, install, machine, profiles
@@ -149,8 +161,10 @@ def install(
         raise click.UsageError("give ITEMs or --profile, not both")
     if tools_only and not items:
         raise click.UsageError("--tools-only needs ITEMs")
+    if force and not profile_name:
+        raise click.UsageError("--force needs --profile")
     if dry_run:
-        _plan(profile_name, items)
+        _plan(profile_name, items, force)
         return
     root = paths.dotfiles_dir()
     here = host.current()
@@ -167,19 +181,20 @@ def install(
             raise Exit(FAILURE)
         machine.core_config(root, here)
         choice = profile_name or machine.pick_profile(root, here)
+        force = force or not profile_name
         if choice is None:
             ui.warn("No selection made")
             raise Exit(FAILURE)
         if choice == "manual":
             ok = machine.install_manual(root, here)
         else:
-            ok = machine.install_profile(root, choice, here)
+            ok = machine.install_profile(root, choice, here, force=force)
     changes.RECORDER.report()
     if not ok:
         raise Exit(FAILURE)
 
 
-def _plan(profile_name: str | None, items: tuple[str, ...]) -> None:
+def _plan(profile_name: str | None, items: tuple[str, ...], force: bool = False) -> None:
     from dotcli.engine import host, profiles
     from dotcli.engine.model import load_manifest
     from dotcli.engine.plan import build_plan
@@ -187,7 +202,7 @@ def _plan(profile_name: str | None, items: tuple[str, ...]) -> None:
     root = paths.dotfiles_dir()
     here = host.current()
     if profile_name:
-        allow = profiles.for_install(root, profile_name, here)
+        allow = profiles.for_install(root, profile_name, here, force=force)
         names, title = allow.items, f"profile {profile_name}"
     elif items:
         allow = profiles.active(root)
@@ -197,7 +212,7 @@ def _plan(profile_name: str | None, items: tuple[str, ...]) -> None:
         if not active:
             raise click.UsageError("no profile is active: give ITEMs or --profile")
         allow = profiles.load(root, active)
-        if not profiles.compatible(allow, here):
+        if not profiles.active_compatible(root, allow, here):
             raise DotError(f"Active profile '{active}' is not compatible with this host")
         names, title = allow.items, f"profile {active}"
 
@@ -302,7 +317,7 @@ def doctor() -> None:
         report("profile", True, "none active")
     elif not profiles.path(root, name).is_file():
         report(f"profile {name}", False, f"profiles/{name}.yaml not found")
-    elif profiles.compatible(profiles.load(root, name), host.current()):
+    elif profiles.active_compatible(root, profiles.load(root, name), host.current()):
         report(f"profile {name}", True, "compatible")
     else:
         report(f"profile {name}", False, "requirements not met on this host")

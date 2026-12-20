@@ -39,7 +39,7 @@ SYSTEM-OWNED (never symlinked)          DOTFILES (symlinked from ~/.dotfiles/)
 `install.sh` is only the bootstrap (bash 3.2, needs git and curl): it installs uv (`scripts/bootstrap-uv.sh`), links `~/.local/bin/dot` to `bin/dot`, and runs `bin/dot self install`. `bin/dot` syncs `cli/.venv` with uv whenever the lock changes and runs the `dotcli` package (see [Engine](#engine--cli)). `dot self install` runs core config, then a **profile** or **Manual selection**.
 
 1. **Core config** (always, `machine.core_config`): stale-link cleanup, tombstones, legacy path migration, `.commonrc`, `.aliases`, `.functions` + inject into `.bashrc` (and `.bash_profile` + minimal `.gitconfig` link on macOS), the `dot` link in `~/.local/bin` (removing a retired `~/.local/bin/wto` link), and `push.recurseSubmodules`. (`.functions` is a loader that sources `~/.dotfiles/functions.d/*.sh` directly — no separate symlink for the fragments dir.)
-2. **Profile picker**: one menu showing every profile in `profiles/*.yaml` whose `requires:` predicates pass on the host, with "Manual selection" appended. `./install.sh --profile <name>` skips the picker. Picking a profile runs its `core_extras:` and installs its `items:`, then writes `~/.dotfiles/.active-profile` (also when an item failed, so `dot self update` keeps reconciling it). The `ai-tool` extra runs after the items, because it picks among the installed harnesses. Manual mode shows the core-extras picker and the full item picker, but writes no profile state.
+2. **Profile picker**: one menu showing every profile in `profiles/*.yaml` (those whose `requires:` predicates pass on the host first; the rest labeled `not detected: …` and installed with an override), with "Manual selection" appended. `./install.sh --profile <name>` skips the picker. Picking a profile runs its `core_extras:` and installs its `items:`, then writes `~/.dotfiles/.active-profile` (also when an item failed, so `dot self update` keeps reconciling it). The `ai-tool` extra runs after the items, because it picks among the installed harnesses. Manual mode shows the core-extras picker and the full item picker, but writes no profile state.
 
 Prompts run only on a terminal (`ui.interactive`). Without one, `dot self install` with neither items nor `--profile` exits with a usage error before touching `$HOME`, manual mode refuses the same way, and `--profile` runs with no prompt at all. `dot self install --dry-run` prints the plan and changes nothing.
 
@@ -191,7 +191,7 @@ Only the preflight and a failed dotfiles pull abort the update; any other failed
 
 ## System detection
 
-- Host facts and the package manager: `engine/host.py` (Omarchy: `~/.local/share/omarchy` exists); shell code uses `$OSTYPE`
+- Host facts and the package manager: `engine/host.py` (Omarchy: `/usr/share/omarchy` or `~/.local/share/omarchy` exists); shell code uses `$OSTYPE`
 - macOS: Homebrew for packages (auto-installed by the installer if missing)
 - Arch Linux: pacman/yay for packages
 - Debian/Ubuntu: apt, with `install.release` downloads or scripts for tools apt lacks (`bat` and `fd` come from their releases, since apt ships them as `batcat` / `fdfind`)

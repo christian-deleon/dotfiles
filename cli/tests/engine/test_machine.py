@@ -7,7 +7,7 @@ import pytest
 
 from dotcli.core import changes
 from dotcli.core.errors import DotError
-from dotcli.engine import install, machine
+from dotcli.engine import install, machine, profiles
 from dotcli.engine.host import Host
 from dotcli.engine.model import Profile
 from tests.fixture_repo import make_repo
@@ -214,6 +214,54 @@ def test_install_profile_refuses_an_incompatible_host(repo: Path, ran: list[str]
     with pytest.raises(DotError, match="requirements not met"):
         machine.install_profile(repo, "server", DESK)
     assert not (repo / ".active-profile").exists()
+
+
+def desk() -> Host:
+    return Host(facts={"linux": True, "omarchy": True}, pkg_manager="arch")
+
+
+def test_install_profile_can_be_forced_onto_an_undetected_host(repo: Path, ran: list[str]) -> None:
+    assert machine.install_profile(repo, "server", desk(), force=True)
+    assert ran[0] == "items jq mise as server"
+    assert (repo / ".active-profile").read_text() == "server\n"
+    assert profiles.override_file(repo).read_text() == "server\n"
+
+
+def test_a_normal_install_clears_an_earlier_override(repo: Path, ran: list[str]) -> None:
+    machine.install_profile(repo, "server", desk(), force=True)
+    assert machine.install_profile(repo, "desk", desk())
+    assert not profiles.override_file(repo).exists()
+
+
+def test_forcing_a_detected_profile_leaves_no_override(repo: Path, ran: list[str]) -> None:
+    assert machine.install_profile(repo, "desk", desk(), force=True)
+    assert not profiles.override_file(repo).exists()
+
+
+def test_the_picker_lists_undetected_profiles_last_and_says_why(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shown: list[list[str]] = []
+
+    def pick(prompt: str, options: list[str]) -> int:
+        shown.append(options)
+        return 1
+
+    monkeypatch.setattr(machine.ui, "pick", pick)
+    assert machine.pick_profile(repo, desk()) == "server"
+    labels = shown[0]
+    assert labels[0].startswith("desk")
+    assert labels[1] == "server — Server (not detected: amazonlinux)"
+    assert labels[-1] == machine.MANUAL
+
+
+def test_the_picker_still_offers_manual(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+
+    def last(prompt: str, options: list[str]) -> int:
+        return len(options) - 1
+
+    monkeypatch.setattr(machine.ui, "pick", last)
+    assert machine.pick_profile(repo, desk()) == "manual"
 
 
 def test_install_profile_respects_a_pin(repo: Path, ran: list[str]) -> None:
