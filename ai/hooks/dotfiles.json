@@ -1,7 +1,8 @@
 {
   "hooks": {
     "SessionStart": [
-      { "hooks": [{ "type": "command", "command": "session_state.sh", "args": ["idle"] }] }
+      { "hooks": [{ "type": "command", "command": "session_state.sh", "args": ["idle"] }] },
+      { "hooks": [{ "type": "command", "command": "session_start_layout.sh", "timeout": 15 }] }
     ],
     "UserPromptSubmit": [
       { "hooks": [{ "type": "command", "command": "user_prompt_submit_clear.sh" }] },

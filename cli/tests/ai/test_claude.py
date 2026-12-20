@@ -16,7 +16,14 @@ def hook(root: Path, script: str) -> dict[str, str]:
 
 def wanted(root: Path) -> dict[str, list[dict[str, object]]]:
     return {
-        "SessionStart": [{"hooks": [hook(root, "session_state.sh idle")]}],
+        "SessionStart": [
+            {
+                "hooks": [
+                    hook(root, "session_state.sh idle"),
+                    hook(root, "session_start_layout.sh"),
+                ]
+            }
+        ],
         "UserPromptSubmit": [
             {
                 "hooks": [

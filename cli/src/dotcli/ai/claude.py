@@ -14,7 +14,7 @@ type Json = dict[str, Any]
 # on AskUserQuestion marks the session blocked so `send` does not type into the question.
 # StopFailure replaces Stop when a turn ends on an API error, so it marks the session idle.
 _HOOKS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
-    ("SessionStart", "", ("session_state.sh idle",)),
+    ("SessionStart", "", ("session_state.sh idle", "session_start_layout.sh")),
     ("UserPromptSubmit", "", ("user_prompt_submit_clear.sh", "session_state.sh working")),
     ("PreToolUse", "AskUserQuestion", ("session_state.sh blocked",)),
     ("PreToolUse", "", ("pre_tool_use_boundaries.sh",)),
