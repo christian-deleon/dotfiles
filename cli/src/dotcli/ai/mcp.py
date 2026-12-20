@@ -240,13 +240,34 @@ def write_grok(target: Target, resolved: Json, written: Path, roster: set[str]) 
         )
         changed = grok.write_config(cfg, raw, text)
     except OSError, UnicodeDecodeError, TypeError:
-        ui.warn("Failed to merge Grok MCP servers into ~/.grok/config.toml")
+        ui.warn("Failed to merge Grok Build CLI MCP servers into ~/.grok/config.toml")
         return False
     _record(written, resolved)
     if changed:
-        target.changes.note("updated Grok MCP servers")
-        ui.info("Updated Grok MCP servers in ~/.grok/config.toml")
-    return True
+        target.changes.note("updated Grok Build CLI MCP servers")
+        ui.info("Updated Grok Build CLI MCP servers in ~/.grok/config.toml")
+    return _write_grok_desktop(target, resolved, written, roster)
+
+
+def _desktop_record(written: Path) -> Path:
+    return written.with_name("grok-desktop-mcp-servers")
+
+
+def _write_grok_desktop(target: Target, resolved: Json, written: Path, roster: set[str]) -> bool:
+    """The Grok Build desktop app (not the CLI, which is also called Grok Build) runs
+    Cursor's agent host, which reads ``~/.cursor/mcp.json`` and not ``~/.grok/config.toml``.
+    The app creates ``~/.cursor``, so a machine without it has no desktop app to feed."""
+    cursor = target.home / ".cursor"
+    if not cursor.is_dir():
+        return True
+    return _write_mcp_servers_json(
+        target,
+        cursor / "mcp.json",
+        "Grok Build desktop app",
+        resolved,
+        _desktop_record(written),
+        roster,
+    )
 
 
 def _opencode_server(spec: Json) -> Json:
@@ -288,7 +309,8 @@ def write_opencode(target: Target, resolved: Json, written: Path, roster: set[st
     return True
 
 
-def _antigravity_server(spec: Json) -> Json:
+def _plain_server(spec: Json) -> Json:
+    """The ``mcpServers`` shape Antigravity and Cursor share."""
     if _truthy(spec.get("url")):
         out: Json = {"url": spec["url"]}
         if _truthy(spec.get("headers")):
@@ -301,15 +323,14 @@ def _antigravity_server(spec: Json) -> Json:
     return out
 
 
-def write_antigravity(target: Target, resolved: Json, written: Path, roster: set[str]) -> bool:
-    """Merge like Claude's; agy creates the file empty, so an empty file counts as {}."""
-    cfg = target.home / ".gemini/config/mcp_config.json"
+def _write_mcp_servers_json(
+    target: Target, cfg: Path, label: str, resolved: Json, written: Path, roster: set[str]
+) -> bool:
+    """Merge like Claude's; the file may be empty (agy creates it so), which counts as {}."""
     try:
         current = jsonfile.load_object(cfg, empty={})
     except ValueError:
-        ui.warn(
-            "Could not parse ~/.gemini/config/mcp_config.json — leaving Antigravity MCP unchanged"
-        )
+        ui.warn(f"Could not parse {_home_path(target, cfg)} — leaving {label} MCP unchanged")
         return False
     present = current is not None and cfg.stat().st_size > 0
     current = current or {}
@@ -317,7 +338,7 @@ def write_antigravity(target: Target, resolved: Json, written: Path, roster: set
     servers = _managed(
         cast(Json, current.get("mcpServers") or {}),
         managed,
-        {n: _antigravity_server(cast(Json, s)) for n, s in resolved.items()},
+        {n: _plain_server(cast(Json, s)) for n, s in resolved.items()},
     )
     new = {**current, "mcpServers": servers}
     cfg.parent.mkdir(parents=True, exist_ok=True)
@@ -325,9 +346,24 @@ def write_antigravity(target: Target, resolved: Json, written: Path, roster: set
     if present and current == new:
         return True
     fs.atomic_write(cfg, jsonfile.pretty(new), mode=0o600)
-    target.changes.note("updated Antigravity MCP servers")
-    ui.info("Updated Antigravity MCP servers in ~/.gemini/config/mcp_config.json")
+    target.changes.note(f"updated {label} MCP servers")
+    ui.info(f"Updated {label} MCP servers in {_home_path(target, cfg)}")
     return True
+
+
+def _home_path(target: Target, path: Path) -> str:
+    return f"~/{path.relative_to(target.home)}"
+
+
+def write_antigravity(target: Target, resolved: Json, written: Path, roster: set[str]) -> bool:
+    return _write_mcp_servers_json(
+        target,
+        target.home / ".gemini/config/mcp_config.json",
+        "Antigravity",
+        resolved,
+        written,
+        roster,
+    )
 
 
 type Writer = Callable[[Target, Json, Path, set[str]], bool]
@@ -350,11 +386,15 @@ def _still_written(target: Target, harness: str, written: Path) -> bool:
         if not cfg.is_file():
             return False
         text = f"\n{cfg.read_text()}\n"
-        return all(f"\n[mcp_servers.{n}]\n" in text for n in names)
+        return all(f"\n[mcp_servers.{n}]\n" in text for n in names) and (
+            not (target.home / ".cursor").is_dir()
+            or _still_written(target, "grok-desktop", _desktop_record(written))
+        )
     cfg = {
         "claude": target.home / ".claude.json",
         "opencode": opencode.config_dir(target) / "opencode.json",
         "antigravity": target.home / ".gemini/config/mcp_config.json",
+        "grok-desktop": target.home / ".cursor/mcp.json",
     }[harness]
     try:
         data: object = json.loads(cfg.read_text())
