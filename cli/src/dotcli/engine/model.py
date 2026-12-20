@@ -114,6 +114,12 @@ class Mcp:
 
 
 @dataclass(frozen=True)
+class GitIdentity:
+    name: str
+    email: str
+
+
+@dataclass(frozen=True)
 class Profile:
     name: str
     description: str = ""
@@ -123,6 +129,7 @@ class Profile:
     ai_default: str | None = None
     mcp: Mcp | None = None
     models: Models = field(default_factory=dict[str, dict[str, ModelEntry]])
+    git: GitIdentity | None = None
 
 
 @dataclass(frozen=True)
@@ -422,9 +429,18 @@ def _mcp(data: dict[str, object], s: _Schema) -> Mcp:
     return Mcp(enable=enable, override=override)
 
 
+def _git(data: dict[str, object], s: _Schema) -> GitIdentity | None:
+    s.only(data, ("name", "email"), "git.")
+    name = s.string(data, "name", "git.", required=True)
+    email = s.string(data, "email", "git.", required=True)
+    return GitIdentity(name, email) if name and email else None
+
+
 def _profile(data: dict[str, object], s: _Schema) -> Profile:
     s.only(
-        data, ("name", "description", "requires", "core_extras", "items", "ai", "mcp", "models"), ""
+        data,
+        ("name", "description", "requires", "core_extras", "items", "ai", "mcp", "models", "git"),
+        "",
     )
     ai_default = None
     if data.get("ai") is not None:
@@ -442,6 +458,11 @@ def _profile(data: dict[str, object], s: _Schema) -> Profile:
         models_data = s.mapping(data["models"], "models")
         if models_data is not None:
             models = _models(models_data, s, "models.")
+    git = None
+    if data.get("git") is not None:
+        git_data = s.mapping(data["git"], "git")
+        if git_data is not None:
+            git = _git(git_data, s)
     return Profile(
         name=s.string(data, "name", "", required=True) or "",
         description=s.string(data, "description", "") or "",
@@ -451,6 +472,7 @@ def _profile(data: dict[str, object], s: _Schema) -> Profile:
         ai_default=ai_default,
         mcp=mcp,
         models=models,
+        git=git,
     )
 
 

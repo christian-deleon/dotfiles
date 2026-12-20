@@ -77,3 +77,9 @@ items: []
 #   override:
 #     kubernetes:
 #       command: kubernetes-mcp-server
+
+# Git author name and email for the git-config extra. Without this block it
+# prompts for them. Both keys are required when the block is present.
+# git:
+#   name: Ada Lovelace
+#   email: ada@example.com

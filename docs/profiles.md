@@ -27,6 +27,9 @@ mcp:
 models:                     # replaces ai/models.yaml entries on this machine
   <job>:
     <harness>: {model, effort}
+git:                        # optional author identity for the git-config extra
+  name: string
+  email: string
 ```
 
 ### `requires:`
@@ -46,7 +49,7 @@ Profile-authoritative list of installer core extras to run. Replaces the pre-sel
 | Name | What it does |
 |---|---|
 | `git-submodules`   | Initialize `.ssh` and `.tmux/plugins/tpm` submodules |
-| `git-config`       | Symlink `.gitconfig`, prompt for name/email/signing |
+| `git-config`       | Symlink `.gitconfig`, write `~/.gitconfig.local` (name/email from the profile's `git:` block or prompts; signing is prompted) |
 | `ssh-config`       | Generate `~/.ssh/config` with the OS-appropriate 1Password IdentityAgent |
 | `ai-tool`          | Write `AI_TOOL` / `AI_TOOL_RESUME` into `~/.localrc` from `ai.default` (only if `~/.localrc` has no `AI_TOOL`) |
 | `omarchy-themes`   | Pick Omarchy theme submodules to install |
@@ -92,6 +95,18 @@ models:
     opencode: { model: amazon-bedrock-gov/work-grok-4.7, effort: xhigh }
 ```
 
+### `git:`
+
+Optional. `name` and `email` are both required when the block is present. The `git-config` extra uses them instead of prompting for a name and email; it still asks about commit signing, since the key is per machine. Profiles without the block prompt as before, so work profiles can leave it out. The values are committed to a public repo, so use the address you already publish in commits.
+
+```yaml
+git:
+  name: Ada Lovelace
+  email: ada@example.com
+```
+
+An existing `~/.gitconfig.local` is never overwritten silently: the install asks "Reconfigure Git settings?" and backs the old file up.
+
 ## Authoring a new profile
 
 1. Copy the template:
@@ -130,7 +145,7 @@ If no profile is active (e.g. you used Manual mode), `dot self update` skips ite
 
 `./install.sh --profile <name>` runs the core config and then that profile with no picker, for provisioning tools such as Ansible. With no terminal it never prompts. Re-running it is safe: installed tools are skipped, links that are already right are left alone, and `.active-profile` is rewritten. It exits non-zero if the profile is unknown, its `requires:` fail (unless `--force`), or any item failed. `dot self install --dry-run --profile <name>` shows the plan first.
 
-With no terminal, the `git-config` extra only links `~/.gitconfig` and leaves `~/.gitconfig.local` as it is, so the provisioner writes that file first. A profile without the `ssh-config` extra skips the `.ssh` submodule.
+With no terminal, the `git-config` extra links `~/.gitconfig` and leaves an existing `~/.gitconfig.local` as it is. If there is none, it writes one from the profile's `git:` block (no signing); a profile without that block leaves the file to the provisioner. A profile without the `ssh-config` extra skips the `.ssh` submodule.
 
 ## Manual mode
 

@@ -5,11 +5,11 @@ from pathlib import Path
 
 import pytest
 
-from dotcli.core import changes
+from dotcli.core import changes, ui
 from dotcli.core.errors import DotError
 from dotcli.engine import install, machine, profiles
 from dotcli.engine.host import Host
-from dotcli.engine.model import Profile
+from dotcli.engine.model import GitIdentity, Profile
 from tests.fixture_repo import make_repo
 
 DESK = Host(facts={"linux": True, "omarchy": True}, pkg_manager="arch")
@@ -181,6 +181,69 @@ def test_git_config_without_a_terminal_only_links(
     machine.git_config(repo)
     assert (Path.home() / ".gitconfig").is_symlink()
     assert "No terminal to ask for Git name/email" in capsys.readouterr().err
+
+
+ADA = Profile(name="p", git=GitIdentity("Ada Lovelace", "ada@example.com"))
+
+
+def test_git_config_writes_the_profile_identity_without_a_terminal(repo: Path) -> None:
+    machine.git_config(repo, ADA)
+    local = Path.home() / ".gitconfig.local"
+    assert local.read_text() == "[user]\n    name = Ada Lovelace\n    email = ada@example.com\n"
+    assert changes.RECORDER.entries[-1] == "wrote ~/.gitconfig.local"
+
+
+def test_git_config_keeps_an_existing_local_file_without_a_terminal(repo: Path) -> None:
+    local = Path.home() / ".gitconfig.local"
+    local.write_text("[user]\n    name = Someone\n")
+    machine.git_config(repo, ADA)
+    assert local.read_text() == "[user]\n    name = Someone\n"
+
+
+def test_git_config_without_identity_still_warns_without_a_terminal(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    machine.git_config(repo, Profile(name="p"))
+    assert not (Path.home() / ".gitconfig.local").exists()
+    assert "No terminal to ask for Git name/email" in capsys.readouterr().err
+
+
+def _terminal(monkeypatch: pytest.MonkeyPatch, answers: list[str]) -> list[str]:
+    asked: list[str] = []
+
+    def ask(prompt: str) -> str:
+        asked.append(prompt)
+        return answers.pop(0)
+
+    monkeypatch.setattr(ui, "interactive", lambda: True)
+    monkeypatch.setattr(ui, "ask", ask)
+
+    def confirm(_question: str) -> bool:
+        return bool(answers)
+
+    monkeypatch.setattr(ui, "confirm", confirm)
+    return asked
+
+
+def test_git_config_with_identity_asks_only_about_signing(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = _terminal(monkeypatch, ["1", "ssh-ed25519 AAAA"])
+    machine.git_config(repo, ADA)
+    assert asked == ["Choice (1 or 2): ", "Enter your Git public signing key: "]
+    text = (Path.home() / ".gitconfig.local").read_text()
+    assert text.startswith("[user]\n    name = Ada Lovelace\n    email = ada@example.com\n")
+    assert "signingkey = ssh-ed25519 AAAA" in text
+
+
+def test_git_config_without_identity_asks_for_name_and_email(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = _terminal(monkeypatch, ["Grace", "grace@example.com"])
+    machine.git_config(repo, Profile(name="p"))
+    assert asked == ["Enter your Git name: ", "Enter your Git email: "]
+    text = (Path.home() / ".gitconfig.local").read_text()
+    assert text == "[user]\n    name = Grace\n    email = grace@example.com\n"
 
 
 # ─── Profiles ─────────────────────────────────────────────────────────────────

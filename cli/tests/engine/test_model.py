@@ -146,6 +146,7 @@ mcp:
 models:
   plan:
     grok: {model: grok-4.7}
+git: {name: Ada Lovelace, email: ada@example.com}
 """
     profile = model.load_profile(write(tmp_path, "profiles/desk.yaml", text))
     assert profile.name == "desk"
@@ -160,6 +161,7 @@ models:
         "kubernetes": {"command": "kubernetes-mcp-server", "args": ["serve"]}
     }
     assert profile.models["plan"]["grok"] == model.ModelEntry("grok-4.7", None, None)
+    assert profile.git == model.GitIdentity("Ada Lovelace", "ada@example.com")
 
 
 def test_profile_without_optional_blocks(tmp_path: Path) -> None:
@@ -168,6 +170,7 @@ def test_profile_without_optional_blocks(tmp_path: Path) -> None:
     assert profile.ai_default is None
     assert profile.mcp is None
     assert profile.models == {}
+    assert profile.git is None
     assert profile.description == ""
 
 
@@ -190,6 +193,10 @@ def test_profile_mcp_without_enable_keeps_roster_defaults(tmp_path: Path) -> Non
         ("name: p\nmcp: {override: {k: {cmd: x}}}\n", "mcp.override.k.cmd"),
         ("name: p\nmodels: {plan: {gpt: {model: x}}}\n", "models.plan.gpt"),
         ("name: p\nmodels: {plan: {grok: {effort: high}}}\n", "models.plan.grok.model"),
+        ("name: p\ngit: [ada]\n", "git"),
+        ("name: p\ngit: {name: Ada}\n", "git.email"),
+        ("name: p\ngit: {email: ada@example.com}\n", "git.name"),
+        ("name: p\ngit: {name: Ada, email: a@b.c, key: k}\n", "git.key"),
         ("name: p\nrequires: [moon]\n", "requires"),
         ("name: p\nitem: [jq]\n", "item"),
         ("description: no name\n", "name"),
