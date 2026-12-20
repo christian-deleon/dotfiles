@@ -28,6 +28,8 @@ PREDICATES = (
     "hyprland",
     "fprintd",
     "sandbox",
+    "x86_64",
+    "aarch64",
 )
 CHECK_ROOTS = ("apps", "xdg_config", "xdg_data", "xdg_state", "xdg_cache", "home")
 TOMBSTONE_ROOTS = ("xdg_config", "xdg_data", "xdg_state", "xdg_cache", "home")

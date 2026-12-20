@@ -34,7 +34,7 @@ git:                        # optional author identity for the git-config extra
 
 ### `requires:`
 
-A list of host predicates that must all pass on the current host for the profile to install without `--force`. If any predicate fails, the picker still lists the profile, after the compatible ones, labeled with what was not detected; picking it installs it anyway (see [Forcing an undetected profile](#forcing-an-undetected-profile)). Available predicates: `linux`, `darwin`, `wsl`, `amazonlinux`, `omarchy`, `hyprland`, `fprintd`, `sandbox` (inside a Docker Sandbox; host facts in `cli/src/dotcli/engine/host.py`).
+A list of host predicates that must all pass on the current host for the profile to install without `--force`. If any predicate fails, the picker still lists the profile, after the compatible ones, labeled with what was not detected; picking it installs it anyway (see [Forcing an undetected profile](#forcing-an-undetected-profile)). Available predicates: `linux`, `darwin`, `wsl`, `amazonlinux`, `omarchy`, `hyprland`, `fprintd`, `sandbox`, `x86_64`, `aarch64` (inside a Docker Sandbox; host facts in `cli/src/dotcli/engine/host.py`).
 
 Examples:
 - `requires: [omarchy]` — Omarchy-only

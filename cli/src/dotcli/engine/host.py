@@ -9,6 +9,8 @@ import sys
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
+from dotcli.engine import release
+
 PROC_VERSION = Path("/proc/version")
 OS_RELEASE = Path("/etc/os-release")
 PAM_DIR = Path("/etc/pam.d")
@@ -51,6 +53,8 @@ DETECTORS: dict[str, Callable[[], bool]] = {
     "hyprland": lambda: shutil.which("Hyprland") is not None,
     "fprintd": _fprintd,
     "sandbox": lambda: SANDBOX_MARKER.exists(),
+    "x86_64": lambda: release.host()[1] == "x86_64",
+    "aarch64": lambda: release.host()[1] == "aarch64",
 }
 
 
