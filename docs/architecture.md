@@ -262,6 +262,7 @@ MCP servers are defined once in `~/.dotfiles/ai/mcp-servers.json.tpl` (`command`
 - **OpenCode** (`write_opencode`): `mcp.servers` in `~/.config/opencode/opencode.json`
 - **Claude Code** (`write_claude`): `mcpServers` in `~/.claude.json`; roster names not enabled are removed, hand-added non-roster servers stay
 - **Antigravity CLI** (`write_antigravity`): `mcpServers` in `~/.gemini/config/mcp_config.json`; same merge as Claude, with `url` / `headers` for remote servers
+- **Grok Desktop** (`_write_grok_desktop`, run by `write_grok`): `mcpServers` in `~/.cursor/mcp.json`, the same merge and shape as Antigravity. The desktop app runs Cursor's agent host, which does not read `~/.grok/config.toml`. Skipped when `~/.cursor` does not exist; recorded in `~/.cache/dotfiles/grok-desktop-mcp-servers`
 
 Each writer replaces its file only when the result differs. Hand toggles inside a harness are reset by the next regen. The run, and with it every 1Password call, is skipped when `~/.cache/dotfiles/mcp-servers.hash` (roster + profile `mcp:` block + harness list) is unchanged and each harness still has the names recorded in `~/.cache/dotfiles/<harness>-mcp-servers`. The hash is saved only when every harness took the write, so a failed one is retried next run. `dot ai mcp` forces a run.
 

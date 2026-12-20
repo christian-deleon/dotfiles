@@ -15,6 +15,7 @@ Two inputs decide what runs:
 | OpenCode | `~/.config/opencode/opencode.json` `mcp.servers` | Converted shape (see below) |
 | Claude Code | `~/.claude.json` `mcpServers` | Roster names not enabled are removed; hand-added non-roster servers, OAuth, and UI keys stay |
 | Antigravity | `~/.gemini/config/mcp_config.json` `mcpServers` | Same merge as Claude; remote servers as `url` / `headers` |
+| Grok Desktop | `~/.cursor/mcp.json` `mcpServers` | Written with the `grok` harness when `~/.cursor` exists; the app's Cursor-based agent host ignores `~/.grok/config.toml`. Same merge and shape as Antigravity |
 
 The most common AI failure mode is editing `~/.grok/config.toml` MCP tables, `opencode.json`, or `~/.claude.json` by hand, or toggling a server in a harness UI — the next regen resets it. Change the profile instead.
 

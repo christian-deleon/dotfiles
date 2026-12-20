@@ -175,6 +175,72 @@ def test_generate_writes_every_harness(
     ]
 
 
+def test_grok_desktop_gets_the_servers_when_it_has_a_cursor_home(
+    home: Path, fake_op: Path, make_target: MakeTarget
+) -> None:
+    write(
+        home / ".cursor/mcp.json",
+        json.dumps({"mcpServers": {"mine": {"command": "x"}, "docker": {"command": "old"}}}),
+    )
+    target = make_target("grok", profile_text=PROFILE)
+    mcp.generate(target)
+
+    c7_args = ["-y", "@upstash/context7-mcp", "--api-key", "secret:vp/ctx/credential"]
+    desktop = json.loads((home / ".cursor/mcp.json").read_text())
+    assert desktop == {
+        "mcpServers": {
+            "mine": {"command": "x"},
+            "context7": {"command": "npx", "args": c7_args},
+            "flux": {
+                "command": "flux-operator-mcp",
+                "args": ["serve"],
+                "env": {"KUBECONFIG": f"{home}/.kube/config"},
+            },
+            "github": {
+                "url": "https://api.example.com/mcp/",
+                "headers": {"Authorization": "Bearer secret:vw/gh/credential"},
+            },
+            "docker": {"command": "podman-mcp"},
+        }
+    }
+    assert stat.S_IMODE((home / ".cursor/mcp.json").stat().st_mode) == 0o600
+    cache = home / ".cache/dotfiles"
+    assert (cache / "grok-desktop-mcp-servers").read_text() == "context7\ndocker\nflux\ngithub\n"
+    assert target.changes.entries == [
+        "updated Grok MCP servers",
+        "updated Grok Desktop MCP servers",
+    ]
+
+
+def test_grok_desktop_is_left_alone_without_a_cursor_home(
+    home: Path, fake_op: Path, make_target: MakeTarget
+) -> None:
+    mcp.generate(make_target("grok", profile_text=PROFILE))
+    assert not (home / ".cursor").exists()
+    assert not (home / ".cache/dotfiles/grok-desktop-mcp-servers").exists()
+
+
+def test_a_clobbered_grok_desktop_file_is_rewritten(
+    home: Path, fake_op: Path, make_target: MakeTarget
+) -> None:
+    write(home / ".cursor/mcp.json", "{}")
+    target = make_target("grok", profile_text=PROFILE)
+    mcp.generate(target)
+    write(home / ".cursor/mcp.json", json.dumps({"mcpServers": {}}))
+    mcp.generate(target)
+    assert "flux" in json.loads((home / ".cursor/mcp.json").read_text())["mcpServers"]
+
+
+def test_a_grok_desktop_file_that_is_not_json_is_left_and_retried(
+    home: Path, no_op: None, make_target: MakeTarget, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(home / ".cursor/mcp.json", "[not an object]")
+    mcp.generate(make_target("grok", profile_text=PROFILE))
+    assert "leaving Grok Desktop MCP unchanged" in capsys.readouterr().err
+    assert (home / ".cursor/mcp.json").read_text() == "[not an object]"
+    assert not (home / ".cache/dotfiles/mcp-servers.hash").exists()
+
+
 def test_unchanged_inputs_skip_injection(
     home: Path, fake_op: Path, make_target: MakeTarget, capsys: pytest.CaptureFixture[str]
 ) -> None:

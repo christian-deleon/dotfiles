@@ -174,6 +174,7 @@ Without a profile (or a profile without `mcp:`), the roster entries marked `"def
 - `~/.grok/config.toml` `[mcp_servers.*]` (enabled names are also taken out of `[tools] disabled_mcp_servers`)
 - `~/.config/opencode/opencode.json` `mcp.servers`
 - `~/.gemini/config/mcp_config.json` `mcpServers` (`url` / `headers` for remote servers; servers you added by hand stay)
+- `~/.cursor/mcp.json` `mcpServers`, for Grok Desktop, whose agent host is Cursor's and ignores `~/.grok/config.toml`; written with the `grok` harness, only when `~/.cursor` exists (the app creates it), same merge as Antigravity
 
 A server switched on in a harness's own UI is reset on the next regen. Regen is skipped while the roster, the profile's `mcp:` block, and the harness list are unchanged and every harness still has what it was last given; `dot ai mcp` forces it. Unresolved `op://` refs are dropped when `op` is missing.
 
