@@ -148,3 +148,49 @@ def test_resumed_runs_skip_the_pull_and_keep_earlier_changes(
     out = capsys.readouterr().out
     assert "changed: pulled dotfiles a..b" in out
     assert [n for n, _ in changes.RECORDER.phases][:2] == ["pull", "restart"]
+
+
+# ─── Reconciling an overridden profile ───────────────────────────────────────
+
+
+def reconcile_setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, list[str]]:
+    from dotcli.engine import host, install, profiles
+    from tests.fixture_repo import make_repo
+
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("DOTFILES_PROFILE", raising=False)
+    monkeypatch.delenv("DOTFILES_PROFILE_FROM_STATE", raising=False)
+    root = make_repo(tmp_path / "dotfiles")
+    (root / ".active-profile").write_text("server\n")
+    here = host.Host(facts={"linux": True}, pkg_manager="arch")
+    monkeypatch.setattr(host, "current", lambda: here)
+    seen: list[str] = []
+
+    def items(names: object, **kwargs: object) -> bool:
+        seen.append("installed")
+        return True
+
+    monkeypatch.setattr(install, "install_items", items)
+    assert profiles.path(root, "server").is_file()
+    return root, seen
+
+
+def test_reconcile_skips_an_undetected_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, seen = reconcile_setup(tmp_path, monkeypatch)
+    update.reconcile_profile(root)
+    assert seen == []
+
+
+def test_reconcile_keeps_reconciling_a_forced_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dotcli.engine import profiles
+
+    root, seen = reconcile_setup(tmp_path, monkeypatch)
+    profiles.set_override(root, "server")
+    update.reconcile_profile(root)
+    assert seen == ["installed"]

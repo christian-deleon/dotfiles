@@ -83,7 +83,7 @@ def reconcile_profile(root: Path) -> None:
         return
     profile = profiles.load(root, name)
     here = host.current()
-    if not profiles.compatible(profile, here):
+    if not profiles.active_compatible(root, profile, here):
         ui.warn(
             f"Active profile '{name}' is not compatible with this host — skipping reconciliation"
         )

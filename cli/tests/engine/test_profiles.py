@@ -110,3 +110,49 @@ def test_core_extras_table() -> None:
         "omarchy-themes",
         "default-terminal",
     ]
+
+
+def fresh() -> Host:
+    return Host(facts={"linux": True, "omarchy": True}, pkg_manager="arch")
+
+
+def test_unmet_names_the_predicates_the_host_lacks(repo: Path) -> None:
+    assert profiles.unmet(profiles.load(repo, "desk"), fresh()) == []
+    assert profiles.unmet(profiles.load(repo, "server"), fresh()) == ["amazonlinux"]
+
+
+def test_for_install_refuses_an_undetected_profile_unless_forced(repo: Path) -> None:
+    with pytest.raises(DotError, match="requirements not met"):
+        profiles.for_install(repo, "server", fresh())
+    here = fresh()
+    assert profiles.for_install(repo, "server", here, force=True).name == "server"
+    assert here.assumed == frozenset({"amazonlinux"})
+
+
+def test_forcing_a_detected_profile_overrides_nothing(repo: Path) -> None:
+    here = fresh()
+    profiles.for_install(repo, "desk", here, force=True)
+    assert here.assumed == frozenset()
+
+
+def test_the_override_is_kept_for_the_profile_it_was_made_for(repo: Path) -> None:
+    server = profiles.load(repo, "server")
+    (repo / ".active-profile").write_text("server\n")
+    assert not profiles.active_compatible(repo, server, fresh())
+    profiles.set_override(repo, "server")
+    here = fresh()
+    assert profiles.active_compatible(repo, server, here)
+    assert here.assumed == frozenset({"amazonlinux"})
+
+
+def test_a_stale_override_does_not_apply_to_another_profile(repo: Path) -> None:
+    profiles.set_override(repo, "server")
+    (repo / ".active-profile").write_text("desk\n")
+    assert not profiles.active_compatible(repo, profiles.load(repo, "server"), fresh())
+
+
+def test_clearing_the_override(repo: Path) -> None:
+    profiles.set_override(repo, "server")
+    profiles.set_override(repo, None)
+    profiles.set_override(repo, None)
+    assert not profiles.override_file(repo).exists()

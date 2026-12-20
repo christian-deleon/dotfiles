@@ -405,10 +405,11 @@ def _deferred(root: Path, profile: Profile | None) -> None:
 # ─── Installs ─────────────────────────────────────────────────────────────────
 
 
-def install_profile(root: Path, name: str, host: Host) -> bool:
+def install_profile(root: Path, name: str, host: Host, *, force: bool = False) -> bool:
     """Core extras, items and hooks of a profile, then record it as active (also when
-    an item failed, so updates keep reconciling it)."""
-    profile = profiles.for_install(root, name, host)
+    an item failed, so updates keep reconciling it). With ``force``, a profile whose
+    ``requires`` were not detected installs anyway, and updates keep treating it as met."""
+    profile = profiles.for_install(root, name, host, force=force)
     os.environ["DOTFILES_PROFILE"] = name
     os.environ.pop("DOTFILES_PROFILE_FROM_STATE", None)
     ui.info(f"Installing profile: {name}")
@@ -420,6 +421,7 @@ def install_profile(root: Path, name: str, host: Host) -> bool:
     if deferred:
         _deferred(root, profile)
     profiles.state_file(root).write_text(f"{name}\n")
+    profiles.set_override(root, name if host.assumed else None)
     ui.info(f"Profile '{name}' active — recorded in .active-profile")
     return ok
 
@@ -458,19 +460,23 @@ def install_manual(root: Path, host: Host) -> bool:
 
 
 def pick_profile(root: Path, host: Host) -> str | None:
-    """A compatible profile's name, ``manual``, or None when cancelled."""
-    compatible: list[str] = []
-    labels: list[str] = []
+    """A profile's name, ``manual``, or None when cancelled. Profiles whose ``requires``
+    were not detected come after the compatible ones and say what was missing."""
+    detected: list[tuple[str, str]] = []
+    undetected: list[tuple[str, str]] = []
     for name in profiles.names(root):
         profile = profiles.load(root, name)
-        if profiles.compatible(profile, host):
-            compatible.append(name)
-            labels.append(f"{name} — {profile.description}" if profile.description else name)
-    if compatible:
-        ui.info("Showing profiles compatible with this host + manual selection.")
-    else:
-        ui.info("No compatible profiles for this host — Manual selection only.")
+        label = f"{name} — {profile.description}" if profile.description else name
+        missing = profiles.unmet(profile, host)
+        if missing:
+            undetected.append((name, f"{label} (not detected: {', '.join(missing)})"))
+        else:
+            detected.append((name, label))
+    if not detected:
+        ui.info("No profile matches what was detected on this host; any can still be picked.")
+    names = [n for n, _ in (*detected, *undetected)]
+    labels = [label for _, label in (*detected, *undetected)]
     choice = ui.pick("What do you want to install?", [*labels, MANUAL])
     if choice is None:
         return None
-    return compatible[choice] if choice < len(compatible) else "manual"
+    return names[choice] if choice < len(names) else "manual"

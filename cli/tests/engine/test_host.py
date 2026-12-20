@@ -146,3 +146,10 @@ def test_detect_pkg_manager(platform: str, commands: set[str], expected: str) ->
 
     assert host.detect_pkg_manager(platform=platform, which=which) == expected
 
+
+def test_assume_meets_predicates_and_records_the_ones_it_overrode() -> None:
+    probe = Host(facts={"linux": True}, pkg_manager="arch")
+    assert not probe.requires_met(["linux", "omarchy"])
+    probe.assume(["linux", "omarchy"])
+    assert probe.requires_met(["linux", "omarchy"])
+    assert probe.assumed == frozenset({"omarchy"})

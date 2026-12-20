@@ -79,6 +79,7 @@ class Host:
         self._fixed = facts is not None
         self._memo: dict[str, bool] = dict(facts or {})
         self._pkg_manager = pkg_manager
+        self._assumed: set[str] = set()
 
     def has(self, predicate: str) -> bool:
         """Unknown predicates are not met; the loaders reject them in the YAML."""
@@ -86,6 +87,18 @@ class Host:
             detect = DETECTORS.get(predicate)
             self._memo[predicate] = bool(detect and not self._fixed and detect())
         return self._memo[predicate]
+
+    def assume(self, predicates: Iterable[str]) -> None:
+        """Treat ``predicates`` as met, for a profile chosen although they were not detected."""
+        for predicate in predicates:
+            if not self.has(predicate):
+                self._memo[predicate] = True
+                self._assumed.add(predicate)
+
+    @property
+    def assumed(self) -> frozenset[str]:
+        """The predicates ``assume`` overrode, not those that were met anyway."""
+        return frozenset(self._assumed)
 
     def requires_met(self, predicates: Iterable[str]) -> bool:
         return all(self.has(p) for p in predicates)
