@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import platform
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,24 @@ def test_linux_and_darwin_follow_the_platform(
     monkeypatch.setattr(host, "PLATFORM", "darwin")
     assert Host().has("darwin")
     assert not Host().has("linux")
+
+
+@pytest.mark.parametrize(
+    ("machine", "x86_64", "aarch64"),
+    [
+        ("x86_64", True, False),
+        ("amd64", True, False),
+        ("aarch64", False, True),
+        ("arm64", False, True),
+        ("riscv64", False, False),
+    ],
+)
+def test_cpu_predicates_follow_the_machine(
+    system: Path, monkeypatch: pytest.MonkeyPatch, machine: str, x86_64: bool, aarch64: bool
+) -> None:
+    monkeypatch.setattr(platform, "machine", lambda: machine)
+    assert Host().has("x86_64") is x86_64
+    assert Host().has("aarch64") is aarch64
 
 
 def test_wsl_reads_proc_version_case_insensitively(system: Path) -> None:

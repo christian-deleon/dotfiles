@@ -155,6 +155,8 @@ Each predicate is a host fact detected in `cli/src/dotcli/engine/host.py` (`DETE
 | `omarchy`  | `/usr/share/omarchy/` (the package) or `~/.local/share/omarchy/` exists |
 | `hyprland` | `Hyprland` command on PATH |
 | `fprintd`  | `pam_fprintd.so` present in `/etc/pam.d/` |
+| `x86_64`   | the CPU is x86-64 (`amd64` counts) |
+| `aarch64`  | the CPU is 64-bit ARM (`arm64` counts), such as Apple silicon |
 
 `requires:` is a list ANDed together. An empty list (or omitted field) means the item is eligible on every host.
 

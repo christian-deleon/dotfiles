@@ -352,13 +352,13 @@ npm:
     brew: node
 
 ollama:
-  description: Local LLM server (AUR CUDA 13 build), 64k context for OpenCode
+  description: Local LLM server (AUR CUDA 13 build, x86-64 only), 64k context for OpenCode
   install:
     arch: ollama-cuda13-bin
   config:
     type: handler
     handler: install_ollama_service
-  requires: [linux]
+  requires: [linux, x86_64]
 
 omarchy:
   description: Omarchy personal overlays (themes, branding, bar widget)

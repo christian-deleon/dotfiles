@@ -43,7 +43,7 @@ SYSTEM-OWNED (never symlinked)          DOTFILES (symlinked from ~/.dotfiles/)
 
 Prompts run only on a terminal (`ui.interactive`). Without one, `dot self install` with neither items nor `--profile` exits with a usage error before touching `$HOME`, manual mode refuses the same way, and `--profile` runs with no prompt at all. `dot self install --dry-run` prints the plan and changes nothing.
 
-Schema references: [manifest.md](manifest.md) for item entries, [profiles.md](profiles.md) for profile YAMLs. Predicates are host facts in `cli/src/dotcli/engine/host.py` (`linux`, `darwin`, `wsl`, `amazonlinux`, `omarchy`, `hyprland`, `fprintd`).
+Schema references: [manifest.md](manifest.md) for item entries, [profiles.md](profiles.md) for profile YAMLs. Predicates are host facts in `cli/src/dotcli/engine/host.py` (`linux`, `darwin`, `wsl`, `amazonlinux`, `omarchy`, `hyprland`, `fprintd`, `sandbox`, `x86_64`, `aarch64`).
 
 **Item kinds** (from manifest blocks):
 - `tool` — `install:` block only (e.g. `docker`, `jq`)
