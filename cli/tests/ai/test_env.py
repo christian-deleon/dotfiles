@@ -169,3 +169,39 @@ def test_skill_links_dropped_from_the_env_are_cleaned(
     (agent_files / "env/work/skills/wskill").rmdir()
     env.refresh(target)
     assert not (home / ".claude/skills/wskill").is_symlink()
+
+
+def test_env_syncs_cursor_desktop_when_cursor_exists(
+    agent_files: Path, home: Path, make_target: MakeTarget
+) -> None:
+    (home / ".cursor/rules").mkdir(parents=True)
+    write(
+        home / ".cursor/rules/one.mdc",
+        "---\n# Rendered by the dotfiles installer from ai/rules/common/one.md\n"
+        "alwaysApply: true\n---\n\n# One\n",
+    )
+    target = make_target("grok")
+    env.link(target, "work")
+
+    env_mdc = home / ".cursor/rules/dot-ai-env.mdc"
+    assert env_mdc.read_text() == (
+        "---\n"
+        "# Rendered by dot ai env from agent-files/env/work/AGENTS.md; edit that file directly.\n"
+        "alwaysApply: true\n"
+        "---\n"
+        "\n"
+        "# Work env\n"
+    )
+    assert str((home / ".cursor/skills/wskill").readlink()) == str(
+        agent_files / "env/work/skills/wskill"
+    )
+    assert any(".cursor/rules/dot-ai-env.mdc" in line for line in env.status(target))
+
+    before = list(target.changes.entries)
+    env.refresh(target)
+    assert target.changes.entries == before
+
+    assert env.unlink(target) >= 1
+    assert not env_mdc.exists()
+    assert not (home / ".cursor/skills/wskill").exists()
+    assert (home / ".cursor/rules/one.mdc").exists()

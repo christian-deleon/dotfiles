@@ -20,12 +20,14 @@ allow_with_note() {
 }
 
 out=$(jq -r 'if (.stop_hook_active // .stopHookActive // .continuationActive // false)
+        or ((.loop_count // 0) > 0)
         or ((.subagentType // "") != "")
         or ((.fullyIdle // true) == false)
         or ((.reason // "end_turn") != "end_turn")
+        or ((.status // "completed") != "completed")
         or ((.terminationReason // "NO_TOOL_CALL") != "NO_TOOL_CALL")
     then "skip"
-    else "go", (if has("terminationReason") then "continue" else "block" end), (.cwd // "") end' \
+    else "go", (if has("terminationReason") then "continue" else "block" end), (.cwd // .workspace_roots[0] // "") end' \
     <<<"$payload" 2>/dev/null)
 { read -r verdict; read -r decision; IFS= read -r cwd; } <<<"$out"
 [[ $verdict == go ]] || exit 0

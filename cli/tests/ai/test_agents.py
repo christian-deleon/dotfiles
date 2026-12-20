@@ -117,6 +117,26 @@ def test_install_for_antigravity_renders_agents_with_dropped_keys(
     assert "effort" not in planner
 
 
+def test_install_for_grok_desktop_renders_unquoted_model_and_readonly(
+    home: Path, make_target: MakeTarget
+) -> None:
+    target = make_target()
+    dest = home / ".cursor" / "agents"
+    agents.install(target, "grok-desktop", dest)
+    assert (dest / "plain.md").is_symlink()
+    planner = (dest / "planner.md").read_text()
+    assert "readonly: true\nmodel: grok-4.7\n---" in planner
+    assert "disallowedTools:" not in planner
+    assert "mode:" not in planner
+    assert "effort:" not in planner
+    scout = (dest / "scout.md").read_text()
+    assert "readonly: true\nmodel: grok-fast\n---" in scout
+    assert "tools:" not in scout
+    hooked = (dest / "hooked.md").read_text()
+    assert "hooks:" not in hooked
+    assert "readonly:" not in hooked
+
+
 def test_install_replaces_and_removes_only_rendered_files(
     root: Path, home: Path, make_target: MakeTarget, capsys: pytest.CaptureFixture[str]
 ) -> None:

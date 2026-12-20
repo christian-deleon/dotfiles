@@ -54,8 +54,10 @@ The plan has these sections; the `planner` returns them in this shape:
 A plan the session writes itself uses the same sections, kept short: leave out
 empty ones, but never Goal, Steps or Checks.
 
-Settle every open question before implementing. With the user here, ask.
-Unattended, report them as a blocker instead of guessing.
+Settle every open question before implementing. With the user here, ask, and
+wait for an explicit go on the finished plan (`read-the-request`) before
+starting the `implementer`. Unattended, report open questions as a blocker
+instead of guessing.
 
 ## Briefs
 

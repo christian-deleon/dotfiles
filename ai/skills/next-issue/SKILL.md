@@ -31,8 +31,9 @@ The most common failures are:
 4. Forcing every picked issue through a rigid bug-triage template (inventing
    implementation steps on open design issues, or inventing test/verification
    plans on wording edits).
-5. Jumping straight into editing files once an issue is picked instead of
-   orienting and talking with the user first.
+5. Jumping straight into editing files once an issue is picked — or as soon as
+   the user answers an orienting question — instead of waiting for an explicit
+   go-ahead to build.
 
 ## 1. Find the forge and gather tracker state
 
@@ -201,6 +202,9 @@ write to the tracker unless the user already told you to go ahead and build.
    If the issue body itself is badly outdated or contradicted by current code,
    note that you can update it via `capture-issue` once aligned.
 
-End by discussing any open questions or asking whether to go ahead with the
-recommended direction. Once the user says go, follow the project's normal
-workflow (`git-flow`, `plan-implement-review`).
+End with any open questions or ask whether to go ahead with the recommended
+direction. Step 5 stays a read-only conversation across follow-up turns
+(`read-the-request`): answering your question or debating an option settles that
+point so the user can finish aligning (and switch model or effort if they want)
+before giving an explicit go-ahead to build. Once they say go, follow the
+project's normal workflow (`git-flow`, `plan-implement-review`).

@@ -18,7 +18,7 @@ notify::collect_context() {
 
     # `exec` in each substitution: bash forks twice for a redirected command.
     payload="$(exec cat 2>/dev/null)"
-    out="$(exec jq -r '(.reason // .terminationReason // "" | tostring | gsub("\n"; " ")), (if has("fullyIdle") then (.fullyIdle | tostring) else "" end), (.cwd // "")' <<<"$payload" 2>/dev/null)"
+    out="$(exec jq -r '(.reason // .terminationReason // .status // "" | tostring | gsub("\n"; " ")), (if has("fullyIdle") then (.fullyIdle | tostring) else "" end), (.cwd // .workspace_roots[0] // "")' <<<"$payload" 2>/dev/null)"
     hook_reason=""
     hook_fully_idle=""
     cwd=""

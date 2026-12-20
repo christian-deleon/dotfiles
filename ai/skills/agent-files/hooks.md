@@ -6,7 +6,7 @@ The most common AI failure mode is treating hooks as one cross-harness concept. 
 
 | Harness | Hook mechanism | This repo |
 |---|---|---|
-| **Grok Build** | JSON files in `~/.grok/hooks/*.json`, or TOML in `config.toml` | `install_ai_grok` links `ai/hooks/*` → `~/.grok/hooks/`; `ai/hooks/dotfiles.json` registers the scripts |
+| **Grok Build** | JSON files in `~/.grok/hooks/*.json`, or TOML in `config.toml` (CLI); `~/.cursor/hooks.json` (desktop app) | `install_ai_grok` links `ai/hooks/*` → `~/.grok/hooks/` (`ai/hooks/dotfiles.json` registers them) and, when `~/.cursor` exists, merges `sessionStart`, `preToolUse`, and `stop` into `~/.cursor/hooks.json` |
 | **OpenCode** | **No hooks** — TypeScript plugins | `opencode/.config/opencode/plugins/notify-sound/tui.js` calls `stop_notify.sh` |
 | **Claude Code** | `hooks` in `~/.claude/settings.json` | `ensure_settings` in `cli/src/dotcli/ai/claude.py` merges `stop_notify.sh`, `notification_notify.sh`, `user_prompt_submit_clear.sh` |
 | **Antigravity CLI** | named entries in `~/.gemini/config/hooks.json` | `ensure_hooks` in `cli/src/dotcli/ai/antigravity.py` owns the `dotfiles` entry. Events: `SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `PostInvocation`, `Stop` — no prompt-submit, notification or session-end |

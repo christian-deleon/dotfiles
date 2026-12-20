@@ -19,6 +19,9 @@ from dotcli.core import agentfiles, fs, paths, ui
 from dotcli.core.errors import DotError
 from dotcli.engine.model import HARNESSES
 
+CURSOR_ENV_MARK = "# Rendered by dot ai env from agent-files/env/"
+CURSOR_ENV_RULE = ".cursor/rules/dot-ai-env.mdc"
+
 STUB = """\
 # Global agent instructions — env: {name}
 
@@ -62,6 +65,57 @@ def list_envs() -> list[str]:
 def _opencode_unstowed(name: str, home: Path) -> bool:
     """OpenCode is skipped until its stowed dir exists: never create it."""
     return name == "opencode" and not harness.config_dir(name, home).is_dir()
+
+
+def _cursor_active(target: Target) -> bool:
+    """Grok Build desktop app shares the grok harness and creates ~/.cursor when installed."""
+    return "grok" in target.harnesses and (target.home / ".cursor").is_dir()
+
+
+def _cursor_rule_path(home: Path) -> Path:
+    return home / CURSOR_ENV_RULE
+
+
+def _is_managed_cursor_rule(path: Path) -> bool:
+    if not path.is_file() or path.is_symlink():
+        return False
+    lines = path.read_text(encoding="utf-8", errors="replace").split("\n", 2)
+    return len(lines) > 1 and lines[1].startswith(CURSOR_ENV_MARK)
+
+
+def _write_cursor_rule(target: Target, name: str, src: Path) -> None:
+    if not _cursor_active(target):
+        _remove_cursor_rule(target.home, target=target)
+        return
+    dest = _cursor_rule_path(target.home)
+    if (dest.exists() or dest.is_symlink()) and not _is_managed_cursor_rule(dest):
+        ui.warn(f"Leaving {dest} in place (not managed by dot ai env)")
+        return
+    body = src.read_text(encoding="utf-8", errors="replace").strip()
+    want = (
+        f"---\n"
+        f"{CURSOR_ENV_MARK}{name}/AGENTS.md; edit that file directly.\n"
+        f"alwaysApply: true\n"
+        f"---\n\n"
+        f"{body}\n"
+    )
+    if _is_managed_cursor_rule(dest) and dest.read_text(encoding="utf-8", errors="replace") == want:
+        return
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    fs.atomic_write(dest, want, mode=0o644)
+    target.changes.note(f"rendered {target.tilde(dest)}")
+
+
+def _remove_cursor_rule(home: Path, *, target: Target | None = None) -> bool:
+    dest = _cursor_rule_path(home)
+    if not _is_managed_cursor_rule(dest):
+        return False
+    dest.unlink()
+    if target is not None:
+        target.changes.note(f"removed {target.tilde(dest)}")
+    else:
+        ui.info(f"Removed {dest}")
+    return True
 
 
 def targets(target: Target) -> list[Path]:
@@ -135,17 +189,21 @@ def _unique(dirs: list[Path]) -> list[Path]:
 
 
 def _skill_dirs(target: Target) -> list[Path]:
-    return _unique(
-        [
-            harness.skills_dir(h, target.home)
-            for h in target.harnesses
-            if not _opencode_unstowed(h, target.home)
-        ]
-    )
+    dirs = [
+        harness.skills_dir(h, target.home)
+        for h in target.harnesses
+        if not _opencode_unstowed(h, target.home)
+    ]
+    if _cursor_active(target):
+        dirs.append(target.home / ".cursor" / "skills")
+    return _unique(dirs)
 
 
 def _all_skill_dirs(home: Path) -> list[Path]:
-    return _unique([d for h in HARNESSES if (d := harness.skills_dir(h, home)).is_dir()])
+    dirs = [d for h in HARNESSES if (d := harness.skills_dir(h, home)).is_dir()]
+    if (cursor_skills := home / ".cursor" / "skills").is_dir():
+        dirs.append(cursor_skills)
+    return _unique(dirs)
 
 
 def _is_skill_link(path: Path) -> bool:
@@ -259,7 +317,21 @@ def link(target: Target, name: str | None) -> None:
     for path in wanted:
         ui.info(f"  {path}")
     ui.info(f"Edit the file via any of those paths (or {src} directly)")
+    _write_cursor_rule(target, name, src)
     link_skills(target, name)
+
+
+def sync_cursor(target: Target) -> None:
+    """Sync the linked env (if any) into ~/.cursor for the Grok Build desktop app."""
+    name = current_name(target.home)
+    if not name:
+        _remove_cursor_rule(target.home, target=target)
+        return
+    src = envs_dir() / name / "AGENTS.md"
+    if src.is_file():
+        _write_cursor_rule(target, name, src)
+    if _cursor_active(target):
+        link_skills(target, name)
 
 
 def refresh(target: Target) -> None:
@@ -279,6 +351,7 @@ def refresh(target: Target) -> None:
         path.unlink()
         target.changes.note(f"removed {target.tilde(path)}")
     if not name:
+        _remove_cursor_rule(target.home, target=target)
         return
     src = envs_dir() / name / "AGENTS.md"
     if src.is_file():
@@ -288,6 +361,7 @@ def refresh(target: Target) -> None:
                 continue
             path.parent.mkdir(parents=True, exist_ok=True)
             fs.ensure_link(src, path, home=target.home, changes=target.changes)
+        _write_cursor_rule(target, name, src)
     link_skills(target, name)
 
 
@@ -299,6 +373,8 @@ def unlink(target: Target) -> int:
             path.unlink()
             ui.info(f"Removed {path}")
             removed += 1
+    if _remove_cursor_rule(target.home):
+        removed += 1
     skills = unlink_skills(target.home)
     if skills:
         ui.info(f"Removed {skills} env skill link(s)")
@@ -328,6 +404,15 @@ def status(target: Target) -> list[str]:
             lines.append(f"    ! {path} (regular file, not managed)")
         else:
             lines.append(f"    - {path} (absent){note}")
+    if (target.home / ".cursor").is_dir():
+        cursor_rule = _cursor_rule_path(target.home)
+        note = "" if "grok" in target.harnesses else " (harness not enabled)"
+        if _is_managed_cursor_rule(cursor_rule):
+            lines.append(f"    ✓ {cursor_rule} (rendered for Grok Build desktop){note}")
+        elif cursor_rule.exists() or cursor_rule.is_symlink():
+            lines.append(f"    ! {cursor_rule} (not managed)")
+        else:
+            lines.append(f"    - {cursor_rule} (absent){note}")
     for link in _env_skill_links(target.home):
         if link.exists():
             lines.append(f"    ✓ {link} → {link.readlink()!s}")

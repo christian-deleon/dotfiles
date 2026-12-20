@@ -14,7 +14,7 @@ ai/agents/<name>.md     # single-file format
 
 | Harness | Path | Format |
 |---|---|---|
-| Grok | `~/.grok/agents/<name>.md` | Markdown + YAML frontmatter (symlink; rendered file when it sets `job:`) |
+| Grok | `~/.grok/agents/<name>.md` (CLI) and `~/.cursor/agents/<name>.md` (desktop app, when `~/.cursor` exists) | Markdown + YAML frontmatter (symlink; rendered for `job:` on CLI, and rendered with unquoted `model:` + `readonly: true` on desktop) |
 | OpenCode | `~/.config/opencode/opencode.json` `agent.<name>` | JSON, generated from the markdown by `install_ai_opencode` (`cli/src/dotcli/ai/opencode.py`) |
 | Claude Code | `~/.claude/agents/<name>.md` | Markdown + YAML frontmatter (symlink; rendered file when it sets `job:`) |
 | Antigravity | `~/.gemini/config/agents/<name>.md` | Markdown + YAML frontmatter; rendered without `tools:` and `hooks:` (which make `agy` skip the agent), with `mode: subagent` translated to `mainAgent: false`. `model` is a tier (`pro`, `flash`, `flash_lite`, `inherit`) |

@@ -7,6 +7,7 @@ rejects. Rendered files carry a marker line so they can be replaced or removed l
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from dotcli.ai import links, models
@@ -17,7 +18,22 @@ MARK = "# Rendered by the dotfiles installer from ai/agents/"
 
 # Antigravity skips an agent whose tools: is Claude's comma string or whose hooks: is
 # Claude's shape, and uses mainAgent: false instead of OpenCode's mode: subagent.
-_DROP = {"antigravity": ("tools", "hooks", "mode")}
+# Cursor's agent host (Grok Build desktop) reads unquoted model: and readonly: true, and
+# narrows tools: by Cursor tool IDs (where Bash drops Shell), so its foreign keys drop too.
+_DROP = {
+    "antigravity": ("tools", "hooks", "mode"),
+    "grok-desktop": (
+        "tools",
+        "hooks",
+        "mode",
+        "disallowedTools",
+        "autoCompactWindow",
+        "permission",
+    ),
+}
+_MODEL_HARNESS = {"grok-desktop": "grok"}
+_NO_EFFORT = frozenset(("antigravity", "grok-desktop"))
+_WRITE_EDIT = re.compile(r"\b(Write|Edit)\b")
 
 
 def _lines(text: str) -> list[str]:
@@ -58,10 +74,28 @@ def has_key(text: str, keys: tuple[str, ...]) -> bool:
     return any(line.startswith(f"{k}:") for line in _frontmatter(text) for k in keys)
 
 
-def render(text: str, name: str, model: str, effort: str, drop: tuple[str, ...]) -> str:
+def _is_readonly(text: str) -> bool:
+    front = _frontmatter(text)
+    if any(line.startswith("disallowedTools:") and _WRITE_EDIT.search(line) for line in front):
+        return True
+    tools = [line.removeprefix("tools:") for line in front if line.startswith("tools:")]
+    return bool(tools) and not any(_WRITE_EDIT.search(t) for t in tools)
+
+
+def render(
+    text: str,
+    name: str,
+    model: str,
+    effort: str,
+    drop: tuple[str, ...],
+    *,
+    main_agent_flag: bool = True,
+    quote_model: bool = True,
+    readonly: bool = False,
+) -> str:
     """The agent with ``model`` and ``effort`` set (empty: inherit the session's) and
     without the top-level keys in ``drop`` and their blocks. A dropped ``mode: subagent``
-    becomes ``mainAgent: false``, keeping helpers out of Antigravity's agent picker."""
+    becomes ``mainAgent: false`` for Antigravity, keeping helpers out of its agent picker."""
     out: list[str] = []
     in_front = skip = subagent_only = False
     for n, line in enumerate(_lines(text), 1):
@@ -74,10 +108,12 @@ def render(text: str, name: str, model: str, effort: str, drop: tuple[str, ...])
             continue
         if in_front:
             if line == "---":
-                if subagent_only:
+                if subagent_only and main_agent_flag:
                     out.append("mainAgent: false")
+                if readonly:
+                    out.append("readonly: true")
                 if model:
-                    out.append(f'model: "{model}"')
+                    out.append(f'model: "{model}"' if quote_model else f"model: {model}")
                 if effort:
                     out.append(f'effort: "{effort}"')
                 in_front = False
@@ -152,21 +188,32 @@ def install(target: Target, harness: str, dest: Path) -> None:
         ui.warn(f"Skipping job agents for {harness} — keeping their last rendered files")
         return
 
+    model_harness = _MODEL_HARNESS.get(harness, harness)
     rendered = 0
     for file, agent_job in jobs:
         out = dest / file.name
         if out.exists() and not out.is_symlink() and not _rendered(out):
             ui.warn(f"Path already exists, skipping: {out}")
             continue
-        entry = table.get(agent_job, {}).get(harness)
+        entry = table.get(agent_job, {}).get(model_harness)
         if entry is None and agent_job:
             ui.warn(
-                f"Agent {file.stem}: job '{agent_job}' has no {harness} entry in "
+                f"Agent {file.stem}: job '{agent_job}' has no {model_harness} entry in "
                 "ai/models.yaml — it inherits the session's model"
             )
         model = entry["model"] if entry else ""
-        effort = entry.get("effort", "") if entry and harness != "antigravity" else ""
-        text = render(_read(file), file.name, model, effort, drop)
+        effort = entry.get("effort", "") if entry and harness not in _NO_EFFORT else ""
+        raw = _read(file)
+        text = render(
+            raw,
+            file.name,
+            model,
+            effort,
+            drop,
+            main_agent_flag=harness == "antigravity",
+            quote_model=harness != "grok-desktop",
+            readonly=harness == "grok-desktop" and _is_readonly(raw),
+        )
         if out.is_file() and not out.is_symlink() and _read(out) == text:
             continue
         try:
