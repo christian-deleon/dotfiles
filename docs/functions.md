@@ -617,5 +617,5 @@ Notes:
 - Functions marked with \* use fzf for interactive selection
 - Most Kubernetes functions respect the current namespace context
 - Many functions provide both interactive (fzf) and direct argument modes
-- `wtc` in tmux is happiest on a bare clone (`gcb`); a plain clone uses `dot wt new --no-window`
+- `wtc` in tmux works on a bare clone (`gcb`) or a plain clone; without tmux use `dot wt new --no-window`. `dot project where` says which layout a folder is in
 - `wtc` / `wta` create tmux sessions — use `tl` to list and `tka` to kill all

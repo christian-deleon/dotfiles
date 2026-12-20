@@ -108,7 +108,7 @@ On [Omarchy](https://omarchy.org/) (Arch Linux + Hyprland):
 
 ## Production checkout and worktrees
 
-`~/.dotfiles` is production: the checkout every symlink, shell and harness reads. Nothing is edited or committed there. Changes are made in `dot wt` worktrees, one branch per change, and go live when they land on `origin/main` and `dot self update` pulls them into `~/.dotfiles`. The tmux layout is a bare clone in the projects folder (`<project>/.git`, worktrees beside it). A desktop app that opens a normal clone gets the new folder in `<repo>.worktrees` next to that clone (`dot wt new --no-window`). Either way the worktree is a second checkout, so a half-finished change cannot leak into the live config.
+`~/.dotfiles` is production: the checkout every symlink, shell and harness reads. Nothing is edited or committed there. Changes are made in a worktree or plain clone in the projects folder, one branch per change, and go live when they land on `origin/main` and `dot self update` pulls them into `~/.dotfiles`. The tmux layout is a bare clone in the projects folder (`<project>/.git`, worktrees beside it). A desktop app that opens a normal clone gets the new folder in `<repo>.worktrees` next to that clone (`dot wt new --no-window`). Either way the work is in a second checkout, so a half-finished change cannot leak into the live config.
 
 `install.sh` defaults `DOTFILES_DIR` to `~/.dotfiles` and stops when it is started from any other copy. `bin/dot` always acts on the checkout it lives in, so a worktree's `bin/dot` changes `$HOME` to point into that worktree: run it with a scratch `HOME`. `scripts/check.sh` works from any checkout.
 

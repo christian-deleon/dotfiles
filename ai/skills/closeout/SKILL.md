@@ -1,16 +1,17 @@
 ---
 name: closeout
-description: Finish a feature session — confirm the work is committed and checked, merge it into the default branch when the project allows direct merges, close the branch's issue, free its resource claims, and tell the user how to close the window and worktree. Use only when the user runs /closeout or says 'close this out'.
+description: Finish a feature session — confirm the work is committed and checked, merge it into the default branch when the project allows direct merges, close the branch's issue, free its resource claims, and tell the user what is left to clean up for this layout. Use only when the user runs /closeout or says 'close this out'.
 argument-hint: "[--no-merge]"
 user-invocable: true
 ---
 
-# /closeout — finish this worktree's session
+# /closeout — finish this session's branch
 
 The work on this branch is done: planned, implemented, reviewed, tested,
-committed. `/closeout` lands it and leaves the cleanup to the user: `dot wt close`
-removes the worktree and its window once the merge is confirmed. This session
-cannot remove its own worktree directly; it is running in it.
+committed. `/closeout` lands it and leaves any cleanup to the user. What that
+cleanup is depends on where the session runs (`dot project where`): a linked
+worktree is removed with `dot wt close`, which this session cannot do to the
+folder it runs in; a plain clone's main checkout has nothing to remove.
 
 The most common failure is merging before the work is actually finished:
 uncommitted changes swept in, checks never run. The second is merging on a
@@ -42,7 +43,7 @@ Read `Merge to main:` in the project profile (`dot project profile`):
 
 | Profile | Do |
 |---|---|
-| `direct` | Rebase and fast-forward as below; commits are kept, never squashed. Keep the worktree: the user removes it with `dot wt close`. |
+| `direct` | Rebase and fast-forward as below; commits are kept, never squashed. Keep the folder; step 5 says what the user removes. |
 | `direct`, and the line says `with push` | The same merge, then push as below. The merge go covers the push. |
 | `review-required` | Do not merge. Point the user at the process the profile names (for example the project's merge-request skill); when the branch carries an issue number, the merge request says `Closes #<n>` so the forge closes it on merge. Stop here; skip steps 3–5. |
 | No profile | Ask once: "Merge this branch into main directly?" Merge only on yes. |
@@ -115,12 +116,17 @@ dot agent claim free --all
 If it prints that a resource was granted to another session, tell the user,
 so they can let that session know it is its turn.
 
-## 5. Tell the user how to close it
+## 5. Tell the user what to clean up
 
-Say the branch is merged and the window can go. From another window of the
-project: `dot wt close --merged <branch>`. From this one: `dot wt close --here --merged`.
+Say the branch is merged, then go by `dot project where`:
+
+| This folder | Say |
+|---|---|
+| A linked worktree, in tmux | The window can go: `dot wt close --here --merged` from this window, or `dot wt close --merged <branch>` from another. |
+| A linked worktree, no tmux | Close the session in the app, then run `dot wt close --merged <branch>` from the clone. |
+| A plain clone's main checkout | Nothing to remove. Offer to switch back to the default branch and delete the merged branch. |
 
 ## 6. Stop
 
-Report in two or three sentences what landed. Then stop:
-start no new work in this session, since its window is about to close.
+Report in two or three sentences what landed. Then stop: start no new work
+in this session.

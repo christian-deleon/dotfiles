@@ -45,7 +45,7 @@ you wrote somewhere else, stop and tell the user rather than redoing it
 here.
 
 `~/.dotfiles` is the live checkout every harness and shell reads. Change it
-in a worktree of the dotfiles project, landing through `origin/main`,
+in a worktree or plain clone of the dotfiles project, landing through `origin/main`,
 unless the user says otherwise in the conversation. `dot agent` and
 `/onboard` write its private `agent-files` submodule in place.
 

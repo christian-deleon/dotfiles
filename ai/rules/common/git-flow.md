@@ -15,14 +15,16 @@
   profile. With `review-required`, the next step is the merge request, not
   a merge.
 
-## Detached folders
+## Where this session runs
 
-A `wtc` folder starts on a detached HEAD. `dot wt new` creates that folder
-for a bare project (beside `.git`) and for a plain clone (in `<repo>.worktrees`
-next to it, which is the checkout a desktop app has open). Without tmux,
-`dot wt new --no-window` prints the path; do the work there. In a linked
-worktree on a detached HEAD with no rebase or bisect running, name the
-branch once the work is clear, by the profile's `New work:` line:
+A session runs in a bare project's worktree under tmux, or in a plain
+clone a desktop app opened. Never assume which: read the session-start
+layout line, or run `dot project where`, before naming worktrees, windows
+or folders.
+
+On a detached HEAD (as a `wtc` folder starts) with no rebase or bisect
+running, or a plain clone's default branch, name the branch once the work
+is clear, by the profile's `New work:` line:
 
 | `New work:` | Do |
 |---|---|

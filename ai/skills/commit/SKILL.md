@@ -96,8 +96,9 @@ When asked to commit changes, follow these steps **in order**:
 
 ### 1. Assess the Current State
 
-On a detached HEAD in a linked worktree with no rebase or bisect running, name
-the branch before anything else, following the `git-flow` rule. When the user
+On a detached HEAD with no rebase or bisect running, or on the default branch
+of a plain clone, name the branch before anything else, following the
+`git-flow` rule. When the user
 asked to commit, that ask is the agreement: create the branch now without
 stopping to confirm the name.
 

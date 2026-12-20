@@ -1,16 +1,18 @@
 ---
 name: wtc
-description: Spawn sibling tmux+worktree agent(s) with `dot wt new` when the user explicitly approves (slash /wtc, "wtc that", "spawn a fix agent", "one for each", …). When this skill runs, spawn yourself — never tell the user a command to re-run. Without approval, only suggest /wtc lines.
+description: Spawn sibling worktree agent(s) with `dot wt new` when the user explicitly approves (slash /wtc, "wtc that", "spawn a fix agent", "one for each", …). When this skill runs, spawn yourself — never tell the user a command to re-run. Without approval, only suggest /wtc lines.
 argument-hint: "[branch] [message…] | each: … | (empty = from context)"
 user-invocable: true
 ---
 
 # /wtc — spawn a parallel fix agent
 
-`/wtc` hands a bug or task to a fresh agent in a new worktree + tmux window. You
+`/wtc` hands a bug or task to a fresh agent in a new worktree. You
 run `dot wt new`, the program behind the user's `wtc` shortcut: it creates a
-worktree in a new codename folder on the branch you name, opens the `tav` layout, and launches `$AI_TOOL` with an
-initial prompt. It is on `PATH` in every shell; nothing needs sourcing.
+worktree in a new codename folder on the branch you name and, in tmux, opens the
+`tav` layout and launches `$AI_TOOL` with an initial prompt. It is on `PATH` in
+every shell; nothing needs sourcing. Check the session's layout (`dot project
+where`) before you run it: without tmux there is no window or second agent.
 
 `dot wt new` leaves the user's focus where it is. Never pass `--switch`; the user's
 own `wtc` jumps by default because a person typing it wants that.
@@ -177,18 +179,17 @@ for the worktree, so a reopened session keeps it.
 Notes:
 
 - A handoff is required whenever there is a task description (almost always).
-- `dot wt new` creates a real worktree. In tmux it also opens a window and does
-  not switch the client to it. A bare project keeps the folder beside `.git`;
-  a plain clone (Grok Build or OpenCode Desktop) keeps it in `<repo>.worktrees`
-  next to the clone. With no tmux, run `dot wt new --no-window` and do the work
-  in the printed path instead of asking the user to re-run it.
+- `dot wt new` creates a real worktree, in the folder `dot project where`
+  names. In tmux it also opens a window and does not switch the client to it.
+  With no tmux, run `dot wt new --no-window` and do the work in the printed
+  path instead of asking the user to re-run it.
 
 ### 4. Report back (after the spawn actually ran)
 
 Only after `dot wt new` has succeeded (or failed) in the shell, briefly list each spawn:
 
 - Branch and worktree folder
-- Tmux `session:window` (created; focus stayed put)
+- Tmux `session:window` (created; focus stayed put), when there is one
 - One-line task summary (not a full re-dump of `-p`)
 - The job, with a few words on why
 
