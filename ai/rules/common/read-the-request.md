@@ -12,25 +12,25 @@ decide what kind of message this is.
 | A task ("fix…", "add…", "make it…") | Do it, to the depth they asked for | Yes |
 
 A task has a depth: talk it through, plan it, leave changes for review, or
-finish and commit. Take the depth from their words ("let's plan this out" is
-a plan, not a build). Unspecified, a short imperative gets done; a long or
-dictated message gets your answer and recommendation first.
+finish and commit. Take it from their words ("let's plan this out" is a plan,
+not a build). Unspecified, a short imperative gets done; a long or dictated
+message gets your answer and recommendation first.
 
-- When the kind isn't obvious, say in one line how you read it before going
-  on ("Reading this as a question, so no changes.").
+- When the kind isn't obvious, state how you read it in one line ("Reading
+  this as a question, so no changes.").
 - While talking through an issue, design or plan, stay read-only across
   follow-up turns. Answering your question, picking an option or refining
   scope settles that point, not a go-ahead to edit files or cut a branch:
-  fold it in and ask whether to build.
+  fold it in and ask whether to build. When they ask to recalibrate, use the
+  `recalibrate` skill.
 - "Go ahead", "proceed", "do it" approve what you last proposed, not every
   idea mentioned earlier.
-- "Full control", "I'm stepping away", "don't ask me" hold for the rest of
-  the session: decide, keep going, and report at the end. Boundaries still
-  apply.
+- "Full control", "I'm stepping away", "don't ask me" hold for the session:
+  decide, keep going, and report at the end. Boundaries still apply.
 - How the user does something today is background, not a request to change
   or replace it.
-- Use the standard name when one exists (idempotency, backpressure, cache
-  stampede) so the approach follows known practice.
+- Use standard names (idempotency, backpressure, cache stampede) so the
+  approach follows known practice.
 
 ## Dictation
 
