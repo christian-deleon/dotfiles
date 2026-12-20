@@ -6,7 +6,8 @@
 # Registered for Grok by dotfiles.json and for Claude by dotcli.ai.claude.
 
 payload=$(exec cat 2>/dev/null)
-cwd=$(jq -r '.cwd // empty' <<<"$payload" 2>/dev/null)
+out=$(jq -r '(if has("cursor_version") then "cursor" else "claude" end), (.cwd // .workspace_roots[0] // empty)' <<<"$payload" 2>/dev/null)
+{ IFS= read -r shape; IFS= read -r cwd; } <<<"$out"
 [[ -d $cwd ]] || cwd=$PWD
 
 dot=$(command -v dot 2>/dev/null)
@@ -16,6 +17,11 @@ dot=$(command -v dot 2>/dev/null)
 where=$(cd "$cwd" 2>/dev/null && "$dot" project where 2>/dev/null) || exit 0
 [[ -n $where ]] || exit 0
 
-jq -n --arg c "Session layout, from git and \$TMUX at session start: $where" \
-    '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $c}}' 2>/dev/null
+msg="Session layout, from git and \$TMUX at session start: $where"
+if [[ $shape == cursor ]]; then
+    jq -n --arg c "$msg" '{additional_context: $c}' 2>/dev/null
+else
+    jq -n --arg c "$msg" \
+        '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $c}}' 2>/dev/null
+fi
 exit 0

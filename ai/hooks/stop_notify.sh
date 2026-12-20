@@ -18,7 +18,7 @@ notify::collect_context
 # error leaves the window unflagged, as under Claude.
 # shellcheck disable=SC2154 # set by notify::collect_context
 case $hook_reason in
-    "" | end_turn) ;;
+    "" | end_turn | completed) ;;
     USER_CANCELED | ERROR) exit 0 ;;
     [[:upper:]]*) ;;
     *) exit 0 ;;
