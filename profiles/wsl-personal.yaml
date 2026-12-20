@@ -56,6 +56,10 @@ items:
   - windows-terminal
   - yq
 
+git:
+  name: Christian De Leon
+  email: christian@deleon.me
+
 ai:
   default: claude   # tav/wta/wtc and commit messages; ~/.localrc AI_TOOL wins
 
