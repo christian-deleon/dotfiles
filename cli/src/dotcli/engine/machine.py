@@ -237,27 +237,40 @@ def git_submodules(root: Path, profile: Profile | None = None) -> None:
 
 
 def git_config(root: Path, profile: Profile | None = None) -> None:
-    """Link the shared .gitconfig and write ~/.gitconfig.local from prompts."""
+    """Link the shared .gitconfig and write ~/.gitconfig.local.
+
+    Name and email come from the profile's ``git:`` block when it has one, else from
+    prompts. Signing is always asked, so it is never set without a terminal.
+    """
     if (root / ".gitconfig.dotfiles").is_file():
         _link(root, root / ".gitconfig.dotfiles", Path.home() / ".gitconfig")
     else:
         ui.warn(".gitconfig.dotfiles not found")
     local = Path.home() / ".gitconfig.local"
+    identity = profile.git if profile else None
     if not ui.interactive():
-        if not local.is_file():
+        if local.is_file():
+            return
+        if identity is None:
             ui.warn(
                 f"No terminal to ask for Git name/email — write {local} or rerun "
                 "./install.sh in a terminal"
             )
+            return
+        local.write_text(_git_user(identity.name, identity.email))
+        changes.RECORDER.note("wrote ~/.gitconfig.local")
         return
     if local.is_file():
         ui.info(f"Local Git config already exists at {local}")
         if not ui.confirm("Reconfigure Git settings?"):
             return
         _backup(root, local)
-    name = ui.ask("Enter your Git name: ")
-    email = ui.ask("Enter your Git email: ")
-    text = f"[user]\n    name = {name}\n    email = {email}\n"
+    if identity:
+        name, email = identity.name, identity.email
+    else:
+        name = ui.ask("Enter your Git name: ")
+        email = ui.ask("Enter your Git email: ")
+    text = _git_user(name, email)
     if ui.confirm("Enable Git commit signing?"):
         ui.info("Which SSH agent for signing?")
         ui.info("  1) ssh-keygen (default)")
@@ -272,8 +285,8 @@ def git_config(root: Path, profile: Profile | None = None) -> None:
                 else "/opt/1Password/op-ssh-sign"
             )
         text = (
-            f"[user]\n    name = {name}\n    email = {email}\n    signingkey = {key}\n\n"
-            f'[gpg]\n    format = ssh\n[gpg "ssh"]\n    program = {program}\n'
+            _git_user(name, email, key)
+            + f'\n[gpg]\n    format = ssh\n[gpg "ssh"]\n    program = {program}\n'
             "[commit]\n    gpgsign = true\n"
         )
         ui.info("Git signing enabled")
@@ -281,6 +294,11 @@ def git_config(root: Path, profile: Profile | None = None) -> None:
         ui.info("Git config created (signing disabled)")
     local.write_text(text)
     changes.RECORDER.note("wrote ~/.gitconfig.local")
+
+
+def _git_user(name: str, email: str, signing_key: str | None = None) -> str:
+    text = f"[user]\n    name = {name}\n    email = {email}\n"
+    return text + f"    signingkey = {signing_key}\n" if signing_key else text
 
 
 def ssh_config(root: Path, profile: Profile | None = None) -> None:
