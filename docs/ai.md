@@ -53,16 +53,16 @@ Do not add a project `CLAUDE.md`. Claude Code reads a repo `AGENTS.md` on its ow
 
 ### Grok Build
 
-"Grok Build" names two products: the CLI (`grok`) and a desktop app. The `grok` harness, `install_ai_grok` and everything below are the CLI. The desktop app receives only MCP servers (see [MCP](#mcp)).
+"Grok Build" names two products: the CLI (`grok`) and a desktop app whose agent host is Cursor's (ignoring `~/.grok/config.toml`, `~/.grok/rules/`, and `~/.claude/rules/`). Both belong to the `grok` harness; the desktop app's `~/.cursor/` sync runs only when `~/.cursor` already exists (the app creates it).
 
 `install_ai_grok`:
 
 | Source | Target |
 |--------|--------|
-| `ai/skills/*` | `~/.grok/skills/` |
-| `ai/agents/*.md` | `~/.grok/agents/` (symlink, or a rendered file for an agent with a `job:`) |
-| `ai/hooks/*` | `~/.grok/hooks/` (`dotfiles.json` registers the scripts; Grok reads only `*.json` there) |
-| `ai/rules/**/*.md` | `~/.grok/rules/<basename>.md` (flattened) |
+| `ai/skills/*` | `~/.grok/skills/` (and `~/.cursor/skills/` when `~/.cursor` exists) |
+| `ai/agents/*.md` | `~/.grok/agents/` (symlink, or rendered for a `job:`), plus `~/.cursor/agents/` when `~/.cursor` exists (rendered with unquoted `model:` and `readonly: true` for read-only agents so Cursor's host neither fails on quotes nor falls back to `~/.claude/agents/`) |
+| `ai/hooks/*` | `~/.grok/hooks/` (`dotfiles.json` registers the scripts; Grok CLI reads only `*.json` there), plus `sessionStart`, `preToolUse`, and `stop` merged into `~/.cursor/hooks.json` when `~/.cursor` exists |
+| `ai/rules/**/*.md` | `~/.grok/rules/<basename>.md` (flattened), plus `alwaysApply: true` `.mdc` files in `~/.cursor/rules/<stem>.mdc` when `~/.cursor` exists |
 | `grok/.grok/pager.toml` | `~/.grok/pager.toml` (symlink) |
 | `grok/.grok/config.toml` | seed `~/.grok/config.toml` **only if missing** (Grok mutates the live file) |
 | `grok/.grok/base.toml` | merged into the live config on every install |

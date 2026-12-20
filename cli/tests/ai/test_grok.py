@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import stat
 from pathlib import Path
@@ -132,6 +133,114 @@ def test_install(
     assert (g / "rules/one.md").is_symlink()
     assert str((g / "pager.toml").readlink()) == str(grok_src / "pager.toml")
     assert (g / "config.toml").is_file() and (g / "trusted_folders.toml").is_file()
+    assert not (home / ".cursor").exists()
+    before = list(target.changes.entries)
+    grok.install(target)
+    assert target.changes.entries == before
+
+
+def test_desktop_rules_render_always_apply_mdc_and_clean_stale(
+    root: Path, home: Path, make_target: MakeTarget, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(root / "ai/rules/work/one.md", "# Work one\n")
+    rules = home / ".cursor/rules"
+    mark = "# Rendered by the dotfiles installer from ai/rules/"
+    write(rules / "two.mdc", "my own\n")
+    write(rules / "stale.mdc", f"---\n{mark}common/stale.md; edit…\nalwaysApply: true\n---\n\nx\n")
+    write(
+        rules / "dot-ai-env.mdc",
+        "---\n# Rendered by dot ai env from agent-files/env/work/AGENTS.md\n"
+        "alwaysApply: true\n---\n\n# Work\n",
+    )
+    target = make_target("grok")
+    grok.render_desktop_rules(target, root / "ai/rules", rules)
+
+    assert (rules / "one.mdc").read_text() == (
+        "---\n"
+        f"{mark}common/one.md; edit that file, then run dot self update.\n"
+        "alwaysApply: true\n"
+        "---\n"
+        "\n"
+        "# One\n"
+    )
+    assert (rules / "two.mdc").read_text() == "my own\n"
+    assert not (rules / "stale.mdc").exists()
+    assert (rules / "dot-ai-env.mdc").exists()
+    err = capsys.readouterr().err
+    assert f"Rule name collision, skipping: {root}/ai/rules/work/one.md" in err
+    assert f"Path already exists, skipping: {rules / 'two.mdc'}" in err
+    assert target.changes.entries == [
+        "removed ~/.cursor/rules/stale.mdc",
+        "rendered 1 rules in ~/.cursor/rules",
+    ]
+    grok.render_desktop_rules(target, root / "ai/rules", rules)
+    assert len(target.changes.entries) == 2
+
+
+def test_desktop_hooks_merge_preserves_foreign_entries(
+    root: Path, home: Path, make_target: MakeTarget
+) -> None:
+    hooks_file = home / ".cursor/hooks.json"
+    d = f"{root}/ai/hooks"
+    write(
+        hooks_file,
+        json.dumps(
+            {
+                "version": 1,
+                "hooks": {
+                    "stop": [
+                        {"type": "command", "command": f"{d}/retired.sh"},
+                        {"type": "command", "command": ".cursor/hooks/mine.sh"},
+                    ],
+                    "afterFileEdit": [{"command": ".cursor/hooks/fmt.sh"}],
+                },
+            }
+        ),
+    )
+    target = make_target("grok")
+    grok.ensure_desktop_hooks(target)
+    data = json.loads(hooks_file.read_text())
+    assert data == {
+        "version": 1,
+        "hooks": {
+            "afterFileEdit": [{"command": ".cursor/hooks/fmt.sh"}],
+            "sessionStart": [
+                {"type": "command", "command": f"{d}/session_start_layout.sh", "timeout": 15}
+            ],
+            "preToolUse": [
+                {"type": "command", "command": f"{d}/pre_tool_use_boundaries.sh", "timeout": 10}
+            ],
+            "stop": [
+                {"type": "command", "command": ".cursor/hooks/mine.sh"},
+                {"type": "command", "command": f"{d}/stop_notify.sh", "timeout": 10},
+                {
+                    "type": "command",
+                    "command": f"{d}/issue_close_gate.sh",
+                    "timeout": 30,
+                    "loop_limit": 1,
+                },
+            ],
+        },
+    }
+    assert stat.S_IMODE(hooks_file.stat().st_mode) == 0o644
+    assert target.changes.entries == [
+        "updated Grok Build desktop app hooks in ~/.cursor/hooks.json"
+    ]
+    grok.ensure_desktop_hooks(target)
+    assert len(target.changes.entries) == 1
+
+
+def test_install_syncs_grok_desktop_when_cursor_exists(
+    root: Path, grok_src: Path, fake_grok: Path, home: Path, make_target: MakeTarget
+) -> None:
+    (home / ".cursor").mkdir()
+    target = make_target("grok")
+    grok.install(target)
+    cursor = home / ".cursor"
+    assert (cursor / "skills/alpha").is_symlink()
+    assert (cursor / "agents/planner.md").is_file()
+    assert (cursor / "rules/one.mdc").is_file()
+    assert (cursor / "hooks.json").is_file()
     before = list(target.changes.entries)
     grok.install(target)
     assert target.changes.entries == before

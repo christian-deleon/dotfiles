@@ -35,7 +35,7 @@ For projects that cannot commit `AGENTS.md` or change `.gitignore`. Every worktr
 
 ## Per-env links
 
-For machine-scoped context ("this machine is a locked-down WSL VM behind a proxy"). `env/<env>/AGENTS.md` is linked straight into each enabled harness's user instructions file: `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md` (skipped until `~/.config/opencode` is stowed), `~/.claude/CLAUDE.md`, `~/.gemini/config/AGENTS.md`. Only enabled harnesses get a link or a parent folder, so `~/.claude` is never created on a profile without Claude.
+For machine-scoped context ("this machine is a locked-down WSL VM behind a proxy"). `env/<env>/AGENTS.md` is linked straight into each enabled harness's user instructions file: `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md` (skipped until `~/.config/opencode` is stowed), `~/.claude/CLAUDE.md`, `~/.gemini/config/AGENTS.md` (plus rendered to `~/.cursor/rules/dot-ai-env.mdc` with `alwaysApply: true` when `grok` is enabled and `~/.cursor` exists, since the Grok Build desktop app's Cursor host does not read `~/.grok/AGENTS.md` by default). Only enabled harnesses get a link or a parent folder, so `~/.claude` is never created on a profile without Claude.
 
 - **The symlinks are the state.** No flag or marker file records the linked env; `dot ai env status` resolves the links.
 - **Legacy hops** (one harness file linked to another, e.g. `~/.claude/CLAUDE.md` → `~/.grok/AGENTS.md`) count as replaceable.

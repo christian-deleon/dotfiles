@@ -13,7 +13,7 @@ This repo is the **single source of truth** for four peer harnesses: Grok Build,
 
 | Harness | Live path | Installer |
 |---|---|---|
-| **Grok Build** | `~/.grok/{skills,agents,hooks,rules}/`, `~/.grok/AGENTS.md`, `~/.grok/config.toml` | `install_ai_grok` |
+| **Grok Build** | `~/.grok/{skills,agents,hooks,rules}/`, `~/.grok/AGENTS.md`, `~/.grok/config.toml`; plus `~/.cursor/{skills,agents,rules,hooks.json,mcp.json}` for the desktop app when `~/.cursor` exists | `install_ai_grok` |
 | **OpenCode** | `~/.config/opencode/skills/<name>`, `AGENTS.md`; `opencode.json` agents/instructions/mcp | `install_ai_opencode` (`cli/src/dotcli/ai/opencode.py`) |
 | **Antigravity CLI** | `~/.gemini/config/{skills,agents,rules}/`, `AGENTS.md`, `hooks.json`, `mcp_config.json`; `~/.gemini/antigravity-cli/settings.json` | `install_ai_antigravity` |
 | **Claude Code** | `~/.claude/{skills,agents,rules}/`, `CLAUDE.md`; `settings.json` hooks; `~/.claude.json` `mcpServers` | `install_ai_claude` |
