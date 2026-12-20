@@ -36,7 +36,7 @@ hl.unbind("SUPER + ALT + SLASH")
 -- Web apps. Unbind only where Quattro already claims the chord.
 o.bind("SUPER + A", "Grok", 'omarchy-launch-webapp "https://grok.com" --profile-directory="Default"')
 o.bind("SUPER + M", "Proton Mail", 'omarchy-launch-webapp "https://mail.proton.me/u/0/inbox" --profile-directory="Default"')
-o.bind("SUPER + SHIFT + T", "Todoist", 'omarchy-launch-webapp "https://app.todoist.com/app/today" --profile-directory="Default"')
+-- Stock SUPER+SHIFT+T is Activity (btop). Todoist stays on the scratchpad.
 -- Stock SUPER+SHIFT+A is ChatGPT.
 hl.unbind("SUPER + SHIFT + A")
 o.bind("SUPER + SHIFT + A", "Claude", 'omarchy-launch-webapp "https://claude.ai" --profile-directory="Default"')
