@@ -43,6 +43,7 @@ dot ai mcp                     # Rewrite every enabled AI harness's MCP servers 
 dot ai env link <name>         # Symlink per-environment AGENTS.md into each AI harness
 dot ai env unlink|list|status
 dot project show               # This project's root, default branch, private home and profile
+dot project where              # Bare project or plain clone, which folder, branch, tmux or not
 dot project link [name]        # Symlink per-project AGENTS.md (private overlay submodule)
 dot project unlink             # Remove the per-project symlinks
 dot project list|status|pull   # List projects / show cwd state / pull latest agent-files

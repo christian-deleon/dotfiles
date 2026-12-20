@@ -130,6 +130,12 @@ def toplevel(cwd: Where = None) -> Path | None:
     return Path(found) if found else None
 
 
+def git_dir(cwd: Where = None) -> Path | None:
+    """This worktree's own git dir: the common dir in a main checkout or a bare root."""
+    found = _git("rev-parse", "--absolute-git-dir", cwd=cwd)
+    return Path(found) if found else None
+
+
 def branch(cwd: Where = None) -> str | None:
     """The branch checked out; None when HEAD is detached."""
     return _git("symbolic-ref", "-q", "--short", "HEAD", cwd=cwd) or None

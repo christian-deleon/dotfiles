@@ -62,6 +62,24 @@ class Project:
         """The calling worktree, or the root when called from a bare project's root."""
         return self.top or self.root
 
+    @property
+    def worktree_parent(self) -> Path:
+        """Where dot wt new puts codename folders.
+
+        A bare project keeps worktrees beside ``.git``. A plain clone, which is what a
+        desktop app opens, keeps them in a sibling ``<name>.worktrees`` directory so the
+        clone's own checkout stays the branch it already has.
+        """
+        if self.bare:
+            return self.root
+        return self.root.parent / f"{self.root.name}.worktrees"
+
+    @property
+    def linked(self) -> bool:
+        """The calling folder is a linked worktree, not a main checkout or a bare root."""
+        own = git.git_dir(self.here)
+        return own is not None and os.path.realpath(own) != os.path.realpath(self.common_dir)
+
     def worktrees(self) -> list[Path]:
         return [w.path for w in git.worktrees(self.here)]
 

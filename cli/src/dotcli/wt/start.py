@@ -116,15 +116,7 @@ def _link_agent_files(worktree: Path) -> None:
 
 
 def _worktree_parent(project: Project) -> Path:
-    """Where a new codename folder goes.
-
-    A bare project keeps worktrees beside ``.git``. A plain clone, which is what a
-    desktop app opens, keeps them in a sibling ``<name>.worktrees`` directory so the
-    clone's own checkout stays the branch it already has.
-    """
-    if project.bare:
-        return project.root
-    parent = project.root.parent / f"{project.root.name}.worktrees"
+    parent = project.worktree_parent
     parent.mkdir(exist_ok=True)
     return parent
 

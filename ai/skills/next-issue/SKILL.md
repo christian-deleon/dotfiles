@@ -148,7 +148,7 @@ Once the user approves an issue (or named `#<n>` up front):
 1. Re-check `dot wt ls --json` (when available) to confirm another window did
    not claim `#<n>` while waiting; if one did, say which window has it and offer
    the next candidate.
-2. Label this window when `dot` / tmux is in use:
+2. Label this window when the session runs in tmux (`dot project where`):
 
    ```bash
    dot agent title "#<n> <few words of the title>"

@@ -32,7 +32,7 @@ def test_the_group_prints_its_menu(capsys: pytest.CaptureFixture[str]) -> None:
     out = capsys.readouterr().out
     for name in ("show", "edit", "init", "link", "unlink", "status", "list", "pull"):
         assert name in out
-    for name in ("profile", "default", "dir"):
+    for name in ("profile", "default", "dir", "where"):
         assert name in out
 
 
@@ -40,7 +40,7 @@ def test_outside_a_repository(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    for args in (["profile"], ["profile", "--path"], ["default"], ["dir"], ["show"]):
+    for args in (["profile"], ["profile", "--path"], ["default"], ["dir"], ["show"], ["where"]):
         assert run(cli, ["project", *args]) == 1
         assert capsys.readouterr().err == "dot: not inside a git repository\n"
 
@@ -160,6 +160,62 @@ def test_show_a_bare_project_without_a_home(
     assert "layout          bare" in out
     assert any(line.startswith("private home") and line.endswith("(missing)") for line in out)
     assert out[-1] == "profile         none"
+
+
+@pytest.fixture
+def no_tmux(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("TMUX", raising=False)
+
+
+@pytest.mark.usefixtures("no_tmux")
+def test_where_in_a_plain_clone(clone: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert run(cli, ["project", "where"]) == 0
+    assert capsys.readouterr().out == (
+        f"Plain clone at {clone}. This folder is its main checkout, on branch main.\n"
+        "No tmux: dot wt new --no-window <branch> makes a worktree in "
+        f"{clone}.worktrees and prints its path.\n"
+    )
+
+
+@pytest.mark.usefixtures("no_tmux")
+def test_where_in_a_plain_clones_linked_worktree(
+    clone: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tree = tmp_path / "solo.worktrees/calm-otter"
+    git("worktree", "add", "-q", "--detach", tree, cwd=clone)
+    monkeypatch.chdir(tree)
+    assert run(cli, ["project", "where"]) == 0
+    assert capsys.readouterr().out.splitlines()[0] == (
+        f"Plain clone at {clone}. This folder is a linked worktree of it, {tree}, "
+        "on a detached HEAD."
+    )
+
+
+def test_where_in_a_bare_projects_worktree_under_tmux(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = make_bare_project(tmp_path, "athena")
+    monkeypatch.chdir(root / "amber")
+    monkeypatch.setenv("TMUX", "/tmp/tmux-1000/default,1,0")
+    assert run(cli, ["project", "where"]) == 0
+    assert capsys.readouterr().out == (
+        f"Bare project at {root}. This folder is a linked worktree of it, {root}/amber, "
+        "on branch feat.\n"
+        f"In tmux: dot wt new <branch> makes a worktree in {root} and opens its window.\n"
+    )
+
+
+@pytest.mark.usefixtures("no_tmux")
+def test_where_at_a_bare_projects_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = make_bare_project(tmp_path, "athena")
+    monkeypatch.chdir(root)
+    assert run(cli, ["project", "where"]) == 0
+    assert capsys.readouterr().out.splitlines()[0] == (
+        f"Bare project at {root}. This folder is its root, which has no checkout; "
+        "work in one of its worktrees."
+    )
 
 
 def test_edit_opens_the_private_home(
