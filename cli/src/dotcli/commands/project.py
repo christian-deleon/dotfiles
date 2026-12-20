@@ -200,6 +200,38 @@ def default(refresh: bool) -> None:
     ui.out(branch)
 
 
+@group.command()
+def where() -> None:
+    """Say how this session's folder is laid out, for an agent to read before assuming.
+
+    Bare project or plain clone, which folder this is (main checkout, linked worktree or
+    a bare root), its branch, and how dot wt new makes a worktree with or without tmux.
+    """
+    from dotcli.core import git
+    from dotcli.projects.project import Project
+
+    project = Project.detect()
+    kind = "Bare project" if project.bare else "Plain clone"
+    if project.top is None:
+        folder = "its root, which has no checkout; work in one of its worktrees"
+    else:
+        name = git.branch(project.here)
+        head = f"on branch {name}" if name else "on a detached HEAD"
+        if project.linked:
+            folder = f"a linked worktree of it, {project.here}, {head}"
+        else:
+            folder = f"its main checkout, {head}"
+    ui.out(f"{kind} at {project.root}. This folder is {folder}.")
+    parent = project.worktree_parent
+    if os.environ.get("TMUX"):
+        ui.out(f"In tmux: dot wt new <branch> makes a worktree in {parent} and opens its window.")
+    else:
+        ui.out(
+            "No tmux: dot wt new --no-window <branch> makes a worktree in "
+            f"{parent} and prints its path."
+        )
+
+
 @group.command("dir")
 def dir_() -> None:
     """Print the project's state directory (<git common dir>/orchestrate), creating it."""
