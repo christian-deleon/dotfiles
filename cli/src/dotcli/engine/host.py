@@ -12,6 +12,8 @@ from pathlib import Path
 PROC_VERSION = Path("/proc/version")
 OS_RELEASE = Path("/etc/os-release")
 PAM_DIR = Path("/etc/pam.d")
+OMARCHY_SYSTEM_DIR = Path("/usr/share/omarchy")
+"""Where the Omarchy package installs; older installs only have ``~/.local/share/omarchy``."""
 SANDBOX_MARKER = Path("/etc/sandbox-persistent.sh")
 """In every Docker Sandbox image; its environment variables are unset while kits install."""
 PLATFORM = sys.platform
@@ -43,7 +45,9 @@ DETECTORS: dict[str, Callable[[], bool]] = {
     "darwin": lambda: PLATFORM.startswith("darwin"),
     "wsl": lambda: "microsoft" in _read(PROC_VERSION).lower(),
     "amazonlinux": lambda: bool(_AMAZON_ID.search(_read(OS_RELEASE))),
-    "omarchy": lambda: (Path.home() / ".local/share/omarchy").is_dir(),
+    "omarchy": lambda: (
+        OMARCHY_SYSTEM_DIR.is_dir() or (Path.home() / ".local/share/omarchy").is_dir()
+    ),
     "hyprland": lambda: shutil.which("Hyprland") is not None,
     "fprintd": _fprintd,
     "sandbox": lambda: SANDBOX_MARKER.exists(),

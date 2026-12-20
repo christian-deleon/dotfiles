@@ -152,7 +152,7 @@ Each predicate is a host fact detected in `cli/src/dotcli/engine/host.py` (`DETE
 | `darwin`   | macOS |
 | `wsl`      | `/proc/version` contains "microsoft" |
 | `amazonlinux` | `/etc/os-release` has `ID=amzn` |
-| `omarchy`  | `~/.local/share/omarchy/` exists |
+| `omarchy`  | `/usr/share/omarchy/` (the package) or `~/.local/share/omarchy/` exists |
 | `hyprland` | `Hyprland` command on PATH |
 | `fprintd`  | `pam_fprintd.so` present in `/etc/pam.d/` |
 

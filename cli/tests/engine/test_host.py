@@ -22,6 +22,7 @@ def system(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(host, "OS_RELEASE", tmp_path / "os-release")
     monkeypatch.setattr(host, "PAM_DIR", tmp_path / "pam.d")
     monkeypatch.setattr(host, "SANDBOX_MARKER", tmp_path / "sandbox-persistent.sh")
+    monkeypatch.setattr(host, "OMARCHY_SYSTEM_DIR", tmp_path / "usr-share-omarchy")
     monkeypatch.setattr(host, "PLATFORM", "linux")
     monkeypatch.setattr(host.shutil, "which", no_command)
     return tmp_path
@@ -62,6 +63,12 @@ def test_amazonlinux_matches_os_release_id(system: Path, line: str, expected: bo
 def test_omarchy_is_its_data_dir_under_home(system: Path) -> None:
     assert not Host().has("omarchy")
     (system / "home" / ".local" / "share" / "omarchy").mkdir(parents=True)
+    assert Host().has("omarchy")
+
+
+def test_omarchy_is_also_its_packaged_dir(system: Path) -> None:
+    assert not Host().has("omarchy")
+    (system / "usr-share-omarchy").mkdir()
     assert Host().has("omarchy")
 
 
@@ -138,3 +145,4 @@ def test_detect_pkg_manager(platform: str, commands: set[str], expected: str) ->
         return f"/usr/bin/{name}" if name in commands else None
 
     assert host.detect_pkg_manager(platform=platform, which=which) == expected
+

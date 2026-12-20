@@ -191,7 +191,7 @@ Only the preflight and a failed dotfiles pull abort the update; any other failed
 
 ## System detection
 
-- Host facts and the package manager: `engine/host.py` (Omarchy: `~/.local/share/omarchy` exists); shell code uses `$OSTYPE`
+- Host facts and the package manager: `engine/host.py` (Omarchy: `/usr/share/omarchy` or `~/.local/share/omarchy` exists); shell code uses `$OSTYPE`
 - macOS: Homebrew for packages (auto-installed by the installer if missing)
 - Arch Linux: pacman/yay for packages
 - Debian/Ubuntu: apt, with `install.release` downloads or scripts for tools apt lacks (`bat` and `fd` come from their releases, since apt ships them as `batcat` / `fdfind`)
