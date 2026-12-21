@@ -90,6 +90,36 @@ ensure_link() {
     note_change "linked ~/${2#"$HOME"/}"
 }
 
+# Link $2.service and $2.timer from the repo folder $1 into the user's systemd
+# units and enable the timer. Without a user session (ssh-only box, container)
+# the links are still made and enabling is left for a later run.
+install_user_timer() {
+    local src_dir="$DOTFILES_DIR/$1" timer="$2.timer" unit
+    local dest_dir="$HOME/.config/systemd/user"
+
+    if ! command -v systemctl &>/dev/null; then
+        _warn "systemctl not found; skipping $timer"
+        return 0
+    fi
+    mkdir -p "$dest_dir"
+    for unit in "$2.service" "$timer"; do
+        if [[ ! -f "$src_dir/$unit" ]]; then
+            _warn "unit not found: $src_dir/$unit"
+            return 1
+        fi
+        link_file "$src_dir/$unit" "$dest_dir/$unit"
+    done
+    if ! systemctl --user daemon-reload 2>/dev/null; then
+        _warn "No systemd user session; $timer linked but not enabled"
+        return 0
+    fi
+    systemctl --user is-enabled --quiet "$timer" 2>/dev/null &&
+        systemctl --user is-active --quiet "$timer" && return 0
+    systemctl --user enable --now "$timer" || return 1
+    _success "Enabled $timer"
+    note_change "enabled $timer"
+}
+
 # 1Password can serve secrets: a service-account token op accepts, or a
 # reachable desktop app. Prints why not.
 op_ready() {
