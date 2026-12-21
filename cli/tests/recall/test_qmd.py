@@ -23,6 +23,12 @@ def folder(qmd_folder: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return qmd_folder
 
 
+def indexed(configure: Configure, name: str = "widget") -> Source:
+    source = configure(name)
+    qmd.update(source)
+    return source
+
+
 def started(folder: Path) -> list[int]:
     return [int(pid) for pid in (folder / "pids").read_text().split()]
 
@@ -47,9 +53,7 @@ def test_the_index_config_names_only_the_projects_own_folders(
 
 def test_embed_ends_a_qmd_that_finished_but_never_exits(configure: Configure, folder: Path) -> None:
     (folder / "embed").write_text('echo "Done!"; exec sleep 600')
-    source = configure()
-    qmd.update(source)
-    qmd.embed(source)
+    qmd.embed(indexed(configure))
 
 
 @pytest.mark.parametrize(
@@ -70,7 +74,7 @@ def test_embed_reports_a_run_that_embedded_nothing(
 
 
 def test_each_project_is_answered_by_its_own_server(configure: Configure, folder: Path) -> None:
-    widget, gadget = configure("widget"), configure("gadget")
+    widget, gadget = indexed(configure), indexed(configure, "gadget")
     (folder / "widget.json").write_text('[{"file": "tickets/w.md"}]')
     (folder / "gadget.json").write_text('[{"file": "tickets/g.md"}]')
     for _ in range(2):
@@ -79,8 +83,26 @@ def test_each_project_is_answered_by_its_own_server(configure: Configure, folder
     assert len(started(folder)) == 2, "each server is kept for the next search"
 
 
-def test_a_server_that_died_is_replaced(configure: Configure, folder: Path) -> None:
+def test_before_the_first_index_no_server_starts(configure: Configure, folder: Path) -> None:
     source = configure()
+    with pytest.raises(DotError, match="not indexed yet"):
+        qmd.ask(source, ANY)
+    assert not (folder / "pids").exists()
+
+
+def test_a_server_with_another_model_is_not_asked(
+    configure: Configure, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = indexed(configure)
+    qmd.ask(source, ANY)
+    monkeypatch.setattr(qmd, "EMBED_MODEL", "hf:other")
+    qmd.update(source)
+    qmd.ask(source, ANY)
+    assert len(started(folder)) == 2
+
+
+def test_a_server_that_died_is_replaced(configure: Configure, folder: Path) -> None:
+    source = indexed(configure)
     qmd.ask(source, ANY)
     os.kill(started(folder)[0], signal.SIGKILL)
     wait_until(lambda: not qmd.answers(source))
@@ -91,7 +113,7 @@ def test_a_server_that_died_is_replaced(configure: Configure, folder: Path) -> N
 def test_a_search_cut_off_while_the_server_starts_leaves_it_to_the_next_one(
     configure: Configure, folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    source = configure()
+    source = indexed(configure)
 
     def interrupted(seconds: float) -> None:
         raise KeyboardInterrupt
@@ -108,7 +130,7 @@ def test_a_search_cut_off_while_the_server_starts_leaves_it_to_the_next_one(
 def test_a_server_that_exits_at_once_is_reported(configure: Configure, folder: Path) -> None:
     (folder / "server.py").write_text("raise SystemExit('no such module')")
     with pytest.raises(DotError, match="did not start"):
-        qmd.ask(configure(), ANY)
+        qmd.ask(indexed(configure), ANY)
 
 
 def test_an_index_path_from_the_shell_does_not_reach_qmd(
@@ -116,14 +138,8 @@ def test_an_index_path_from_the_shell_does_not_reach_qmd(
 ) -> None:
     monkeypatch.setenv("INDEX_PATH", "/tmp/shared.sqlite")
     (folder / "embed").write_text(f'echo "Done!"; printf %s "$INDEX_PATH" > "{folder}/seen"')
-    qmd.embed(configure_ready(configure))
+    qmd.embed(indexed(configure))
     assert (folder / "seen").read_text() == ""
-
-
-def configure_ready(configure: Configure) -> Source:
-    source = configure()
-    qmd.update(source)
-    return source
 
 
 def test_without_qmd_the_message_says_so(

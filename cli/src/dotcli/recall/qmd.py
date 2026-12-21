@@ -34,7 +34,7 @@ COLLECTIONS = {
 }
 # QMD formats queries for Qwen's embedding models by the name in this path. On this kind of
 # corpus it found the right ticket and the right code file more often than QMD's default.
-_EMBED_MODEL = "hf:Qwen/Qwen3-Embedding-0.6B-GGUF/Qwen3-Embedding-0.6B-Q8_0.gguf"
+EMBED_MODEL = "hf:Qwen/Qwen3-Embedding-0.6B-GGUF/Qwen3-Embedding-0.6B-Q8_0.gguf"
 _NVIDIA = Path("/usr/share/vulkan/icd.d/nvidia_icd.json")
 _EMBEDDED = re.compile(r"Done!|already have embeddings")
 GRACE = 5.0
@@ -74,7 +74,7 @@ def update(source: Source) -> None:
             kind: {"path": str(source.corpus / kind), "pattern": pattern}
             for kind, pattern in COLLECTIONS.items()
         },
-        "models": {"embed": _EMBED_MODEL},
+        "models": {"embed": EMBED_MODEL},
     }
     for kind in COLLECTIONS:
         (source.corpus / kind).mkdir(parents=True, exist_ok=True)
@@ -113,10 +113,11 @@ def embed(source: Source) -> None:
 
 
 def _socket(source: Source) -> Path:
-    """Where the project's server listens. Named after the data folder, so the socket itself
-    says whose server it is, also between two homes that share a runtime folder."""
+    """Where the project's server listens. Named after the data folder and the model, so the
+    socket itself says whose server it is, also between two homes that share a runtime folder,
+    and that it can read the index."""
     runtime = os.environ.get("XDG_RUNTIME_DIR")
-    name = hashlib.sha256(str(source.data).encode()).hexdigest()[:16]
+    name = hashlib.sha256(f"{source.data}\n{EMBED_MODEL}".encode()).hexdigest()[:16]
     return Path(runtime or source.data) / f"dot-recall-{name}.sock"
 
 
@@ -132,9 +133,12 @@ def answers(source: Source) -> bool:
 
 def serve(source: Source) -> None:
     """Start the project's server unless it is up."""
+    package = Path(require()).resolve().parents[1]
+    if not _config(source).exists():
+        # It would settle on QMD's own model and keep it, whatever the index is made with.
+        raise DotError(f"{source.name} is not indexed yet (dot recall refresh)")
     if answers(source):
         return
-    qmd = Path(require()).resolve()
     source.data.mkdir(parents=True, exist_ok=True)
     with lock.held(source.data / "server.lock", timeout=_START + 5):
         if answers(source):
@@ -145,7 +149,7 @@ def serve(source: Source) -> None:
                 [
                     "node",
                     paths.dotfiles_dir() / "recall/server.mjs",
-                    qmd.parents[1],
+                    package,
                     paths.xdg_cache() / "qmd" / f"{source.name}.sqlite",
                     _config(source),
                     _socket(source),

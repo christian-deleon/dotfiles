@@ -10,7 +10,7 @@ import yaml
 
 from dotcli.core import ui
 from dotcli.main import cli, run
-from dotcli.recall import config, export, picker
+from dotcli.recall import config, export, picker, qmd
 from dotcli.recall.config import Source
 from tests.conftest import system_path
 from tests.git_fixtures import git, make_clone, write_gitconfig
@@ -21,6 +21,7 @@ pytestmark = pytest.mark.usefixtures("qmd_folder")
 
 def index(folder: Path, source: Source, secret: str) -> None:
     """Give a project one conversation, one ticket and an index that returns them."""
+    qmd.update(source)
     meta = {"kind": "conversation", "date": "2026-02-01", "harness": "claude"}
     path = source.corpus / "talks/claude-x/000.md"
     path.parent.mkdir(parents=True)
@@ -101,7 +102,9 @@ def test_a_result_shows_when_who_and_where(
 def test_options_become_filters(
     configure: Configure, qmd_folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.chdir(configure().checkout)
+    source = configure()
+    qmd.update(source)
+    monkeypatch.chdir(source.checkout)
     run(cli, ["recall", "search", "--mine", "--since", "2026-01-01", "q"])
     asked = json.loads((qmd_folder / "asked").read_text())
     assert asked["collections"] == ["talks"]
