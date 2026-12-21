@@ -172,6 +172,10 @@ write to the tracker unless the user already told you to go ahead and build.
      (`git fetch`, `git log --oneline <remote>/<default> --grep '#<n>'`, recent
      commits touching the area since `createdAt`, `closedByPullRequestsReferences`
      or PR search, and the issue's comments).
+   - Where recall is on (`tools`), read the `dot recall issue <n>` brief and open
+     the entries that could change, replace or conflict with the issue. Lead the
+     brief below with each one and what it means for the work, or say none was
+     found.
    - Treat the issue as context to verify, not blind truth: check code paths,
      behaviors, or assumptions it mentions against the current tree. Reproduce a
      bug only when safe, local, and fast.

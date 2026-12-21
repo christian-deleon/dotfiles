@@ -24,10 +24,18 @@ def _real(path: Path) -> str:
     return os.path.realpath(path)
 
 
+def claude_home() -> Path:
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
+
+def claude_folder_name(path: str) -> str:
+    """What Claude calls a folder's transcripts: its path with non-alphanumerics as ``-``,
+    so several paths can share a name."""
+    return _NON_ALNUM.sub("-", path)
+
+
 def claude_project_dir(path: Path) -> Path:
-    """Claude's transcripts for the folder: its path with non-alphanumerics as ``-``."""
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or str(Path.home() / ".claude")
-    return Path(config) / "projects" / _NON_ALNUM.sub("-", _real(path))
+    return claude_home() / "projects" / claude_folder_name(_real(path))
 
 
 def antigravity_conversations() -> dict[str, Any]:
@@ -40,9 +48,13 @@ def antigravity_conversations() -> dict[str, Any]:
     return cast(dict[str, Any], data) if isinstance(data, dict) else {}
 
 
+def grok_sessions() -> Path:
+    """One folder per working folder, named by its percent-encoded path."""
+    return Path(os.environ.get("GROK_HOME") or Path.home() / ".grok") / "sessions"
+
+
 def grok_sessions_dir(path: Path) -> Path:
-    home = os.environ.get("GROK_HOME") or str(Path.home() / ".grok")
-    return Path(home) / "sessions" / quote(str(path), safe="")
+    return grok_sessions() / quote(str(path), safe="")
 
 
 def grok_resume_id(path: Path) -> str | None:

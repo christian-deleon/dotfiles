@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh the dot recall indexes every half hour
+
+[Timer]
+OnStartupSec=5min
+OnUnitInactiveSec=30min
+
+[Install]
+WantedBy=timers.target

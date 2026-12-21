@@ -24,7 +24,11 @@ def origin_host_repo(cwd: Path) -> tuple[str, str] | None:
         check=False,
         stderr=True,
     )
-    url = done.stdout.strip() if done.returncode == 0 else ""
+    return host_repo(done.stdout.strip()) if done.returncode == 0 else None
+
+
+def host_repo(url: str) -> tuple[str, str] | None:
+    """A remote URL's host and ``owner/repo`` (no ``.git``); None for a local path."""
     if url.startswith(("http://", "https://", "ssh://")):
         rest = url.partition("://")[2]
         if "/" not in rest:
@@ -48,7 +52,7 @@ def _run(args: Sequence[str], cwd: Path) -> str | None:
     return done.stdout if done.returncode == 0 else None
 
 
-def _forge(host: str, cwd: Path) -> str | None:
+def cli_for(host: str, cwd: Path) -> str | None:
     """The CLI for the host: gh for github.com, glab for gitlab.com, else whichever is
     logged in there (gt first)."""
     if host == "github.com":
@@ -109,7 +113,7 @@ def merged_home(
     if found is None or branch is None:
         return None
     host, repo = found
-    forge = _forge(host, cwd)
+    forge = cli_for(host, cwd)
     if forge is None:
         return None
     kind = "MR !" if forge == "glab" else "PR #"

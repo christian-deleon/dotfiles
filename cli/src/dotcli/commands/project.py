@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shlex
 import sys
+from pathlib import Path
 
 import click
 
@@ -205,10 +206,12 @@ def where() -> None:
     """Say how this session's folder is laid out, for an agent to read before assuming.
 
     Bare project or plain clone, which folder this is (main checkout, linked worktree or
-    a bare root), its branch, and how dot wt new makes a worktree with or without tmux.
+    a bare root), its branch, how dot wt new makes a worktree with or without tmux, and
+    whether dot recall covers it.
     """
     from dotcli.core import git
     from dotcli.projects.project import Project
+    from dotcli.recall import config
 
     project = Project.detect()
     kind = "Bare project" if project.bare else "Plain clone"
@@ -229,6 +232,12 @@ def where() -> None:
         ui.out(
             "No tmux: dot wt new --no-window <branch> makes a worktree in "
             f"{parent} and prints its path."
+        )
+    if config.ready(Path.cwd()):
+        ui.out(
+            "Recall is on: dot recall issue <n> briefs a ticket with what was filed later and may "
+            'replace it; dot recall search "<question>" finds past tickets, conversations and '
+            "commits by meaning."
         )
 
 

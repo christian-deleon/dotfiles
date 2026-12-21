@@ -389,6 +389,16 @@ pods:
     handler: install_pods_config
   requires: [omarchy]
 
+recall:
+  description: Search a project's issues, conversations and commits by meaning (QMD, NVIDIA GPU)
+  install:
+    script: install-qmd.sh
+    command: qmd
+  config:
+    type: handler
+    handler: install_recall_timer
+  requires: [linux, x86_64]
+
 ripgrep:
   description: Fast grep alternative
   install:

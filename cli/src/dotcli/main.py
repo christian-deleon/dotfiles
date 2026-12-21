@@ -20,6 +20,7 @@ GROUPS: dict[str, str] = {
     "ai": "dotcli.commands.ai:group",
     "brew": "dotcli.commands.brew:group",
     "project": "dotcli.commands.project:group",
+    "recall": "dotcli.commands.recall:group",
     "sb": "dotcli.commands.sb:group",
     "self": "dotcli.commands.self_:group",
     "theme": "dotcli.commands.theme:group",
