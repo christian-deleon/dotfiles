@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -20,6 +20,7 @@ type Json = dict[str, Any]
 HISTORY = tuple(kind for kind in qmd.COLLECTIONS if kind != "code")
 """What a search covers unless told otherwise. Code answers most questions with a file that
 merely uses the same words, so it is searched only when asked for."""
+_LONGEST = 2000
 _QUERY = 1500
 _COMPONENTS = 14
 _RANK = 60
@@ -48,15 +49,10 @@ class Brief:
     mentions: list[Json]
     later: list[Hit]
     plans: dict[str, list[str]]
-    """Milestones with an open ticket in ``later``, and all their open tickets: the one that
-    undoes this ticket's work may share no words with it."""
+    """Milestones with an open ticket among the later ones, looked at twice as deep as
+    ``later`` goes, and all their open tickets: the one that undoes this ticket's work may
+    share no words with it."""
     earlier: list[Hit]
-
-
-def clean(text: str) -> str:
-    """A question QMD accepts: it rejects unpaired quotes, new lines and words with a
-    leading dash, which it reads as its own syntax."""
-    return re.sub(r"\s+", " ", re.sub(r'"|(?:(?<=\s)|^)-+(?=\S)', " ", text)).strip()[:2000]
 
 
 def rule(name: str, operator: str, value: object) -> Json:
@@ -68,6 +64,10 @@ def parent(path: str) -> str:
     return path.rpartition("/")[0] if path.startswith(("tickets/", "talks/")) else path
 
 
+def _anything(hit: Hit) -> bool:
+    return True
+
+
 def query(
     source: Source,
     text: str,
@@ -75,36 +75,32 @@ def query(
     kinds: Sequence[str] = HISTORY,
     rules: Sequence[Json] = (),
     limit: int = 8,
-    skip: Collection[str] = (),
+    keep: Callable[[Hit], bool] = _anything,
 ) -> list[Hit]:
-    """The best entry of each ticket, conversation or file. More are asked for than wanted:
-    one long ticket can fill the first places."""
-    asked: Json = {
-        "searches": [{"type": "vec", "query": clean(text)}],
-        "limit": max(40, limit * 5),
-        "rerank": False,
-        "collections": list(kinds),
-    }
+    """The best entry of each ticket, conversation or file, ``limit`` of them if there are
+    that many. One long ticket can fill the first places, so more entries are asked for than
+    wanted, and more again until the list is full."""
+    asked: Json = {"text": " ".join(text.split())[:_LONGEST], "collections": list(kinds)}
     if rules:
         joined = {"operator": "and", "operands": list(rules)}
         asked["filter"] = rules[0] if len(rules) == 1 else joined
-    seen = set(skip)
-    hits: list[Hit] = []
-    for item in qmd.ask(source, asked):
-        path = str(item["file"]).removeprefix("qmd://")
-        if parent(path) in seen:
-            continue
-        seen.add(parent(path))
-        hits.append(
-            Hit(
-                path,
-                item.get("title") or path,
+    depth = max(40, limit * 5)
+    while True:
+        items = qmd.ask(source, {**asked, "limit": depth})
+        best: dict[str, Hit] = {}
+        for item in items:
+            hit = Hit(
+                item["file"],
+                item.get("title") or item["file"],
                 item.get("line") or 1,
                 item.get("snippet") or "",
                 item.get("metadata") or {},
             )
-        )
-    return hits[:limit]
+            if keep(hit):
+                best.setdefault(parent(hit.path), hit)
+        if len(best) >= limit or len(items) < depth:
+            return list(best.values())[:limit]
+        depth *= 4
 
 
 def speaker(source: Source, path: str, line: int) -> str | None:
@@ -140,6 +136,7 @@ def _later(
     tickets: dict[str, Json],
     entries: dict[str, list[str]],
     limit: int,
+    keep: Callable[[Hit], bool],
 ) -> list[Hit]:
     """Tickets filed after this one, by likeness to its text and to what it calls things.
 
@@ -148,7 +145,7 @@ def _later(
     them all."""
     ticket = tickets[key]
     text = _body(source, ticket)
-    rules = [rule("date", "gt", ticket["date"]), rule("kind", "in", ["issue", "milestone"])]
+    rules = [rule("date", "gte", ticket["date"]), rule("kind", "in", ["issue", "milestone"])]
     score: defaultdict[str, float] = defaultdict(float)
     hits: dict[str, Hit] = {}
     linked: dict[str, Hit] = {}
@@ -159,8 +156,8 @@ def _later(
             asked,
             kinds=["tickets"],
             rules=rules,
-            limit=20,
-            skip=[parent(ticket["path"])],
+            limit=limit,
+            keep=keep,
         )
         for rank, hit in enumerate(ranked):
             weight = 1 / (_RANK + rank)
@@ -171,13 +168,13 @@ def _later(
                 other = tickets.get(name)
                 if not other or name == key or other["kind"] != "issue":
                     continue
-                if other["date"] <= ticket["date"]:
+                if other["created"] <= ticket["created"]:
                     continue
                 home = parent(other["path"])
                 score[home] += weight / len(named)
                 linked[home] = _bare(name, other)
     found = linked | hits
-    return [found[home] for home in sorted(score, key=lambda h: -score[h])][:limit]
+    return [found[home] for home in sorted(score, key=lambda h: -score[h])]
 
 
 def _plans(ticket: Json, tickets: dict[str, Json], later: list[Hit]) -> dict[str, list[str]]:
@@ -235,13 +232,34 @@ def brief(source: Source, number: str, *, limit: int = 8) -> Brief:
     for mention in cast(list[Json], ticket["mentions"]):
         if parent(mention["path"]) != home:
             mentions.setdefault(parent(mention["path"]), mention)
-    later = _later(source, key, tickets, entries, limit)
+    homes = {parent(t["path"]): t for t in tickets.values()}
+
+    def is_later(hit: Hit) -> bool:
+        """Days are all an entry has, and plans are filed many tickets a day: on the ticket's
+        own day only a ticket filed after it counts, and none of its own plan."""
+        if parent(hit.path) == home:
+            return False
+        if hit.meta.get("date") != ticket["date"]:
+            return True
+        other = homes.get(parent(hit.path))
+        if other is None or other["created"] <= ticket["created"]:
+            return False
+        return not ticket["milestone"] or other["milestone"] != ticket["milestone"]
+
+    def is_earlier(hit: Hit) -> bool:
+        if parent(hit.path) in (home, *(parent(h.path) for h in later)):
+            return False
+        other = homes.get(parent(hit.path))
+        return other is None or other["created"] <= ticket["created"]
+
+    ranked = _later(source, key, tickets, entries, limit * 2, is_later)
+    later = ranked[:limit]
     earlier = query(
         source,
         _body(source, ticket)[:_QUERY],
         rules=[rule("date", "lte", ticket["date"])],
         limit=max(4, limit // 2),
-        skip=[home, *(parent(h.path) for h in later)],
+        keep=is_earlier,
     )
     return Brief(
         key=key,
@@ -250,6 +268,6 @@ def brief(source: Source, number: str, *, limit: int = 8) -> Brief:
         links={heading: keys for heading, keys in links.items() if keys},
         mentions=list(mentions.values())[:limit],
         later=later,
-        plans=_plans(ticket, tickets, later),
+        plans=_plans(ticket, tickets, ranked[: limit * 2]),
         earlier=earlier,
     )

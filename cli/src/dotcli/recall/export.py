@@ -15,16 +15,13 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from dotcli.core import fs, jsonfile, lock
 from dotcli.core.errors import DotError
 from dotcli.recall import qmd, repo, talks, tracker
 from dotcli.recall.config import Source
 from dotcli.recall.entries import Export, merge
-
-_IDLE = 1800
-"""Seconds without a search after which a refresh stops the server."""
 
 
 @dataclass(frozen=True)
@@ -81,12 +78,26 @@ def _refuse_a_lost_kind(source: Source, out: Export) -> None:
             raise DotError(f"{source.name}: the export has no {kind} any more; kept the last one")
 
 
+def _keep_links(source: Source, out: Export) -> None:
+    """Carry over what conversations point at when their harness no longer has them."""
+    old = cast(dict[str, dict[str, Any]], jsonfile.load_object(source.links) or {})
+    kept = {
+        path: named
+        for path, named in old.get("entries", {}).items()
+        if path.startswith("talks/") and path not in out.written and (source.corpus / path).exists()
+    }
+    out.points |= kept
+    for key, ticket in old.get("tickets", {}).items():
+        out.seen[key] += [m for m in ticket["mentions"] if m["path"] in kept]
+
+
 def _write_json(path: Path, value: object) -> None:
     fs.atomic_write(path, json.dumps(value, ensure_ascii=False), mode=0o600)
 
 
 def refresh(source: Source) -> Done:
     began = time.monotonic()
+    qmd.require()
     with _private_files():
         source.corpus.mkdir(parents=True, exist_ok=True)
         with lock.held(source.data / "refresh.lock"):
@@ -96,6 +107,7 @@ def refresh(source: Source) -> Done:
             out = Export(new, source.repos)
             fresh = _read(source, out, jsonfile.load_object(details) or {})
             _refuse_a_lost_kind(source, out)
+            _keep_links(source, out)
             for key, ticket in out.tickets.items():
                 named = sorted(out.seen[key], key=lambda m: (m["date"] or "", m["path"]))
                 ticket["mentions"] = named[::-1]
@@ -106,7 +118,6 @@ def refresh(source: Source) -> Done:
             qmd.update(source)
             qmd.embed(source)
             _stamp(source).touch()
-            qmd.stop_idle(source, _IDLE)
     return Done(added, changed, removed, time.monotonic() - began)
 
 

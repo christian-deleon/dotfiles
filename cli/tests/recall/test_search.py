@@ -27,7 +27,7 @@ class Index:
 
     def _ask(self, source: Source, query: dict[str, Any]) -> list[dict[str, Any]]:
         self.asked.append(query)
-        return self.answers.pop(0) if self.answers else []
+        return self.answers.pop(0)[: query["limit"]] if self.answers else []
 
 
 @pytest.fixture
@@ -36,7 +36,7 @@ def index(monkeypatch: pytest.MonkeyPatch) -> Index:
 
 
 def result(path: str, **meta: str) -> dict[str, Any]:
-    return {"file": f"qmd://{path}", "title": path, "line": 1, "snippet": "", "metadata": meta}
+    return {"file": f"{path}", "title": path, "line": 1, "snippet": "", "metadata": meta}
 
 
 def ticket(number: int, date: str, **fields: Any) -> dict[str, Any]:
@@ -45,6 +45,7 @@ def ticket(number: int, date: str, **fields: Any) -> dict[str, Any]:
         "kind": "issue",
         "state": "open",
         "date": date,
+        "created": f"{date}T{number % 24:02d}:00:00Z",
         "milestone": None,
         "path": f"tickets/{number:04d}/000.md",
         "closes": [],
@@ -63,21 +64,8 @@ def record(source: Source, tickets: dict[str, Any], entries: dict[str, list[str]
         path.write_text("---\nqmd:\n---\n# t\n\nReplace the `pump_seal` in PumpHouse\n")
 
 
-@pytest.mark.parametrize(
-    ("typed", "sent"),
-    [
-        ('why "pump" leaks', "why pump leaks"),
-        ("run --force -x now", "run force x now"),
-        ("line one\nline  two", "line one line two"),
-        ("built-in e2e-test", "built-in e2e-test"),
-    ],
-)
-def test_a_question_is_cleaned_of_what_qmd_rejects(typed: str, sent: str) -> None:
-    assert search.clean(typed) == sent
-
-
 def paths(hits: Sequence[search.Hit]) -> list[str]:
-    return [h.path for h in hits]
+    return [hit.path for hit in hits]
 
 
 def test_a_long_ticket_takes_one_place(source: Source, index: Index) -> None:
@@ -128,7 +116,7 @@ def test_a_brief_groups_links_and_finds_the_later_ticket(source: Source, index: 
     assert [m["path"] for m in found.mentions] == ["talks/claude-x/000.md"]
     assert paths(found.later) == ["tickets/0009/002.md"]
     later, _, earlier = index.asked
-    assert search.rule("date", "gt", "2026-02-01") in later["filter"]["operands"]
+    assert search.rule("date", "gte", "2026-02-01") in later["filter"]["operands"]
     assert earlier["filter"] == search.rule("date", "lte", "2026-02-01")
 
 
@@ -186,7 +174,7 @@ def test_the_second_query_names_the_components_the_ticket_touches(
 ) -> None:
     record(source, {"widget#1": ticket(1, "2026-01-01")}, {})
     search.brief(source, "widget#1")
-    text = index.asked[1]["searches"][0]["query"]
+    text = index.asked[1]["text"]
     assert text.startswith("replace, delete, move or redesign:")
     assert "pump_seal" in text
     assert "PumpHouse" in text
@@ -207,3 +195,44 @@ def test_the_speaker_is_the_last_one_named_before_the_line(source: Source) -> No
     assert search.speaker(source, "talks/claude-x/000.md", 5) == "You"
     assert search.speaker(source, "talks/claude-x/000.md", 8) == "Agent"
     assert search.speaker(source, "talks/claude-x/000.md", 2) == "You"
+
+
+def test_a_long_list_is_filled_however_many_entries_one_ticket_has(
+    source: Source, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    crowd = [result(f"tickets/0001/{n:03d}.md") for n in range(400)]
+    held = [*crowd, *(result(f"tickets/{n:04d}/000.md") for n in range(2, 80))]
+    monkeypatch.setattr(qmd, "ask", lambda source, query: held[: query["limit"]])  # type: ignore[misc]
+    assert len(search.query(source, "x", limit=50)) == 50
+    assert len(search.query(source, "x", limit=500)) == 79
+
+
+def test_the_same_days_tickets_are_told_apart_by_when_they_were_filed(
+    source: Source, index: Index
+) -> None:
+    day = "2026-02-01"
+    tickets = {
+        "widget#4": ticket(4, day),
+        "widget#5": ticket(5, day, milestone="Plan"),
+        "widget#6": ticket(6, day),
+        "widget#7": ticket(7, day, milestone="Plan"),
+    }
+    record(source, tickets, {})
+    found = [result(f"tickets/{n:04d}/000.md", date=day) for n in (4, 6, 7)]
+    index.answers = [found, found, found]
+    brief = search.brief(source, "5")
+    assert [h.path for h in brief.later] == ["tickets/0006/000.md"], "its own plan is no rival"
+    assert [h.path for h in brief.earlier] == ["tickets/0004/000.md"]
+
+
+def test_a_plan_is_listed_though_its_ticket_ranks_below_the_ones_shown(
+    source: Source, index: Index
+) -> None:
+    tickets = {f"widget#{n}": ticket(n, "2026-02-01") for n in range(2, 6)}
+    tickets["widget#1"] = ticket(1, "2026-01-01")
+    tickets["widget#5"]["milestone"] = "Rebuild"
+    record(source, tickets, {})
+    index.answers = [[result(f"tickets/{n:04d}/000.md") for n in range(2, 6)]]
+    brief = search.brief(source, "1", limit=2)
+    assert paths(brief.later) == ["tickets/0002/000.md", "tickets/0003/000.md"]
+    assert brief.plans == {"Rebuild": ["widget#5"]}

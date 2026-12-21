@@ -5,6 +5,7 @@
 ```bash
 dot recall search "why did we stop caching sessions"   # best entry per ticket, conversation, commit, doc
 dot recall search -c code "where retries are capped"   # code only when asked for
+dot recall search -n 200 --json "retries"              # a long list, for a script or an agent
 dot recall search --mine --since 2026-01-01 "naming"   # only what you typed
 dot recall issue 42                                    # what it links to, what came later, what came before
 dot recall status                                      # what is indexed, and how old it is
@@ -28,22 +29,22 @@ Origin has to be on Gitea (read with `gt`) or GitHub (`gh`), logged in.
 
 ## Projects stay apart
 
-Every project has its own export, index and search server, and the current folder picks the project; outside all of them a search stops with an error. `-p <name>` is the only way to ask another one. A conversation belongs to the project whose folder it was held in, whatever it was about.
+Every project has its own export, index and search server, and the current folder picks the project, the deepest one when they are nested; outside all of them a search stops with an error. `-p <name>` is the only way to ask another one. A conversation belongs to the project whose folder it was held in, whatever it was about.
 
 ## How it stays current
 
 `dot-recall.timer` refreshes every project half-hourly. A refresh writes a new export beside the live one, moves over only what differs, and embeds that. If any source fails (a forge out of reach, say) nothing changes and the next run catches up; a search warns when the index is over a day old.
 
 - **Commits and code** are as new as the checkout's last `git fetch`. The refresh never fetches: over SSH that could raise a 1Password prompt in the background.
-- **Conversations are never removed**, so they outlive the harnesses' own clean-up of old transcripts. The export is the only copy then: it is in `~/.local/share/dotfiles/recall/<name>/`, readable only by you.
+- **Conversations are never removed**, so they outlive the harnesses' own compaction and clean-up of old transcripts. The export is the only copy then: it is in `~/.local/share/dotfiles/recall/<name>/`, readable only by you.
 - **Secrets** that look like keys, tokens or passwords are replaced with `[REDACTED]`. That goes by pattern, so treat the folder as private all the same.
 - **Left out:** tool calls and their output, subagents, commit-message sessions, lock files and fixtures.
 
-The search server starts with the first search and a refresh stops it after half an hour without one.
+The search server (`recall/server.mjs`) starts with the first search and ends itself after half an hour without one. It is ours because QMD's own returns at most 20 matches.
 
 ## Reading the results
 
-A search always returns its closest matches, relevant or not; the score cannot tell. Open the entry before relying on it. In `dot recall issue`, links and blockers are facts from the tracker, while later and earlier work is found by likeness. Milestones that a later ticket belongs to are listed with everything open in them, because the ticket that undoes your work may share no words with it.
+A search always returns its closest matches, relevant or not; the score cannot tell. Open the entry before relying on it. In `dot recall issue`, links and blockers are facts from the tracker, while later and earlier work is found by likeness. Milestones that later tickets belong to are listed with everything open in them, because the ticket that undoes your work may share no words with it.
 
 ## Agents
 

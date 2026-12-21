@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import re
+import subprocess
 import sys
 import textwrap
 import time
@@ -179,6 +180,8 @@ def search(
         _show(source, hit)
     if not hits:
         ui.info("nothing found")
+    elif len(hits) == limit:
+        ui.out(_style(f"The {limit} closest; -n {limit * 5} shows more.", dim=True))
 
 
 @group.command()
@@ -262,10 +265,10 @@ def refresh(everything: bool, project: str | None) -> None:
             ui.info(f"{source.name}: the first refresh embeds everything and can take a while")
         try:
             done = export.refresh(source)
-        except DotError as err:
+        except (DotError, OSError, ValueError, subprocess.SubprocessError) as err:
             if not everything:
                 raise
-            ui.warn(f"{source.name}: {err.message}")
+            ui.warn(f"{source.name}: {err.message if isinstance(err, DotError) else err}")
             failed = True
             continue
         changes = f"{done.added} added, {done.changed} changed, {done.removed} removed"

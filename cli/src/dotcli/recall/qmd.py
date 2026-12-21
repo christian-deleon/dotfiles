@@ -1,21 +1,20 @@
 """QMD (https://github.com/tobi/qmd), which embeds the export and searches it by meaning.
 Every project has its own index, named after it, and its own server.
 
-The server keeps the embedding model at hand, so a search takes a tenth of a second instead
-of a few; QMD frees the graphics card after five idle minutes, and ``stop_idle`` ends the
-server itself."""
+The server (recall/server.mjs) keeps the embedding model at hand, so a search takes a tenth of
+a second instead of a few. QMD frees the graphics card after five idle minutes, and the server
+ends itself after thirty."""
 
 from __future__ import annotations
 
+import hashlib
+import http.client
 import json
 import os
 import re
-import signal
 import socket
 import subprocess
 import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 from typing import Any, cast
 
@@ -43,7 +42,8 @@ GRACE = 5.0
 _START = 15.0
 
 
-def _qmd() -> str:
+def require() -> str:
+    """Where QMD is; an error that says how to get it when it is not installed."""
     found = proc.which("qmd")
     if not found:
         raise DotError("recall is not installed on this machine (dot self install recall)")
@@ -51,14 +51,20 @@ def _qmd() -> str:
 
 
 def _env() -> dict[str, str]:
-    """On a laptop with two graphics cards QMD would pick the integrated one."""
-    if not _NVIDIA.exists():
-        return {}
-    return {"QMD_LLAMA_GPU": "vulkan", "VK_DRIVER_FILES": str(_NVIDIA)}
+    # Set in the caller's shell, these would point every project at one index.
+    env = {"INDEX_PATH": "", "QMD_CONFIG_DIR": ""}
+    if _NVIDIA.exists():
+        # On a laptop with two graphics cards QMD would pick the integrated one.
+        env |= {"QMD_LLAMA_GPU": "vulkan", "VK_DRIVER_FILES": str(_NVIDIA)}
+    return env
+
+
+def _config(source: Source) -> Path:
+    return paths.xdg_config() / "qmd" / f"{source.name}.yml"
 
 
 def _command(source: Source, *args: str) -> list[str]:
-    return [_qmd(), "--index", source.name, *args]
+    return [require(), "--index", source.name, *args]
 
 
 def update(source: Source) -> None:
@@ -72,7 +78,7 @@ def update(source: Source) -> None:
     }
     for kind in COLLECTIONS:
         (source.corpus / kind).mkdir(parents=True, exist_ok=True)
-    file = paths.xdg_config() / "qmd" / f"{source.name}.yml"
+    file = _config(source)
     file.parent.mkdir(parents=True, exist_ok=True)
     fs.atomic_write(file, jsonfile.pretty(config))  # JSON is YAML
     done = proc.capture(_command(source, "update"), env=_env(), check=False, stderr=True)
@@ -106,54 +112,44 @@ def embed(source: Source) -> None:
         raise DotError(f"qmd embedded nothing: {said.strip()[-300:] or f'see {log}'}")
 
 
-def _serve(source: Source, port: int) -> list[str]:
-    # Named because QMD's default, localhost, can mean IPv6 only.
-    where = ["--host", "127.0.0.1", "--port", str(port)]
-    return ["--index", source.name, "mcp", "--http", *where]
+def _socket(source: Source) -> Path:
+    """Where the project's server listens. Named after the data folder, so the socket itself
+    says whose server it is, also between two homes that share a runtime folder."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    name = hashlib.sha256(str(source.data).encode()).hexdigest()[:16]
+    return Path(runtime or source.data) / f"dot-recall-{name}.sock"
 
 
-def _record(source: Source) -> Path:
-    return source.data / "server.json"
+def answers(source: Source) -> bool:
+    """Whether the project's server is up. A busy one is: the kernel takes the connection."""
+    with socket.socket(socket.AF_UNIX) as probe:
+        try:
+            probe.connect(str(_socket(source)))
+        except OSError:
+            return False
+        return True
 
 
-def running(source: Source) -> Json | None:
-    """The project's live server. The process is checked to be this index's: after a reboot
-    its id or port can belong to anything, another project's server included."""
-    try:
-        record = jsonfile.load_object(_record(source))
-    except ValueError:
-        return None
-    if not record:
-        return None
-    command = proc.capture(
-        ["ps", "-ww", "-o", "args=", "-p", str(record["pid"])], check=False
-    ).stdout
-    mine = " ".join(["", *_serve(source, record["port"])]) in command
-    return record if mine else None
-
-
-def _healthy(port: int) -> bool:
-    try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=1) as reply:
-            return reply.status == 200
-    except OSError:
-        return False
-
-
-def _port(source: Source) -> int:
-    """The port of the project's server, started when it is not running."""
+def serve(source: Source) -> None:
+    """Start the project's server unless it is up."""
+    if answers(source):
+        return
+    qmd = Path(require()).resolve()
     source.data.mkdir(parents=True, exist_ok=True)
     with lock.held(source.data / "server.lock", timeout=_START + 5):
-        record = running(source)
-        if record and _healthy(record["port"]):
-            return record["port"]
-        with socket.socket() as probe:
-            probe.bind(("127.0.0.1", 0))
-            port: int = probe.getsockname()[1]
+        if answers(source):
+            return
         log = source.data / "server.log"
         with log.open("w") as out:
             job = subprocess.Popen(
-                [_qmd(), *_serve(source, port)],
+                [
+                    "node",
+                    paths.dotfiles_dir() / "recall/server.mjs",
+                    qmd.parents[1],
+                    paths.xdg_cache() / "qmd" / f"{source.name}.sqlite",
+                    _config(source),
+                    _socket(source),
+                ],
                 env={**os.environ, **_env()},
                 stdin=subprocess.DEVNULL,
                 stdout=out,
@@ -161,37 +157,35 @@ def _port(source: Source) -> int:
                 start_new_session=True,
             )
         deadline = time.monotonic() + _START
-        while not _healthy(port):
+        while not answers(source):
             if job.poll() is not None or time.monotonic() > deadline:
                 job.kill()
                 raise DotError(f"the search server did not start; see {log}")
             time.sleep(0.05)
-        fs.atomic_write(_record(source), json.dumps({"pid": job.pid, "port": port}))
-        return port
+
+
+class _Connection(http.client.HTTPConnection):
+    def __init__(self, path: Path) -> None:
+        super().__init__("localhost", timeout=60)
+        self._path = path
+
+    def connect(self) -> None:
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(str(self._path))
 
 
 def ask(source: Source, query: Json) -> list[Json]:
-    """The results of one structured query, best first."""
-    _qmd()
-    port = _port(source)
-    _record(source).touch()
-    request = urllib.request.Request(
-        f"http://127.0.0.1:{port}/query",
-        json.dumps(query).encode(),
-        {"Content-Type": "application/json"},
-    )
+    """The entries closest to ``query``'s ``text``, best first."""
+    serve(source)
+    link = _Connection(_socket(source))
     try:
-        with urllib.request.urlopen(request, timeout=60) as reply:
-            return cast(list[Json], json.load(reply)["results"])
-    except urllib.error.HTTPError as err:
-        raise DotError(f"search failed: {err.read().decode(errors='replace')[:300]}") from err
-    except OSError as err:
+        link.request("POST", "/", json.dumps(query))
+        reply = cast(Json, json.load(link.getresponse()))
+    except (OSError, http.client.HTTPException, ValueError) as err:
         raise DotError(f"search failed: {err}") from err
-
-
-def stop_idle(source: Source, seconds: float) -> None:
-    """End a server that answered nothing for ``seconds``: it holds about a gigabyte."""
-    record = running(source)
-    if record and time.time() - _record(source).stat().st_mtime >= seconds:
-        os.kill(record["pid"], signal.SIGTERM)
-        _record(source).unlink()
+    finally:
+        link.close()
+    if "error" in reply:
+        raise DotError(f"search failed: {reply['error'][:300]}")
+    return cast(list[Json], reply["results"])

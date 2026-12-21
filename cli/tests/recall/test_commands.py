@@ -1,9 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
-import signal
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -11,22 +8,13 @@ import pytest
 import yaml
 
 from dotcli.main import cli, run
-from dotcli.recall import config
+from dotcli.recall import config, export
 from dotcli.recall.config import Source
 from tests.conftest import system_path
-from tests.engine.fakes import FakeBin
 from tests.git_fixtures import git, make_clone, write_gitconfig
-from tests.recall import fake_qmd
 from tests.recall.conftest import Configure
 
 pytestmark = pytest.mark.usefixtures("qmd_folder")
-
-
-@pytest.fixture
-def qmd_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    yield fake_qmd.install(FakeBin(tmp_path, monkeypatch), tmp_path / "qmd")
-    for record in (Path.home() / ".local/share/dotfiles/recall").glob("*/server.json"):
-        os.kill(json.loads(record.read_text())["pid"], signal.SIGKILL)
 
 
 def index(folder: Path, source: Source, secret: str) -> None:
@@ -35,7 +23,7 @@ def index(folder: Path, source: Source, secret: str) -> None:
     path = source.corpus / "talks/claude-x/000.md"
     path.parent.mkdir(parents=True)
     path.write_text(f"---\n---\n# chat\n\n**You:** {secret}\n")
-    hit = {"file": "qmd://talks/claude-x/000.md", "title": "chat", "line": 5, "metadata": meta}
+    hit = {"file": "talks/claude-x/000.md", "title": "chat", "line": 5, "metadata": meta}
     snippet = f"@@ -4,2 @@ (3 before, 0 after)\n4: \n5: **You:** {secret}"
     (folder / f"{source.name}.json").write_text(json.dumps([{**hit, "snippet": snippet}]))
     ticket: dict[str, Any] = {
@@ -43,6 +31,7 @@ def index(folder: Path, source: Source, secret: str) -> None:
         "kind": "issue",
         "state": "open",
         "date": "2026-01-01",
+        "created": "2026-01-01T00:00:00Z",
         "milestone": None,
         "path": "tickets/0001/000.md",
         "closes": [],
@@ -173,3 +162,37 @@ def test_where_names_recall_only_where_it_can_answer(
     git("init", "-q", other)
     monkeypatch.chdir(other)
     assert "ecall" not in where()
+
+
+def test_one_projects_failure_does_not_stop_the_others_refresh(
+    configure: Configure, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    configure("gadget")
+    configure("widget")
+    tried: list[str] = []
+
+    def refresh(source: Source) -> export.Done:
+        tried.append(source.name)
+        if source.name == "gadget":
+            raise ValueError("details.json is cut short")
+        return export.Done(0, 0, 0, 0)
+
+    monkeypatch.setattr(export, "refresh", refresh)
+    assert run(cli, ["recall", "refresh", "--all"]) == 1
+    assert tried == ["gadget", "widget"]
+    assert "gadget: details.json is cut short" in capsys.readouterr().err
+
+
+def test_a_full_list_says_how_to_see_more(
+    configure: Configure,
+    qmd_folder: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = configure()
+    index(qmd_folder, source, "alpha")
+    monkeypatch.chdir(source.checkout)
+    assert run(cli, ["recall", "search", "-n", "1", "x"]) == 0
+    assert "-n 5" in capsys.readouterr().out
+    assert run(cli, ["recall", "search", "-n", "2", "x"]) == 0
+    assert "-n" not in capsys.readouterr().out

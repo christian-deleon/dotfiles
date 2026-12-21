@@ -3,7 +3,7 @@
 # Its own prefix rather than `npm install -g`: with node from mise the global prefix
 # belongs to one node version and is lost with it.
 #
-# Pinned because dot recall reads QMD's HTTP API and its embed output. To upgrade, change
+# Pinned because dot recall uses QMD's library and reads its embed output. To upgrade, change
 # the version, run this with --force, and check `dot recall refresh` and a search.
 set -eo pipefail
 

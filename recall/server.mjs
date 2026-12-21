@@ -1,0 +1,56 @@
+// Searches one project's QMD index over a Unix socket, for cli/src/dotcli/recall/qmd.py.
+// It stays up between searches so the embedding model stays loaded, and ends itself when idle.
+//
+// QMD has a server too, but that one returns at most 20 matches however many are asked for.
+//
+// Usage: node server.mjs <qmd package> <index.sqlite> <index.yml> <socket>
+// POST {text, limit, collections, filter} answers {results}, best first.
+import { rmSync } from "node:fs";
+import { createServer } from "node:http";
+import { connect } from "node:net";
+import { join } from "node:path";
+import { text as read } from "node:stream/consumers";
+import { pathToFileURL } from "node:url";
+
+const IDLE_MS = 30 * 60 * 1000;
+const SNIPPET_CHARS = 300;
+
+const [qmd, dbPath, configPath, socket] = process.argv.slice(2);
+const { createStore, extractSnippet } = await import(pathToFileURL(join(qmd, "dist/index.js")));
+const store = await createStore({ dbPath, configPath });
+
+async function search({ text, limit, collections, filter }) {
+  const found = await store.searchVector(text, { limit, collection: collections, filter });
+  return found.map((hit) => {
+    const { line, snippet } = extractSnippet(hit.body, text, SNIPPET_CHARS, hit.chunkPos);
+    return { file: hit.displayPath, title: hit.title, metadata: hit.metadata, line, snippet };
+  });
+}
+
+const idle = setTimeout(() => process.exit(0), IDLE_MS);
+
+const server = createServer(async (request, response) => {
+  idle.refresh();
+  let status = 200;
+  let answer;
+  try {
+    answer = { results: await search(JSON.parse(await read(request))) };
+  } catch (error) {
+    status = 500;
+    answer = { error: String(error?.message ?? error) };
+  }
+  response.writeHead(status, { "Content-Type": "application/json" });
+  response.end(JSON.stringify(answer));
+});
+
+// A killed server leaves its socket file behind; a live one means another start won.
+server.once("error", (error) => {
+  if (error.code !== "EADDRINUSE") throw error;
+  connect(socket)
+    .once("connect", () => process.exit(0))
+    .once("error", () => {
+      rmSync(socket, { force: true });
+      server.listen(socket);
+    });
+});
+server.listen(socket);

@@ -27,7 +27,7 @@ class Sources:
         monkeypatch.setattr(repo, "commits", self._writes("commits/a"))
         monkeypatch.setattr(repo, "files", self._writes("docs/a"))
         monkeypatch.setattr(talks, "export", self._writes("talks/x/000"))
-        for step in ("update", "embed", "stop_idle"):
+        for step in ("require", "update", "embed"):
             monkeypatch.setattr(qmd, step, self._step(step))
 
     @staticmethod
@@ -87,7 +87,7 @@ def test_refresh_exports_indexes_and_records_the_links(source: Source, sources: 
     assert links["entries"]["commits/a.md"] == ["widget#1"]
     newest = links["tickets"]["widget#1"]["mentions"]
     assert {m["path"] for m in newest} >= {"commits/a.md", "talks/x/000.md"}
-    assert sources.steps == ["update", "embed", "stop_idle"]
+    assert sources.steps == ["require", "update", "embed"]
     assert export.refreshed(source) is not None
     assert not (source.data / "new").exists()
 
@@ -118,6 +118,31 @@ def test_an_export_that_lost_a_whole_kind_is_refused(source: Source, sources: So
     with pytest.raises(DotError, match="tickets"):
         export.refresh(source)
     assert files(source) == before
+
+
+def test_a_conversation_the_harness_deleted_still_counts_as_a_mention(
+    source: Source, sources: Sources, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    export.refresh(source)
+    monkeypatch.setattr(talks, "export", lambda source, out: None)  # type: ignore[misc]
+    for _ in range(2):
+        export.refresh(source)
+        links = json.loads(source.links.read_text())
+        assert links["entries"]["talks/x/000.md"] == ["widget#1"]
+        mentions = links["tickets"]["widget#1"]["mentions"]
+        assert [m["title"] for m in mentions if m["path"] == "talks/x/000.md"] == ["t"]
+
+
+def test_without_qmd_nothing_is_read(
+    source: Source, sources: Sources, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def missing() -> str:
+        raise DotError("not installed")
+
+    monkeypatch.setattr(qmd, "require", missing)
+    with pytest.raises(DotError, match="not installed"):
+        export.refresh(source)
+    assert not sources.cached
 
 
 def test_the_export_is_private(source: Source, sources: Sources) -> None:

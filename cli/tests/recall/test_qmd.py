@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import os
 import signal
-from collections.abc import Iterator
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -10,17 +11,27 @@ import yaml
 
 from dotcli.core.errors import DotError
 from dotcli.recall import qmd
-from tests.engine.fakes import FakeBin
-from tests.recall import fake_qmd
+from dotcli.recall.config import Source
 from tests.recall.conftest import Configure
+
+ANY = {"text": "x", "limit": 5}
 
 
 @pytest.fixture
-def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+def folder(qmd_folder: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(qmd, "GRACE", 0.2)
-    yield fake_qmd.install(FakeBin(tmp_path, monkeypatch), tmp_path / "qmd")
-    for source in (Path.home() / ".local/share/dotfiles/recall").glob("*/server.json"):
-        os.kill(yaml.safe_load(source.read_text())["pid"], signal.SIGKILL)
+    return qmd_folder
+
+
+def started(folder: Path) -> list[int]:
+    return [int(pid) for pid in (folder / "pids").read_text().split()]
+
+
+def wait_until(happened: Callable[[], bool]) -> None:
+    deadline = time.monotonic() + 5
+    while not happened():
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
 
 
 def test_the_index_config_names_only_the_projects_own_folders(
@@ -60,26 +71,59 @@ def test_embed_reports_a_run_that_embedded_nothing(
 
 def test_each_project_is_answered_by_its_own_server(configure: Configure, folder: Path) -> None:
     widget, gadget = configure("widget"), configure("gadget")
-    (folder / "widget.json").write_text('[{"file": "qmd://tickets/w.md"}]')
-    (folder / "gadget.json").write_text('[{"file": "qmd://tickets/g.md"}]')
-    assert qmd.ask(widget, {})[0]["file"] == "qmd://tickets/w.md"
-    assert qmd.ask(gadget, {})[0]["file"] == "qmd://tickets/g.md"
-    os.kill(yaml.safe_load((widget.data / "server.json").read_text())["pid"], signal.SIGKILL)
-    # A stale record that names another project's live server must not be believed.
-    (widget.data / "server.json").write_text((gadget.data / "server.json").read_text())
-    assert qmd.ask(widget, {})[0]["file"] == "qmd://tickets/w.md"
+    (folder / "widget.json").write_text('[{"file": "tickets/w.md"}]')
+    (folder / "gadget.json").write_text('[{"file": "tickets/g.md"}]')
+    for _ in range(2):
+        assert qmd.ask(widget, ANY)[0]["file"] == "tickets/w.md"
+        assert qmd.ask(gadget, ANY)[0]["file"] == "tickets/g.md"
+    assert len(started(folder)) == 2, "each server is kept for the next search"
 
 
-def test_the_server_is_reused_and_stopped_once_idle(configure: Configure, folder: Path) -> None:
+def test_a_server_that_died_is_replaced(configure: Configure, folder: Path) -> None:
     source = configure()
-    qmd.ask(source, {})
-    record = (source.data / "server.json").read_text()
-    qmd.ask(source, {})
-    assert (source.data / "server.json").read_text() == record
-    qmd.stop_idle(source, 60)
-    assert qmd.running(source)
-    qmd.stop_idle(source, 0)
-    assert not qmd.running(source)
+    qmd.ask(source, ANY)
+    os.kill(started(folder)[0], signal.SIGKILL)
+    wait_until(lambda: not qmd.answers(source))
+    assert qmd.ask(source, ANY) == []
+    assert len(started(folder)) == 2
+
+
+def test_a_search_cut_off_while_the_server_starts_leaves_it_to_the_next_one(
+    configure: Configure, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = configure()
+
+    def interrupted(seconds: float) -> None:
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(qmd.time, "sleep", interrupted)
+        with pytest.raises(KeyboardInterrupt):
+            qmd.ask(source, ANY)
+    wait_until(lambda: qmd.answers(source))
+    assert qmd.ask(source, ANY) == []
+    assert len(started(folder)) == 1
+
+
+def test_a_server_that_exits_at_once_is_reported(configure: Configure, folder: Path) -> None:
+    (folder / "server.py").write_text("raise SystemExit('no such module')")
+    with pytest.raises(DotError, match="did not start"):
+        qmd.ask(configure(), ANY)
+
+
+def test_an_index_path_from_the_shell_does_not_reach_qmd(
+    configure: Configure, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("INDEX_PATH", "/tmp/shared.sqlite")
+    (folder / "embed").write_text(f'echo "Done!"; printf %s "$INDEX_PATH" > "{folder}/seen"')
+    qmd.embed(configure_ready(configure))
+    assert (folder / "seen").read_text() == ""
+
+
+def configure_ready(configure: Configure) -> Source:
+    source = configure()
+    qmd.update(source)
+    return source
 
 
 def test_without_qmd_the_message_says_so(
@@ -87,4 +131,4 @@ def test_without_qmd_the_message_says_so(
 ) -> None:
     monkeypatch.setenv("PATH", str(tmp_path))
     with pytest.raises(DotError, match="not installed on this machine"):
-        qmd.ask(configure(), {})
+        qmd.ask(configure(), ANY)

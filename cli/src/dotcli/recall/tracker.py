@@ -171,6 +171,7 @@ def export(on: Forge, repo: str, out: Export, cache: Mapping[str, Json]) -> dict
             "kind": kind,
             "state": state,
             "date": item["created_at"][:10],
+            "created": item["created_at"],
             "milestone": milestone,
             "path": f"{folder}/000.md",
             "closes": list(dict.fromkeys(closes)),
