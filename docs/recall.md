@@ -1,0 +1,50 @@
+# Recall
+
+`dot recall` searches what a project has written down, by meaning: issues and merge requests with their comments and reviews, the conversations held in its folders with Claude Code, Grok, OpenCode and Antigravity, commits, docs, agent notes and code. Options are in `dot recall <command> --help`; this page covers what help does not.
+
+```bash
+dot recall search "why did we stop caching sessions"   # best entry per ticket, conversation, commit, doc
+dot recall search -c code "where retries are capped"   # code only when asked for
+dot recall search --mine --since 2026-01-01 "naming"   # only what you typed
+dot recall issue 42                                    # what it links to, what came later, what came before
+dot recall status                                      # what is indexed, and how old it is
+```
+
+It runs only on profiles with the `recall` item, today `omarchy-personal`: the embedding model wants a graphics card, and the background refresh is a systemd timer. Elsewhere the command says it is not installed, and agents are not told about it.
+
+## Covering a project
+
+Run `dot recall init` in it, then `dot recall refresh`. The first refresh embeds everything: about a minute for a small project, a quarter of an hour for one with thousands of commits and conversations.
+
+`init` writes `agent-files/projects/<name>/recall.yaml` and commits it there, unpushed:
+
+```yaml
+checkout: ~/code/widget                # origin's default branch there gives commits, docs and code
+repos: [acme/widget, acme/widget-db]   # trackers on origin's forge; a bare #12 is the first one's
+folders: [~/old/widget]                # other folders its conversations were held in
+```
+
+Origin has to be on Gitea (read with `gt`) or GitHub (`gh`), logged in.
+
+## Projects stay apart
+
+Every project has its own export, index and search server, and the current folder picks the project; outside all of them a search stops with an error. `-p <name>` is the only way to ask another one. A conversation belongs to the project whose folder it was held in, whatever it was about.
+
+## How it stays current
+
+`dot-recall.timer` refreshes every project half-hourly. A refresh writes a new export beside the live one, moves over only what differs, and embeds that. If any source fails (a forge out of reach, say) nothing changes and the next run catches up; a search warns when the index is over a day old.
+
+- **Commits and code** are as new as the checkout's last `git fetch`. The refresh never fetches: over SSH that could raise a 1Password prompt in the background.
+- **Conversations are never removed**, so they outlive the harnesses' own clean-up of old transcripts. The export is the only copy then: it is in `~/.local/share/dotfiles/recall/<name>/`, readable only by you.
+- **Secrets** that look like keys, tokens or passwords are replaced with `[REDACTED]`. That goes by pattern, so treat the folder as private all the same.
+- **Left out:** tool calls and their output, subagents, commit-message sessions, lock files and fixtures.
+
+The search server starts with the first search and a refresh stops it after half an hour without one.
+
+## Reading the results
+
+A search always returns its closest matches, relevant or not; the score cannot tell. Open the entry before relying on it. In `dot recall issue`, links and blockers are facts from the tracker, while later and earlier work is found by likeness. Milestones that a later ticket belongs to are listed with everything open in them, because the ticket that undoes your work may share no words with it.
+
+## Agents
+
+`dot project where`, which Claude Code and Grok get at session start, says when recall is on. The `tools` rule then has agents brief a ticket before planning it, and `/next-issue` leads with what could change, replace or conflict with it. In a sandbox recall is not available.
