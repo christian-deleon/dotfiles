@@ -13,7 +13,6 @@ scope, so a glance at an issue list shows the kind of each label.
 |---|---|---|---|
 | `type/` | `bug`, `feature`, `docs`, `chore` | yes | `#1f6feb` |
 | `priority/` | `critical`, `high`, `medium`, `low` | yes | `#b60205`, `#d93f0b`, `#fbca04`, `#c2e0c6` |
-| `status/` | `needs-info`, `blocked` | yes | `#8250df` |
 | `area/` | the project's own, see below | no | `#0e8a16` |
 
 Each label gets a one-line description of when to use it.
@@ -21,6 +20,12 @@ Each label gets a one-line description of when to use it.
 Exclusive means an issue carries at most one label of that scope. Gitea enforces
 it (the `exclusive` flag on a scoped label); GitHub and GitLab do not, so it is
 only a convention there.
+
+There is no `status/` scope. Resolved means the issue is closed. Waiting on
+another issue is a native `blocked_by` link, which leaves the queue when that
+issue closes. A status label is a second copy of one of those facts, and it
+stays after the fact changes, so a later session skips work that is ready or
+treats landed work as still open.
 
 **Area labels** are what is unique to the project: the parts an issue gets filed
 against, such as its services, packages, deploy targets or subsystems. Take them
@@ -37,6 +42,7 @@ row of the draft:
 | Already matches the scheme | keep |
 | Same meaning, other name (`bug`, `enhancement`, `P1`, `priority: high`, `frontend`) | rename to the scheme's name. Renaming edits the label in place, so its issues keep it. Never delete and recreate. |
 | Two existing labels with one meaning (`bug` and `defect`) | ask which one to rename; the other stays until the user decides |
+| A `status/` label | offer to delete, even when issues still carry it. Do not rename it into the scheme. |
 | A label the scheme has no place for | keep, and say so |
 | Unused (no issues) and covered by the scheme | offer to delete, as its own row the user ticks |
 | A scheme label the forge lacks | create |

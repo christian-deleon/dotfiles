@@ -64,6 +64,10 @@ Always run this check so parallel windows never step on each other:
 1. **Blocked:** skip any issue blocked by an open issue via native forge
    dependency links (`blockedBy` on `gh`, `issue_read` `get_blocked_by` on
    `gitea` MCP, GitLab links) or explicit blocker references in its text.
+   Do not skip, hide, or deprioritize an issue because of a `status/` label.
+   That label goes stale, and a later session then overlooks work that is
+   already unblocked or already done. Open or closed, plus the code check in
+   step 5, is what says the work is finished.
 2. **Taken in another session or branch:**
    - Run `dot wt ls --json` (when `dot` is available) and inspect every other
      worktree, idle ones included. An issue is taken when another worktree's

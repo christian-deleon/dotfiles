@@ -48,7 +48,8 @@ generic example when one helps.
   `.gitlab/issue_templates/`): follow a fitting repo template when one exists.
 - **Labels:** list existing labels with descriptions ([forges.md](forges.md)).
   Use only labels that clearly fit (`type/`, `area/`, `priority/` where scoped).
-  Never create labels.
+  Never create labels, and never apply a `status/` label. Resolved is closed;
+  a wait on another issue is a native `blocked_by` link.
 - **Milestones:** when filing multiple related issues or working in a repo with
   active milestones, list open milestones so you match existing ones before
   proposing new ones.

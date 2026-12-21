@@ -78,6 +78,8 @@ Evaluate every issue in scope against the codebase and its sibling issues:
    - Do titles follow plain sentence-case conventions without `feat:` or
      `component:` prefixes ([../capture-issue/templates.md](../capture-issue/templates.md))?
    - Are `type/` and `area/` labels applied where clear?
+   - Propose deleting any `status/` label, even when issues still carry it.
+     Do not rename it or file a replacement.
    - Are priorities coherent relative to each other (severity, goal fit, and the
      rule that an issue blocking another carries at least the blocked issue's
      priority)?
