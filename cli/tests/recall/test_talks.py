@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -49,10 +50,13 @@ def claude(cwd: Path, sid: str, items: list[dict[str, Any]]) -> Path:
     return path
 
 
-def entries(out: Export) -> dict[str, str]:
+def entries(out: Export) -> dict[str, list[str]]:
+    """The entries of each conversation, by day."""
     return {
-        str(p.relative_to(out.root / "talks")): p.read_text()
-        for p in sorted((out.root / "talks").rglob("*.md"))
+        str(folder.relative_to(out.root / "talks")): [
+            p.read_text() for p in sorted(folder.glob("*.md"))
+        ]
+        for folder in sorted((out.root / "talks").glob("*"))
     }
 
 
@@ -78,15 +82,14 @@ def test_claude_becomes_one_entry_per_prompt_with_its_answers(source: Source, ou
     )
     talks.export(source, out)
     found = entries(out)
-    assert list(found) == ["claude-s1/000.md", "claude-s1/002.md"]
-    first = found["claude-s1/000.md"]
+    first, last = found["claude-s1"]
     assert "**You:** Please work out" in first
     assert "**Agent:** The seal is worn." in first
     assert "ignore me" not in first
     assert "Side work" not in first
     assert 'date: "2026-03-01"' in first
     assert 'ticket: "widget#42"' in first
-    assert 'date: "2026-03-04"' in found["claude-s1/002.md"]
+    assert 'date: "2026-03-04"' in last
 
 
 def test_another_projects_conversations_stay_out(source: Source, out: Export) -> None:
@@ -112,10 +115,10 @@ def test_who_spoke_is_told_apart(source: Source, out: Export) -> None:
     )
     talks.export(source, out)
     found = entries(out)
-    assert "**Automated:**" in found["claude-s3/000.md"]
-    assert 'by: "agent"' in found["claude-s3/000.md"]
-    assert "**Summary:**" in found["claude-s3/001.md"]
-    assert 'by: "you"' in found["claude-s3/002.md"]
+    by_speaker = {re.findall(r"\*\*(\w+):", text)[0]: text for text in found["claude-s3"]}
+    assert set(by_speaker) == {"Automated", "Summary", "You"}
+    assert 'by: "agent"' in by_speaker["Automated"]
+    assert 'by: "you"' in by_speaker["You"]
 
 
 def test_sessions_that_only_write_a_commit_message_are_dropped(source: Source, out: Export) -> None:
@@ -127,36 +130,63 @@ def test_sessions_that_only_write_a_commit_message_are_dropped(source: Source, o
     assert not out.counts["talks"]
 
 
-def test_grok_prompts_take_their_dates_from_the_update_log(source: Source, out: Export) -> None:
-    folder = Path.home() / ".grok/sessions" / quote(str(source.checkout), safe="") / "g1"
+def grok(source: Source, name: str, chat: list[dict[str, Any]]) -> Path:
+    folder = Path.home() / ".grok/sessions" / quote(str(source.checkout), safe="") / name
+    write_lines(folder / "chat_history.jsonl", chat)
+    summary = {"created_at": "2026-03-01T12:00:00Z", "generated_title": "Pump leak"}
+    (folder / "summary.json").write_text(json.dumps(summary))
+    return folder
+
+
+def test_grok_is_read_from_the_log_that_compaction_leaves_whole(
+    source: Source, out: Export
+) -> None:
     second = "And the second question, which came days later, is about the valve itself."
-    write_lines(
-        folder / "chat_history.jsonl",
-        [
-            {"type": "system", "content": "You are Grok"},
-            {"type": "user", "content": f"<user_query>{LONG}</user_query>"},
-            {"type": "assistant", "content": "Worn seal."},
-            {"type": "user", "content": "hidden", "synthetic_reason": "x"},
-            {"type": "user", "content": f"<user_query>{second}</user_query>"},
-        ],
-    )
-    chunk = {"sessionUpdate": "user_message_chunk"}
+    compacted = [
+        {"type": "system", "content": "You are Grok"},
+        {"type": "user", "content": "Summary of the conversation so far", "synthetic_reason": "x"},
+        {"type": "user", "content": f"<user_query>{second}</user_query>"},
+    ]
+    folder = grok(source, "g1", compacted)
+
+    def update(kind: str, text: str, at: int) -> dict[str, Any]:
+        content = {"sessionUpdate": kind, "content": {"type": "text", "text": text}}
+        return {"timestamp": at, "params": {"update": content}}
+
     write_lines(
         folder / "updates.jsonl",
         [
-            {"timestamp": 1772366400, "params": {"update": {**chunk, "content": {"text": LONG}}}},
-            {"timestamp": 1772798400, "params": {"update": {**chunk, "content": {"text": second}}}},
+            update("user_message_chunk", LONG, 1772366400),
+            update("agent_thought_chunk", "hmm", 1772366400),
+            update("agent_message_chunk", "Worn seal.", 1772366401),
+            update("user_message_chunk", second, 1772798400),
         ],
     )
-    (folder / "summary.json").write_text(
-        json.dumps({"created_at": "2026-03-01T12:00:00Z", "generated_title": "Pump leak"})
+    talks.export(source, out)
+    first, last = entries(out)["grok-g1"]
+    assert "# Pump leak" in first
+    assert "**You:** Please work out" in first
+    assert "**Agent:** Worn seal." in first
+    assert 'date: "2026-03-01"' in first
+    assert 'date: "2026-03-06"' in last
+    assert "hmm" not in first
+
+
+def test_grok_sessions_without_that_log_are_read_from_the_chat(source: Source, out: Export) -> None:
+    grok(
+        source,
+        "g2",
+        [
+            {"type": "user", "content": f"<user_query>{LONG}</user_query>"},
+            {"type": "assistant", "content": "Worn seal."},
+            {"type": "user", "content": "hidden", "synthetic_reason": "x"},
+        ],
     )
     talks.export(source, out)
-    found = entries(out)
-    assert "# Pump leak" in found["grok-g1/000.md"]
-    assert 'date: "2026-03-01"' in found["grok-g1/000.md"]
-    assert 'date: "2026-03-06"' in found["grok-g1/001.md"]
-    assert "hidden" not in "".join(found.values())
+    [entry] = entries(out)["grok-g2"]
+    assert "**Agent:** Worn seal." in entry
+    assert 'date: "2026-03-01"' in entry
+    assert "hidden" not in entry
 
 
 def test_grok_subagents_are_dropped(source: Source, out: Export) -> None:
@@ -203,8 +233,8 @@ def test_opencode_reads_top_level_sessions_of_the_folder(source: Source, out: Ex
             )
     talks.export(source, out)
     found = entries(out)
-    assert list(found) == ["opencode-o1/000.md"]
-    assert "**Agent:** Worn seal." in found["opencode-o1/000.md"]
+    assert list(found) == ["opencode-o1"]
+    assert "**Agent:** Worn seal." in found["opencode-o1"][0]
 
 
 def test_antigravity_adds_the_plan_it_wrote(source: Source, out: Export) -> None:
@@ -214,7 +244,7 @@ def test_antigravity_adds_the_plan_it_wrote(source: Source, out: Export) -> None
     (home / "brain/a1").mkdir(parents=True)
     (home / "brain/a1/implementation_plan.md").write_text("Swap the seal")
     talks.export(source, out)
-    assert "**Agent:** Swap the seal" in entries(out)["antigravity-a1/000.md"]
+    assert "**Agent:** Swap the seal" in entries(out)["antigravity-a1"][0]
 
 
 def test_an_expired_sessions_prompts_are_kept_but_never_replace_its_transcript(
@@ -225,7 +255,7 @@ def test_an_expired_sessions_prompts_are_kept_but_never_replace_its_transcript(
     write_lines(history, [{**prompt, "sessionId": "gone"}, {**prompt, "sessionId": "exported"}])
     (source.corpus / "talks/claude-exported").mkdir(parents=True)
     talks.export(source, out)
-    assert list(entries(out)) == ["claude-gone/000.md"]
+    assert list(entries(out)) == ["claude-gone"]
 
 
 def test_an_unreadable_store_is_reported_and_the_others_still_read(
@@ -236,8 +266,57 @@ def test_an_unreadable_store_is_reported_and_the_others_still_read(
     path.write_text("not a database, and long enough that sqlite looks at its header" * 3)
     claude(source.checkout, "s5", [said("user", LONG, "2026-03-01", source.checkout)])
     talks.export(source, out)
-    assert list(entries(out)) == ["claude-s5/000.md"]
-    assert "OpenCode" in capsys.readouterr().err
+    assert list(entries(out)) == ["claude-s5"]
+    assert "opencode" in capsys.readouterr().err
+
+
+def test_one_unreadable_conversation_costs_only_itself(
+    source: Source, out: Export, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cwd = source.checkout
+    broken = said("user", LONG, "2026-03-01", cwd)
+    claude(cwd, "s6", [{**broken, "timestamp": "yesterday"}])
+    claude(cwd, "s7", [said("user", f"{LONG} \ud83d", "2026-03-01", cwd)])
+    talks.export(source, out)
+    assert list(entries(out)) == ["claude-s7"]
+    assert "s6" in capsys.readouterr().err
+
+
+def test_an_exchange_keeps_its_name_when_earlier_ones_are_gone(
+    source: Source, tmp_path: Path
+) -> None:
+    cwd = source.checkout
+    turns = [said("user", f"{n} {LONG}", f"2026-03-0{n}", cwd) for n in (1, 2, 3)]
+
+    def names(root: str) -> list[str]:
+        out = Export(tmp_path / root, source.repos)
+        talks.export(source, out)
+        return sorted(p.name for p in (out.root / "talks/claude-s8").iterdir())
+
+    path = claude(cwd, "s8", turns)
+    whole = names("whole")
+    write_lines(path, turns[1:])
+    assert names("cut") == whole[1:]
+
+
+def test_a_repeated_prompt_gets_an_entry_each_time(source: Source, out: Export) -> None:
+    cwd = source.checkout
+    claude(cwd, "s9", [said("user", LONG, "2026-03-01", cwd)] * 2)
+    talks.export(source, out)
+    assert len(entries(out)["claude-s9"]) == 2
+
+
+def test_a_nested_projects_conversations_are_only_its_own(
+    configure: Configure, source: Source, out: Export, tmp_path: Path
+) -> None:
+    inner = configure("inner", "checkout: ~/code/widget/inner\nrepos: [acme/inner]\n")
+    inner.checkout.mkdir()
+    claude(inner.checkout, "s10", [said("user", LONG, "2026-03-01", inner.checkout)])
+    talks.export(source, out)
+    assert not out.counts["talks"]
+    own = Export(tmp_path / "inner", inner.repos)
+    talks.export(inner, own)
+    assert list(entries(own)) == ["claude-s10"]
 
 
 def test_agent_memory_becomes_notes(source: Source, out: Export) -> None:

@@ -18,7 +18,8 @@ def test_refs_reads_links_and_numbers_in_the_texts_own_repo(export: Export) -> N
         "See #12, widget-db#7 and acme/widget#3. "
         "https://git.example.com/acme/widget-db/issues/9#comment-1 "
         "https://github.com/acme/widget/pull/14 "
-        "not a&#39; or color/#99 or other/thing#5"
+        "not a&#39; or color/#99 or other/thing#5 or my-widget#6 "
+        "or https://git.example.com/notacme/widget/issues/8"
     )
     found = export.refs(text, "widget-db")
     assert set(found) == {
@@ -77,10 +78,17 @@ def test_merge_copies_differences_and_drops_what_is_gone(tmp_path: Path) -> None
     assert (live / "c/x").stat().st_mtime_ns == untouched
 
 
-def test_merge_keeps_conversations_whose_transcript_is_gone(tmp_path: Path) -> None:
-    live = _tree(tmp_path / "live", {"talks/old/000.md": "a", "talks/now/000.md": "b"})
-    _tree(live, {"talks/now/001.md": "shrunk away"})
-    new = _tree(tmp_path / "new", {"talks/now/000.md": "b"})
-    assert merge(new, live) == (0, 0, 1)
-    assert (live / "talks/old/000.md").exists()
-    assert not (live / "talks/now/001.md").exists()
+def test_merge_keeps_what_a_harness_let_go_of(tmp_path: Path) -> None:
+    live = _tree(tmp_path / "live", {"talks/old/a.md": "a", "talks/now/b.md": "compacted away"})
+    new = _tree(tmp_path / "new", {"talks/now/c.md": "c"})
+    assert merge(new, live) == (1, 0, 0)
+    assert (live / "talks/old/a.md").exists()
+    assert (live / "talks/now/b.md").exists()
+
+
+def test_merge_lets_a_file_become_a_folder_and_back(tmp_path: Path) -> None:
+    live = _tree(tmp_path / "live", {"code/Dockerfile": "1", "code/make/a.sh": "2"})
+    new = _tree(tmp_path / "new", {"code/Dockerfile/a.sh": "1", "code/make": "2"})
+    assert merge(new, live) == (2, 0, 2)
+    assert (live / "code/Dockerfile/a.sh").is_file()
+    assert (live / "code/make").is_file()

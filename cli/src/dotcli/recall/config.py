@@ -10,6 +10,7 @@ name projects another machine never indexes.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -75,6 +76,16 @@ def _strings(value: object, key: str, file: Path) -> list[str]:
     raise DotError(f"{file}: {key} must be a list of strings")
 
 
+def _folder(name: str, file: Path) -> Path:
+    try:
+        path = Path(name).expanduser()
+    except RuntimeError:  # no such user
+        path = Path()
+    if not path.is_absolute() or path == Path("/"):
+        raise DotError(f"{file}: {name!r} must be a full path or start with ~/")
+    return path
+
+
 def load(name: str) -> Source:
     file = file_of(name)
     try:
@@ -97,7 +108,7 @@ def load(name: str) -> Source:
     if len({repo.rpartition("/")[2] for repo in repos}) != len(repos):
         raise DotError(f"{file}: two repos have the same name")
     folders = [checkout, *_strings(data.get("folders", []), "folders", file)]
-    expanded = tuple(dict.fromkeys(Path(f).expanduser() for f in folders))
+    expanded = tuple(dict.fromkeys(_folder(f, file) for f in folders))
     return Source(name, expanded[0], tuple(repos), expanded)
 
 
@@ -115,6 +126,17 @@ def every() -> list[Source]:
     return found
 
 
+def owns(source: Source) -> Callable[[str | Path], bool]:
+    """Tells the project's folders from those of a project nested in it."""
+    others = every()
+
+    def mine(folder: str | Path) -> bool:
+        depth = source.depth(folder)
+        return depth > 0 and all(other.depth(folder) <= depth for other in others)
+
+    return mine
+
+
 def _holding(folder: Path) -> Source | None:
     best = max(every(), key=lambda s: s.depth(folder), default=None)
     return best if best and best.covers(folder) else None
@@ -122,8 +144,10 @@ def _holding(folder: Path) -> Source | None:
 
 def ready(folder: Path) -> bool:
     """Whether a search from ``folder`` can be answered on this machine."""
+    if proc.which("qmd") is None:
+        return False
     source = _holding(folder)
-    return source is not None and source.links.exists() and proc.which("qmd") is not None
+    return source is not None and source.links.exists()
 
 
 def here(name: str | None, folder: Path) -> Source:

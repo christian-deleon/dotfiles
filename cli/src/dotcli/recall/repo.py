@@ -30,8 +30,10 @@ def _branch(checkout: Path) -> str:
     if not name:
         raise DotError(f"{checkout} has no default branch")
     remote = f"refs/remotes/origin/{name}"
-    known = proc.ok(["git", "-C", checkout, "rev-parse", "--verify", "--quiet", remote])
-    return remote if known else f"refs/heads/{name}"
+    for ref in (remote, f"refs/heads/{name}"):
+        if proc.ok(["git", "-C", checkout, "rev-parse", "--verify", "--quiet", ref]):
+            return ref
+    raise DotError(f"{checkout} has no branch {name} (git remote set-head origin --auto)")
 
 
 def commits(checkout: Path, out: Export) -> None:

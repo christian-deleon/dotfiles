@@ -46,6 +46,7 @@ class Export:
         self.main = short(repos[0])
         self.counts: Counter[str] = Counter()
         self.tickets: dict[str, dict[str, Any]] = {}
+        self.written: set[str] = set()
         self.points: dict[str, list[str]] = {}
         """Entry path to the tickets it names."""
         self.seen: defaultdict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -55,8 +56,8 @@ class Export:
         names = "|".join(re.escape(short(r)) for r in sorted(repos, key=len, reverse=True))
         full = "|".join(re.escape(r) for r in sorted(repos, key=len, reverse=True))
         owners = "|".join(re.escape(r.partition("/")[0]) for r in repos)
-        self._url = re.compile(rf"(?:{full})/(?:issues|pulls?)/\d+")
-        self._number = re.compile(rf"(?<![\w&/#])(?:(?:{owners})/)?({names})?#(\d{{1,5}})\b")
+        self._url = re.compile(rf"(?<![\w.-])(?:{full})/(?:issues|pulls?)/\d+")
+        self._number = re.compile(rf"(?<![\w&/#.-])(?:(?:{owners})/)?({names})?#(\d{{1,5}})\b")
 
     def refs(self, text: str, repo: str) -> list[str]:
         """The tickets ``text`` names, in order; a bare ``#12`` is ``repo``'s."""
@@ -83,10 +84,13 @@ class Export:
         fields = "\n".join(f"    {k}: {json.dumps(v)}" for k, v in meta.items() if v)
         file = self.root / name
         file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(f"---\nqmd:\n  metadata:\n{fields}\n---\n# {title}\n\n{body}\n")
+        entry = f"---\nqmd:\n  metadata:\n{fields}\n---\n# {title}\n\n{body}\n"
+        # A transcript can hold half of a surrogate pair, which UTF-8 has no form for.
+        file.write_bytes(entry.encode(errors="replace"))
         with self._lock:
             self.counts[path.partition("/")[0]] += 1
             self.counts["redacted"] += redacted
+            self.written.add(name)
             if links:
                 self.points[name] = links
             for ticket in links:
@@ -101,11 +105,18 @@ def _files(root: Path) -> set[str]:
 
 def merge(new: Path, live: Path) -> tuple[int, int, int]:
     """Move what differs in ``new`` into ``live`` and delete what is gone from it; the
-    numbers added, changed and removed. A conversation ``new`` has nothing of stays: its
-    harness deleted the transcript."""
+    numbers added, changed and removed. Conversations are never deleted: harnesses compact
+    and expire their transcripts, and then this is the only copy."""
     fresh, old = _files(new), _files(live)
-    held = {p.rpartition("/")[0] for p in fresh if p.startswith("talks/")}
-    added = changed = removed = 0
+    gone = {path for path in old - fresh if not path.startswith("talks/")}
+    # First, so that a file can become a folder and a folder a file.
+    for path in gone:
+        (live / path).unlink()
+        for folder in (live / path).parents:
+            if folder == live or any(folder.iterdir()):
+                break
+            folder.rmdir()
+    added = changed = 0
     for path in fresh:
         source, dest = new / path, live / path
         if path in old:
@@ -116,9 +127,4 @@ def merge(new: Path, live: Path) -> tuple[int, int, int]:
             added += 1
             dest.parent.mkdir(parents=True, exist_ok=True)
         source.replace(dest)
-    for path in old - fresh:
-        if path.startswith("talks/") and path.rpartition("/")[0] not in held:
-            continue
-        (live / path).unlink()
-        removed += 1
-    return added, changed, removed
+    return added, changed, len(gone)

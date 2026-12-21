@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from dotcli.core.errors import DotError
 from dotcli.recall import repo
 from dotcli.recall.entries import Export
 from tests.git_fixtures import git, make_clone, write_gitconfig
@@ -71,3 +72,10 @@ def test_commits_become_entries_but_bare_merges_do_not(clone: Path, export: Expo
     assert "Closes #3" in pump
     assert "src/pump.py" in pump
     assert not any("Merge branch" in t for t in texts)
+
+
+def test_a_default_branch_that_is_gone_is_reported(clone: Path, export: Export) -> None:
+    git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/renamed", cwd=clone)
+    for read in (repo.commits, repo.files):
+        with pytest.raises(DotError, match="renamed"):
+            read(clone, export)

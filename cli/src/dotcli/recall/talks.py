@@ -4,25 +4,32 @@ output, subagents and the harnesses' own injected text are left out."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sqlite3
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import unquote
 
 from dotcli.ai import history
 from dotcli.core import ui
-from dotcli.recall.config import Source
+from dotcli.recall.config import Source, owns
 from dotcli.recall.entries import Export
 
 type Json = dict[str, Any]
 type Turn = tuple[str, str, str | None]
 """Who spoke, what they said, and the day."""
+type Mine = Callable[[str | Path], bool]
+"""Whether a folder is the project's."""
+type Found = tuple[str, Callable[[], Talk | None]]
+"""A conversation's session, and what reads it: None when it is not the project's or not a
+conversation. Read apart from being found, so that a broken one costs only itself."""
 
 _INJECTED = re.compile(
     r"<(rules|diff|diffstat|always_applied_workspace_rules|agent_skills|system-reminder"
@@ -40,6 +47,7 @@ _AUTOMATED = re.compile(
     r"|## Task\b|Caveat: The messages below|\[Request interrupted)"
 )
 _CONTINUED = "This session is being continued"
+_UNREADABLE = (OSError, sqlite3.Error, ValueError, KeyError, TypeError, AttributeError)
 _SHORT_EXCHANGE = 150
 _SHORT_PROMPT = 40
 
@@ -90,6 +98,10 @@ def _exchanges(turns: Iterable[Turn]) -> list[_Exchange]:
     return found
 
 
+def _folder(harness: str, session: str) -> str:
+    return f"{harness}-{session[:36]}"
+
+
 def _write(talk: Talk, out: Export) -> None:
     if any(_COMMIT_BOT.search(text) for _, text, _ in talk.turns[:3]):
         return
@@ -98,18 +110,27 @@ def _write(talk: Talk, out: Export) -> None:
     opening = next((t for who, t in said if who == "You" and len(t) > 15), None)
     title = (talk.title or opening or (said[0][1] if said else ""))[:90]
     issue = re.search(r"/(\d+)-", talk.branch or "")
-    for index, exchange in enumerate(found):
+    names: Counter[str] = Counter()
+    for exchange in found:
         if not exchange.worth_keeping:
             continue
+        day = exchange.day or talk.turns[0][2]
+        # Not numbered: a compacted transcript starts later, and its first exchange would
+        # overwrite the conversation's real first one.
+        start = hashlib.sha256(exchange.turns[0][1].encode(errors="replace")).hexdigest()[:10]
+        name = f"{day or 'undated'}-{start}"
+        names[name] += 1
+        if names[name] > 1:
+            name = f"{name}-{names[name]}"
         meta = {
             "kind": "conversation",
             "harness": talk.harness,
-            "date": exchange.day or talk.turns[0][2],
+            "date": day,
             "by": "you" if exchange.yours else "agent",
             "ticket": f"{out.main}#{int(issue[1])}" if issue else None,
         }
         text = "\n\n".join(f"**{who}:** {text}" for who, text in exchange.turns)
-        out.write(f"talks/{talk.harness}-{talk.session[:36]}/{index:03d}", meta, title, text)
+        out.write(f"talks/{_folder(talk.harness, talk.session)}/{name}", meta, title, text)
 
 
 def _lines(path: Path) -> Iterator[Json]:
@@ -171,78 +192,64 @@ def _claude_folders(source: Source) -> list[Path]:
     return [p for p in sorted(projects.glob("*")) if p.name.startswith(names)]
 
 
-def _claude(source: Source) -> Iterator[Talk]:
+def _claude(source: Source, mine: Mine) -> Iterator[Found]:
     for folder in _claude_folders(source):
         for file in sorted(folder.glob("*.jsonl")):
-            turns: list[Turn] = []
-            cwd = branch = None
-            for item in _lines(file):
-                if cwd is None and (cwd := item.get("cwd")) and not source.covers(cwd):
-                    turns = []
-                    break
-                if branch is None and item.get("gitBranch") not in (None, "", "HEAD", "main"):
-                    branch = item["gitBranch"]
-                kind = item.get("type")
-                if kind not in ("user", "assistant"):
-                    continue
-                if item.get("isSidechain") or item.get("isMeta"):
-                    continue
-                if text := _text(_inner(item, "message").get("content")):
-                    turns.append((_role(kind), text, _day(item.get("timestamp"))))
-            if turns and cwd:
-                yield Talk("claude", file.stem, turns, branch=branch)
+            yield file.stem, partial(_claude_talk, file, mine)
 
 
-def _squash(text: str) -> str:
-    return re.sub(r"\s+", " ", text).strip()
-
-
-def _grok_prompt_days(session: Path) -> list[tuple[str, str]]:
-    """The start of each typed prompt and its day; the chat history itself has no dates."""
-    found: list[tuple[str, str]] = []
-    for item in _lines(session / "updates.jsonl"):
-        update = _inner(_inner(item, "params"), "update")
-        if update.get("sessionUpdate") == "user_message_chunk":
-            text = _squash(_inner(update, "content").get("text") or "")[:40]
-            if text:
-                found.append((text, _day_of(int(item["timestamp"]))))
-    return found
-
-
-def _grok(source: Source) -> Iterator[Talk]:
-    for chat in sorted(history.grok_sessions().glob("*/*/chat_history.jsonl")):
-        session = chat.parent
-        if not source.covers(unquote(session.parent.name)):
+def _claude_talk(file: Path, mine: Mine) -> Talk | None:
+    turns: list[Turn] = []
+    cwd = branch = None
+    for item in _lines(file):
+        if cwd is None and (cwd := item.get("cwd")) and not mine(cwd):
+            return None
+        if branch is None and item.get("gitBranch") not in (None, "", "HEAD", "main"):
+            branch = item["gitBranch"]
+        kind = item.get("type")
+        if kind not in ("user", "assistant") or item.get("isSidechain") or item.get("isMeta"):
             continue
-        summary = _object(session / "summary.json")
-        stamps = _grok_prompt_days(session)
-        day = _day(summary.get("created_at"))
-        turns: list[Turn] = []
-        for item in _lines(chat):
-            kind = item.get("type")
-            if kind == "system" and "You are a Grok Build subagent" in str(item.get("content")):
-                turns = []
-                break
-            if item.get("synthetic_reason") or kind not in ("user", "assistant"):
-                continue
+        if text := _text(_inner(item, "message").get("content")):
+            turns.append((_role(kind), text, _day(item.get("timestamp"))))
+    return Talk("claude", file.stem, turns, branch=branch) if turns and cwd else None
+
+
+def _grok(source: Source, mine: Mine) -> Iterator[Found]:
+    for chat in sorted(history.grok_sessions().glob("*/*/chat_history.jsonl")):
+        if mine(unquote(chat.parent.parent.name)):
+            yield chat.parent.name, partial(_grok_talk, chat.parent)
+
+
+def _grok_talk(session: Path) -> Talk | None:
+    summary = _object(session / "summary.json")
+    started = _day(summary.get("created_at"))
+    chat: list[Turn] = []
+    for item in _lines(session / "chat_history.jsonl"):
+        kind = item.get("type")
+        if kind == "system" and "You are a Grok Build subagent" in str(item.get("content")):
+            return None
+        if kind in ("user", "assistant") and not item.get("synthetic_reason"):
             text = _text(item.get("content"))
             typed = re.search(r"<user_query>(.*?)</user_query>", text, re.DOTALL)
-            text = _INJECTED.sub("", typed[1] if typed else text).strip()
-            if not text:
-                continue
-            if kind == "user":
-                flat = _squash(text)
-                hit = next((i for i, (t, _) in enumerate(stamps) if flat.startswith(t)), None)
-                if hit is not None:
-                    day = stamps[hit][1]
-                    stamps = stamps[hit + 1 :]
-            turns.append((_role(kind), text, day))
-        if turns:
-            title = summary.get("generated_title") or summary.get("session_summary")
-            yield Talk("grok", session.name, turns, title, summary.get("head_branch"))
+            chat.append((_role(kind), typed[1] if typed else text, started))
+    # Compaction rewrites the chat history and leaves the update log whole.
+    turns = _grok_log(session / "updates.jsonl") or chat
+    title = summary.get("generated_title") or summary.get("session_summary")
+    return Talk("grok", session.name, turns, title, summary.get("head_branch")) if turns else None
 
 
-def _opencode(source: Source) -> Iterator[Talk]:
+def _grok_log(file: Path) -> list[Turn]:
+    speakers = {"user_message_chunk": "You", "agent_message_chunk": "Agent"}
+    turns: list[Turn] = []
+    for item in _lines(file):
+        update = _inner(_inner(item, "params"), "update")
+        who = speakers.get(str(update.get("sessionUpdate")))
+        if who and (text := _inner(update, "content").get("text")):
+            turns.append((who, text, _day_of(int(item["timestamp"]))))
+    return turns
+
+
+def _opencode(source: Source, mine: Mine) -> Iterator[Found]:
     path = Path.home() / ".local/share/opencode/opencode.db"
     if not path.exists():
         return
@@ -252,63 +259,70 @@ def _opencode(source: Source) -> Iterator[Talk]:
             "select id, title, directory from session_v2 where parent_id is null order by id"
         ).fetchall()
         for session, title, folder in sessions:
-            if not source.covers(folder or ""):
-                continue
-            turns: list[Turn] = []
-            for kind, at, raw in db.execute(
-                "select type, time_created, data from session_message"
-                " where session_id = ? and type in ('user', 'assistant') order by seq",
-                (session,),
-            ):
-                data = json.loads(raw)
-                text = (data.get("text") or "") if kind == "user" else _text(data.get("content"))
-                turns.append((_role(kind), text, _day_of(at)))
-            # Sessions from before OpenCode's v2 store have only the older tables.
-            if not turns:
-                for role, at, raw in db.execute(
-                    "select json_extract(m.data, '$.role'), p.time_created, p.data"
-                    " from part p join message m on m.id = p.message_id"
-                    " where p.session_id = ? order by p.time_created",
-                    (session,),
-                ):
-                    data = json.loads(raw)
-                    if data.get("type") == "text" and not data.get("synthetic"):
-                        turns.append((_role(role), data["text"], _day_of(at)))
-            if any(who == "You" for who, _, _ in turns):
-                yield Talk("opencode", session, turns, title)
+            if mine(folder or ""):
+                yield session, partial(_opencode_talk, db, session, title)
     finally:
         db.close()
 
 
-def _antigravity(source: Source) -> Iterator[Talk]:
+def _opencode_talk(db: sqlite3.Connection, session: str, title: str | None) -> Talk | None:
+    turns: list[Turn] = []
+    for kind, at, raw in db.execute(
+        "select type, time_created, data from session_message"
+        " where session_id = ? and type in ('user', 'assistant') order by seq",
+        (session,),
+    ):
+        data = json.loads(raw)
+        text = (data.get("text") or "") if kind == "user" else _text(data.get("content"))
+        turns.append((_role(kind), text, _day_of(at)))
+    # Sessions from before OpenCode's v2 store have only the older tables.
+    if not turns:
+        for role, at, raw in db.execute(
+            "select json_extract(m.data, '$.role'), p.time_created, p.data"
+            " from part p join message m on m.id = p.message_id"
+            " where p.session_id = ? order by p.time_created",
+            (session,),
+        ):
+            data = json.loads(raw)
+            if data.get("type") == "text" and not data.get("synthetic"):
+                turns.append((_role(role), data["text"], _day_of(at)))
+    asked = any(who == "You" for who, _, _ in turns)
+    return Talk("opencode", session, turns, title) if asked else None
+
+
+def _antigravity(source: Source, mine: Mine) -> Iterator[Found]:
     """Its conversations are stored in a private binary form, so this has the typed prompts
     and the plan and walkthrough documents the agent wrote."""
     home = Path.home() / ".gemini/antigravity-cli"
-    turns: defaultdict[str, list[Turn]] = defaultdict(list)
+    typed: defaultdict[str, list[Json]] = defaultdict(list)
     for item in _lines(home / "history.jsonl"):
         session = item.get("conversationId")
-        typed = item.get("type") != "slash_command"
-        if session and typed and source.covers(item.get("workspace") or ""):
-            day = _day_of(item.get("timestamp") or 0)
-            turns[session].append(("You", item.get("display") or "", day))
-    for session, said in turns.items():
-        for name in ("implementation_plan.md", "walkthrough.md"):
-            document = home / "brain" / session / name
-            if document.exists():
-                said.append(("Agent", document.read_text(errors="replace"), said[-1][2]))
-        yield Talk("antigravity", session, said)
+        if session and item.get("type") != "slash_command" and mine(item.get("workspace") or ""):
+            typed[session].append(item)
+    for session, items in typed.items():
+        yield session, partial(_antigravity_talk, home / "brain" / session, items)
 
 
-def _typed_prompts(source: Source) -> Iterator[Talk]:
+def _antigravity_talk(brain: Path, typed: list[Json]) -> Talk:
+    turns: list[Turn] = [
+        ("You", i.get("display") or "", _day_of(i.get("timestamp") or 0)) for i in typed
+    ]
+    for name in ("implementation_plan.md", "walkthrough.md"):
+        if (brain / name).exists():
+            turns.append(("Agent", (brain / name).read_text(errors="replace"), turns[-1][2]))
+    return Talk("antigravity", brain.name, turns)
+
+
+def _typed_prompts(mine: Mine) -> Iterator[Talk]:
     """What was typed in every Claude and Grok session, from the logs that outlive the
     transcripts."""
     turns: defaultdict[tuple[str, str], list[Turn]] = defaultdict(list)
     for item in _lines(history.claude_home() / "history.jsonl"):
-        if item.get("sessionId") and source.covers(item.get("project") or ""):
+        if item.get("sessionId") and mine(item.get("project") or ""):
             turn = ("You", item.get("display") or "", _day_of(item.get("timestamp") or 0))
             turns["claude", item["sessionId"]].append(turn)
     for log in sorted(history.grok_sessions().glob("*/prompt_history.jsonl")):
-        if not source.covers(unquote(log.parent.name)):
+        if not mine(unquote(log.parent.name)):
             continue
         for item in _lines(log):
             if item.get("session_id") and item.get("is_bash") not in (True, "true"):
@@ -330,24 +344,31 @@ def _notes(source: Source, folders: set[str], out: Export) -> None:
 
 
 def export(source: Source, out: Export) -> None:
-    """Write every conversation. A harness whose store cannot be read is reported and
-    skipped: ``merge`` keeps what earlier exports had of it."""
-    readers: dict[str, Callable[[Source], Iterator[Talk]]] = {
-        "Claude Code": _claude,
-        "Grok": _grok,
-        "OpenCode": _opencode,
-        "Antigravity": _antigravity,
+    """Write every conversation. One that cannot be read, or a harness whose store cannot,
+    is reported and skipped: ``merge`` keeps what earlier exports had of it."""
+    mine = owns(source)
+    readers: dict[str, Callable[[Source, Mine], Iterator[Found]]] = {
+        "claude": _claude,
+        "grok": _grok,
+        "opencode": _opencode,
+        "antigravity": _antigravity,
     }
     known = {p.name for p in (source.corpus / "talks").glob("*")}
-    for name, read in readers.items():
+    for harness, find in readers.items():
         try:
-            for talk in read(source):
-                known.add(f"{talk.harness}-{talk.session[:36]}")
-                _write(talk, out)
-        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError) as err:
-            ui.warn(f"could not read all {name} conversations: {err}")
-    for talk in _typed_prompts(source):
-        if f"{talk.harness}-{talk.session[:36]}" not in known:
+            for session, read in find(source, mine):
+                try:
+                    talk = read()
+                except _UNREADABLE as err:
+                    ui.warn(f"could not read the {harness} conversation {session}: {err}")
+                    continue
+                if talk:
+                    known.add(_folder(harness, session))
+                    _write(talk, out)
+        except (sqlite3.Error, KeyError) as err:
+            ui.warn(f"could not read the {harness} conversations: {err}")
+    for talk in _typed_prompts(mine):
+        if _folder(talk.harness, talk.session) not in known:
             _write(talk, out)
     folders = {
         folder.name
