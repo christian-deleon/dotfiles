@@ -83,6 +83,7 @@ bash scripts/check.sh
 dot self install [<name>...] [--dry-run]  # Picker, or install specific items; --dry-run shows the plan
 dot self update [--dry-run]           # Pull + submodules + cleanup + reconcile active profile + AI refresh
 dot self profile list | show | use <name>
+dot self lumos [disable|enable]       # skip or restore Lumos for the active profile
 dot self doctor                       # Read-only health report
 dot project link [name]               # See docs/dot-agent.md
 omadot put <pkg>                      # Stow a config (never `--all`)

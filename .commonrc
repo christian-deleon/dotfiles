@@ -197,6 +197,8 @@ fi
 # Up/Down search, Alt+S sudo toggle, alias/dot/abbr expansion, and HISTFILE
 # deduplication. Prefers whichever of ~/.local/lib/lumos/lumos.so (local build /
 # upstream installer) or ~/.local/bin/lumos.so (dot release) is newer.
+# `dot self lumos disable` lists the active profile in ~/.dotfiles/.lumos-disabled;
+# new shells then skip this block.
 
 _lumos=""
 if [[ -f "$HOME/.local/lib/lumos/lumos.so" ]]; then
@@ -205,9 +207,18 @@ fi
 if [[ -f "$HOME/.local/bin/lumos.so" ]] && { [[ -z "$_lumos" ]] || [[ "$HOME/.local/bin/lumos.so" -nt "$_lumos" ]]; }; then
     _lumos="$HOME/.local/bin/lumos.so"
 fi
-if [[ -n "$BASH_VERSION" && $- == *i* && "${TERM-}" != "dumb" && "${BASH_VERSINFO[0]:-0}" -ge 5 && -n "$_lumos" ]]; then
+_lumos_off=""
+if [[ -n "${DOTFILES_PROFILE-}" && -r "$HOME/.dotfiles/.lumos-disabled" ]]; then
+    while IFS= read -r _lumos_name || [[ -n "$_lumos_name" ]]; do
+        if [[ "$_lumos_name" == "$DOTFILES_PROFILE" ]]; then
+            _lumos_off=1
+            break
+        fi
+    done < "$HOME/.dotfiles/.lumos-disabled"
+fi
+if [[ -z "$_lumos_off" && -n "$BASH_VERSION" && $- == *i* && "${TERM-}" != "dumb" && "${BASH_VERSINFO[0]:-0}" -ge 5 && -n "$_lumos" ]]; then
     if enable -f "$_lumos" lumos 2>/dev/null; then
         lumos init
     fi
 fi
-unset _lumos
+unset _lumos _lumos_off _lumos_name

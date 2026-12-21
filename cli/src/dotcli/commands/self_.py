@@ -128,6 +128,49 @@ def profile_use(name: str, force: bool) -> None:
         raise Exit(FAILURE)
 
 
+@group.group(cls=DotGroup, invoke_without_command=True)
+@click.pass_context
+def lumos(ctx: click.Context) -> None:
+    """Turn Lumos on or off for the active profile.
+
+    The setting is machine-local. New interactive shells skip loading the plugin
+    when it is off. With no subcommand, print whether Lumos loads.
+    """
+    if ctx.invoked_subcommand is None:
+        _lumos_status()
+
+
+@lumos.command("disable")
+def lumos_disable() -> None:
+    """Skip loading Lumos in new shells for the active profile."""
+    from dotcli.engine import lumos as lumos_state
+
+    name = lumos_state.disable(paths.dotfiles_dir())
+    ui.out(f"Lumos disabled for profile {name}. New shells will skip it.")
+
+
+@lumos.command("enable")
+def lumos_enable() -> None:
+    """Load Lumos again in new shells for the active profile."""
+    from dotcli.engine import lumos as lumos_state
+
+    name = lumos_state.enable(paths.dotfiles_dir())
+    ui.out(f"Lumos enabled for profile {name}. New shells will load it.")
+
+
+def _lumos_status() -> None:
+    from dotcli.engine import lumos as lumos_state
+    from dotcli.engine import profiles
+
+    root = paths.dotfiles_dir()
+    name = profiles.active_name(root)
+    if not name:
+        ui.out("No active profile (manual mode or never installed via picker)")
+        return
+    state = "off" if lumos_state.disabled(root, name) else "on"
+    ui.out(f"Lumos: {state} (profile {name})")
+
+
 @group.command()
 @click.option(
     "--profile",

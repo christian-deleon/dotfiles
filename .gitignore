@@ -2,6 +2,7 @@
 # Each machine picks its own profile; this file is not shared across machines.
 .active-profile
 .active-profile-forced
+.lumos-disabled
 
 # Python bytecode from ai/scripts helpers
 __pycache__/
