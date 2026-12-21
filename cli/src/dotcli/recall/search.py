@@ -47,6 +47,9 @@ class Brief:
     links: dict[str, list[str]]
     mentions: list[Json]
     later: list[Hit]
+    plans: dict[str, list[str]]
+    """Milestones with an open ticket in ``later``, and all their open tickets: the one that
+    undoes this ticket's work may share no words with it."""
     earlier: list[Hit]
 
 
@@ -177,6 +180,23 @@ def _later(
     return [found[home] for home in sorted(score, key=lambda h: -score[h])][:limit]
 
 
+def _plans(ticket: Json, tickets: dict[str, Json], later: list[Hit]) -> dict[str, list[str]]:
+    by_home = {parent(t["path"]): t for t in tickets.values()}
+    plans: dict[str, list[str]] = {}
+    for hit in later:
+        found = by_home.get(parent(hit.path))
+        if not found or found["state"] != "open":
+            continue
+        plan = found["milestone"]
+        if plan and plan != ticket["milestone"] and plan not in plans:
+            plans[plan] = [
+                key
+                for key, other in tickets.items()
+                if (other["milestone"], other["state"], other["kind"]) == (plan, "open", "issue")
+            ]
+    return plans
+
+
 def _bare(key: str, ticket: Json) -> Hit:
     """A ticket reached only through a link, as if its first entry had been found."""
     meta = {k: ticket[k] for k in ("kind", "state", "date", "milestone")}
@@ -230,5 +250,6 @@ def brief(source: Source, number: str, *, limit: int = 8) -> Brief:
         links={heading: keys for heading, keys in links.items() if keys},
         mentions=list(mentions.values())[:limit],
         later=later,
+        plans=_plans(ticket, tickets, later),
         earlier=earlier,
     )

@@ -148,6 +148,28 @@ def test_a_later_ticket_is_found_through_an_entry_that_names_it(
     ]
 
 
+def test_a_brief_lists_the_open_tickets_of_the_plans_it_runs_into(
+    source: Source, index: Index
+) -> None:
+    def planned(number: int, plan: str, **fields: Any) -> dict[str, Any]:
+        return ticket(number, "2026-02-01", milestone=plan, **fields)
+
+    tickets = {
+        "widget#1": ticket(1, "2026-01-01", milestone="Own"),
+        "widget#2": planned(2, "Own"),
+        "widget#5": planned(5, "Rebuild"),
+        "widget#6": planned(6, "Rebuild"),
+        "widget#7": planned(7, "Rebuild", state="closed"),
+        "widget#8": planned(8, "Shipped", state="closed"),
+        "widget#9": planned(9, "Shipped"),
+        "widget#10": planned(10, "Rebuild", kind="merge-request"),
+    }
+    record(source, tickets, {})
+    found = [result(f"tickets/{n:04d}/000.md") for n in (2, 8, 5)]
+    index.answers = [found]
+    assert search.brief(source, "1").plans == {"Rebuild": ["widget#5", "widget#6"]}
+
+
 def test_a_real_hit_in_a_ticket_beats_the_link_that_led_to_it(source: Source, index: Index) -> None:
     tickets = {
         "widget#1": ticket(1, "2026-01-01"),

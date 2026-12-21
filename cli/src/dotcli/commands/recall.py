@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 
 _KINDS = ("tickets", "talks", "commits", "docs", "notes", "code")
 _STALE = 86400
+_LISTED = 12
 _SPEAKERS = {
     "You": "you said",
     "Agent": "agent said",
@@ -189,8 +190,8 @@ def issue(number: str, limit: int, project: str | None, as_json: bool) -> None:
     """Brief ticket NUMBER (12, or repo#12 for the project's other repositories).
 
     Shows what it waits on and holds up, who mentions it, what was filed after it and may
-    change or replace it, and similar earlier work. The last two are found by likeness, so
-    some will not matter.
+    change or replace it, what else is open in those tickets' milestones, and similar
+    earlier work. Later and earlier work is found by likeness, so some will not matter.
     """
     from dotcli.core import ui
     from dotcli.recall import search as finder
@@ -212,26 +213,34 @@ def issue(number: str, limit: int, project: str | None, as_json: bool) -> None:
     ui.out(_style(f"{found.key} {found.ticket['title']}", bold=True))
     facts = [found.ticket["kind"], found.ticket["state"], f"opened {found.ticket['date']}"]
     ui.out(f"  {' · '.join(facts)} · milestone: {found.ticket['milestone'] or 'none'}\n")
-    for heading, keys in found.links.items():
+
+    def listed(heading: str, keys: list[str]) -> None:
         ui.out(_style(heading, bold=True))
-        for key in keys[:12]:
+        for key in keys[:_LISTED]:
             ui.out(line(key))
-        if len(keys) > 12:
-            ui.out(f"  and {len(keys) - 12} more")
+        if len(keys) > _LISTED:
+            ui.out(f"  and {len(keys) - _LISTED} more")
         ui.out()
+
+    for heading, keys in found.links.items():
+        listed(heading, keys)
     if found.mentions:
         ui.out(_style("Mentioned by, newest first", bold=True))
         for mention in found.mentions:
             kind = mention["path"].partition("/")[0].removesuffix("s")
             ui.out(f"  {mention['date'] or '          '} {kind}: {mention['title'][:95]}")
         ui.out()
-    for heading, hits in (
-        ("Filed after it, and may change or replace it", found.later),
-        ("Similar earlier work", found.earlier),
-    ):
-        if hits:
-            ui.out(_style(f"{heading}\n", bold=True))
-        for hit in hits:
+    if found.later:
+        # Agents dismissed open plans from the excerpt alone until told to read them.
+        ui.out(_style("Filed after it, and may change or replace it", bold=True))
+        ui.out("Read the open ones before ruling them out.\n")
+        for hit in found.later:
+            _show(source, hit)
+    for plan, keys in found.plans.items():
+        listed(f"Everything still open in the milestone: {plan}", keys)
+    if found.earlier:
+        ui.out(_style("Similar earlier work\n", bold=True))
+        for hit in found.earlier:
             _show(source, hit)
 
 
