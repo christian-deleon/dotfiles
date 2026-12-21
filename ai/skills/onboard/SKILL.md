@@ -162,9 +162,15 @@ since. Show only the differences, each with a one-line reason:
 - project facts that changed (a new deploy target, a renamed skill, a new check);
 - setup applied before that the skills no longer recommend.
 
+On a personal or public project, every `status/` label still on the forge is
+one of those rows: offer each for deletion, even when an earlier onboard
+created it and the user approved that. An earlier approval is not a decision
+to keep it. Delete only the ones they tick this time
+([labels.md](labels.md)).
+
 Keep the user's earlier decisions (kind, policies, models) unless the
-answer would change them; ask rather than overwrite. If nothing differs, say so
-and write nothing.
+answer would change them; ask rather than overwrite. That keep does not cover
+a label the scheme no longer has. If nothing differs, say so and write nothing.
 
 ## 5. Write what was approved
 
