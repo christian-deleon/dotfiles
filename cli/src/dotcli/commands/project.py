@@ -73,7 +73,7 @@ def init() -> None:
     """Give the project a private AGENTS.md and link it into every worktree.
 
     An untracked AGENTS.md (or CLAUDE.md) in this worktree moves into the private home;
-    otherwise an empty one is created. Either is committed in agent-files, never pushed.
+    otherwise an empty one is created. Either is committed and pushed in agent-files.
     Exits 1 when a worktree has an AGENTS.md dot does not manage, such as a tracked one.
     """
     from dotcli.projects import overlay

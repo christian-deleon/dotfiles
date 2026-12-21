@@ -381,7 +381,7 @@ def init(folders: tuple[Path, ...], repos: tuple[str, ...]) -> None:
 
     Finds the other folders the project was worked on from by itself: second clones, and
     folders it has since moved away from. Run it again after a move, or to add a folder or
-    repository. The settings are committed in agent-files, never pushed.
+    repository. The settings are committed and pushed in agent-files.
     """
     from dotcli.core import agentfiles, fs, ui
     from dotcli.projects.project import Project

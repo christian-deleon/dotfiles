@@ -38,8 +38,8 @@ about the environment — constraints, quirks, and capabilities — without havi
 them each session. When the user says "update the env AGENTS.md", this is the file they mean.
 
 To update: edit the canonical source at \\`~/.dotfiles/agent-files/env/{name}/AGENTS.md\\`
-(or follow the symlink). Changes are immediately active in the next session. Push the
-submodule manually when ready: \\`cd ~/.dotfiles/agent-files && git push\\`.
+(or follow the symlink). Changes are immediately active in the next session. Commit and
+push your edits from \\`~/.dotfiles/agent-files\\` when ready.
 
 ## Environment
 
