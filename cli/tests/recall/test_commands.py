@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
 
+from dotcli.core import ui
 from dotcli.main import cli, run
-from dotcli.recall import config, export
+from dotcli.recall import config, export, picker
 from dotcli.recall.config import Source
 from tests.conftest import system_path
 from tests.git_fixtures import git, make_clone, write_gitconfig
@@ -196,3 +198,46 @@ def test_a_full_list_says_how_to_see_more(
     assert "-n 5" in capsys.readouterr().out
     assert run(cli, ["recall", "search", "-n", "2", "x"]) == 0
     assert "-n" not in capsys.readouterr().out
+
+
+def test_the_pickers_rows_carry_the_place_and_one_line_to_filter(
+    configure: Configure,
+    qmd_folder: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = configure()
+    index(qmd_folder, source, "alpha")
+    monkeypatch.chdir(source.checkout)
+    assert run(cli, ["recall", "search", "--rows", "--", "x"]) == 0
+    [row] = capsys.readouterr().out.splitlines()
+    path, line, shown = re.sub(r"\x1b\[\d*m", "", row).split("\t")
+    assert path == str(source.corpus / "talks/claude-x/000.md")
+    assert line == "5"
+    assert shown.split() == ["2026-02-01", "conversation", "claude", "chat", "**You:**", "alpha"]
+    assert run(cli, ["recall", "search", "--rows", "--", ""]) == 0
+    assert capsys.readouterr().out == ""
+
+
+def test_without_a_question_a_terminal_gets_the_picker(
+    configure: Configure, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = configure()
+    monkeypatch.chdir(source.checkout)
+    monkeypatch.setattr(ui, "interactive", lambda: True)
+    opened: list[tuple[str, list[str]]] = []
+    monkeypatch.setattr(picker, "browse", lambda s, options: opened.append((s.name, options)))  # type: ignore[misc]
+    assert run(cli, ["recall"]) == 0
+    assert run(cli, ["recall", "search", "-c", "talks", "--mine", "--since", "2026-01-01"]) == 0
+    assert opened == [
+        ("widget", ["-n", "200"]),
+        ("widget", ["-n", "200", "-c", "talks", "--mine", "--since", "2026-01-01"]),
+    ]
+
+
+def test_without_a_terminal_the_bare_command_is_its_menu(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert run(cli, ["recall"]) == 0
+    assert "refresh" in capsys.readouterr().out
+    assert run(cli, ["recall", "search"]) == 64

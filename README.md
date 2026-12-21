@@ -47,6 +47,7 @@ dot project where              # Bare project or plain clone, which folder, bran
 dot project link [name]        # Symlink per-project AGENTS.md (private overlay submodule)
 dot project unlink             # Remove the per-project symlinks
 dot project list|status|pull   # List projects / show cwd state / pull latest agent-files
+dot recall                     # Search issues, conversations and commits as you type, filter with fzf
 dot recall search "<question>"  # Search issues, conversations and commits by meaning (docs/recall.md)
 dot recall issue <n>           # Brief a ticket: links, what was filed later, similar work
 dot sb up|agent|sh|…           # Run this project's agents in a sandbox (docs/sandbox.md)

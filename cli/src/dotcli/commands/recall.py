@@ -23,6 +23,8 @@ if TYPE_CHECKING:
 _KINDS = ("tickets", "talks", "commits", "docs", "notes", "code")
 _STALE = 86400
 _LISTED = 12
+_SHOWN = 8
+_BROWSED = 200
 _SPEAKERS = {
     "You": "you said",
     "Agent": "agent said",
@@ -36,15 +38,26 @@ _project = click.option(
 _json = click.option("--json", "as_json", is_flag=True, help="Print JSON.")
 
 
-@click.group(cls=DotGroup)
-def group() -> None:
+@click.group(cls=DotGroup, invoke_without_command=True)
+@click.pass_context
+def group(ctx: click.Context) -> None:
     """Search everything recorded about this project by meaning: issues and merge requests
     with their comments, conversations held with every agent harness, commits, docs and code.
+
+    With no subcommand, a terminal gets the interactive search.
 
     Each project has an index of its own, chosen by the current folder. It covers the
     projects with a recall.yaml in agent-files (dot recall init writes one) and a timer
     refreshes them every half hour. See docs/recall.md.
     """
+    from dotcli.core import ui
+
+    if ctx.invoked_subcommand is not None:
+        return
+    if ui.interactive():
+        ctx.invoke(search)
+    else:
+        click.echo(ctx.get_help())
 
 
 class Day(click.ParamType[str]):
@@ -94,6 +107,20 @@ def _excerpt(snippet: str) -> str:
     return textwrap.shorten(text, 220, placeholder=" …")
 
 
+def _title(hit: Hit) -> str:
+    return hit.path.removeprefix("code/") if hit.kind == "code" else hit.title
+
+
+def _row(source: Source, hit: Hit) -> str:
+    """One line of the interactive search: the file, the line in it, and what fzf shows."""
+    meta = hit.meta
+    kind = click.style(f"{meta.get('kind') or 'code':<13}", fg="cyan")
+    state = f"{meta.get('state') or meta.get('harness') or '':<11}"
+    excerpt = click.style(_excerpt(hit.snippet), dim=True)
+    shown = f"{meta.get('date') or '':<10}  {kind} {state} {_title(hit)}  {excerpt}"
+    return f"{source.corpus / hit.path}\t{hit.line}\t{shown.replace('\t', ' ')}"
+
+
 def _show(source: Source, hit: Hit) -> None:
     from dotcli.core import ui
     from dotcli.recall import search
@@ -112,8 +139,7 @@ def _show(source: Source, hit: Hit) -> None:
         meta.get("harness"),
         meta.get("milestone"),
     ]
-    title = hit.path.removeprefix("code/") if hit.kind == "code" else hit.title
-    ui.out(_style(title[:120], bold=True))
+    ui.out(_style(_title(hit)[:120], bold=True))
     ui.out(f"  {' · '.join(str(f) for f in facts if f)}")
     if excerpt := _excerpt(hit.snippet):
         ui.out(f"  {excerpt}")
@@ -122,7 +148,7 @@ def _show(source: Source, hit: Hit) -> None:
 
 
 @group.command()
-@click.argument("question", nargs=-1, required=True)
+@click.argument("question", nargs=-1)
 @click.option(
     "-c",
     "--kind",
@@ -131,25 +157,37 @@ def _show(source: Source, hit: Hit) -> None:
     type=click.Choice(_KINDS),
     help="Only this kind; repeatable. Code is searched only when named here.",
 )
-@click.option("-n", "limit", default=8, show_default=True, help="How many results.")
+@click.option(
+    "-n",
+    "limit",
+    type=click.IntRange(min=1),
+    help=f"How many results, at any length; {_SHOWN}, or {_BROWSED} when browsing.",
+)
 @click.option("--open", "only_open", is_flag=True, help="Only open tickets.")
 @click.option("--mine", is_flag=True, help="Only exchanges with a prompt you typed.")
 @click.option("--since", type=Day(), help="Only what is dated this day or later.")
 @click.option("--before", type=Day(), help="Only what is dated this day or earlier.")
 @_project
 @_json
+@click.option("--rows", is_flag=True, hidden=True, help="Print the interactive search's rows.")
+@click.pass_context
 def search(
+    ctx: click.Context,
     question: tuple[str, ...],
     kinds: tuple[str, ...],
-    limit: int,
+    limit: int | None,
     only_open: bool,
     mine: bool,
     since: str | None,
     before: str | None,
     project: str | None,
     as_json: bool,
+    rows: bool,
 ) -> None:
     """Find what was written about QUESTION, best match first.
+
+    Without QUESTION, a terminal gets the interactive search: results as you type, and Tab to
+    filter them.
 
     Shows the best entry of each ticket, conversation, commit or file, with its date and
     who said it. The closest match is always shown first, even when nothing really fits:
@@ -158,7 +196,23 @@ def search(
     from dotcli.core import ui
     from dotcli.recall import search as finder
 
+    if not question and not ui.interactive():
+        raise click.UsageError("Missing argument 'QUESTION...'.", ctx)
     source = _source(project)
+    if not question:
+        from dotcli.recall import picker
+
+        options = ["-n", str(limit or _BROWSED)]
+        options += [word for kind in kinds for word in ("-c", kind)]
+        options += ["--open"] * only_open + ["--mine"] * mine
+        options += ["--since", since] if since else []
+        options += ["--before", before] if before else []
+        _warn_if_stale(source)
+        picker.browse(source, options)
+        return
+    if rows and not "".join(question).strip():
+        return
+    limit = limit or _SHOWN
     rules: list[dict[str, Any]] = []
     if only_open:
         rules.append(finder.rule("state", "eq", "open"))
@@ -172,6 +226,10 @@ def search(
     hits = finder.query(
         source, " ".join(question), kinds=kinds or implied, rules=rules, limit=limit
     )
+    if rows:
+        for hit in hits:
+            ui.out(_row(source, hit))
+        return
     _warn_if_stale(source)
     if as_json:
         ui.print_json([dataclasses.asdict(hit) for hit in hits])

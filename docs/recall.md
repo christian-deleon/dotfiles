@@ -3,6 +3,7 @@
 `dot recall` searches what a project has written down, by meaning: issues and merge requests with their comments and reviews, the conversations held in its folders with Claude Code, Grok, OpenCode and Antigravity, commits, docs, agent notes and code. Options are in `dot recall <command> --help`; this page covers what help does not.
 
 ```bash
+dot recall                                             # search as you type (see Browsing)
 dot recall search "why did we stop caching sessions"   # best entry per ticket, conversation, commit, doc
 dot recall search -c code "where retries are capped"   # code only when asked for
 dot recall search -n 200 --json "retries"              # a long list, for a script or an agent
@@ -12,6 +13,16 @@ dot recall status                                      # what is indexed, and ho
 ```
 
 It runs only on profiles with the `recall` item, today `omarchy-personal`: the embedding model wants a graphics card, and the background refresh is a systemd timer. Elsewhere the command says it is not installed, and agents are not told about it.
+
+## Browsing
+
+`dot recall` on its own opens [fzf](https://github.com/junegunn/fzf) on the current project. `dot recall search` without a question does the same and takes the usual options, so `dot recall search -c code` browses code.
+
+- **Type** to search by meaning. The 200 closest entries are listed (`-n` changes that), and the preview shows the selected one at the matching spot.
+- **Tab** freezes those results and filters them by their letters, in fzf's [search syntax](https://github.com/junegunn/fzf#search-syntax): `issue open 'postgres !closed`. Tab again goes back to the question.
+- **Enter** opens the entry read-only in Neovim, or in `$EDITOR` without it; closing it returns to the list. **Esc** leaves.
+
+Without a terminal, as when an agent runs it, `dot recall` prints its menu.
 
 ## Covering a project
 
