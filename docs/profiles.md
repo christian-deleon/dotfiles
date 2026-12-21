@@ -131,6 +131,8 @@ The installer (and `dot self profile use`) writes the picked profile name to `~/
 
 To force a specific profile on a machine without re-running the installer, set `DOTFILES_PROFILE=<name>` in `~/.localrc`; this takes precedence over `.active-profile`.
 
+`dot self lumos disable` records the active profile in gitignored `~/.dotfiles/.lumos-disabled`. New interactive shells skip loading Lumos while that profile is active. `dot self lumos enable` clears it; `dot self lumos` prints on or off. The plugin stays installed. Other profiles on the same machine keep loading it. Already-open shells keep whatever they started with.
+
 `machine.install_profile` exports `DOTFILES_PROFILE=<name>` for the duration of the install, so `dot self profile use X` and fresh installs see X. It refuses if `~/.localrc` pins a different `DOTFILES_PROFILE`.
 
 ## Drift handling (`dot self update`)
@@ -172,6 +174,9 @@ The host then treats that profile's `requires:` as met, so items with the same `
 dot self profile list             # show profiles with compat/active markers
 dot self profile show             # print the currently active profile
 dot self profile use <name>       # switch active profile + reconcile
+dot self lumos                    # whether new shells load Lumos for the active profile
+dot self lumos disable            # skip Lumos on this machine for the active profile
+dot self lumos enable             # load Lumos again
 ```
 
 `dot self profile use` aborts if the requested profile's `requires:` aren't met on the host, unless you pass `--force`. There's no `dot self profile save` — profiles are hand-authored by intent.

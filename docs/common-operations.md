@@ -136,9 +136,10 @@ The engine is the Python package in `cli/` (layout in [architecture.md](architec
 1. `dot self install` (no args) runs core config, then `pick_profile` and `install_profile`/`install_manual` — the same flow as `./install.sh`.
 2. `dot self install <name> [<name>...]` calls `install_items` — manifest-driven, resolves aliases like `op` → `1password-cli`, `nvim` → `neovim`. It refuses a harness the active profile doesn't list.
 3. `dot self profile {list,show,use}` — state lives in `~/.dotfiles/.active-profile`.
-4. `dot self update` — phases in [architecture.md](architecture.md#dot-self-update). Path residue from retired tools is cleaned via tombstones — see [tombstones.md](tombstones.md). OS package upgrades are the shell function `pkgup`, not part of `dot` (`omarchy update` on Omarchy; brew/yay/apt elsewhere).
-5. `dot self aliases` and `scripts/check-descriptions.sh` parse `functions.d/` and `.aliases` with the same `scripts/descriptions.awk`.
-6. `dot project` (per-project agent files, profile, default branch) lives in `cli/src/dotcli/projects/`; the shared git plumbing is `cli/src/dotcli/core/git.py`.
+4. `dot self lumos [disable|enable]` — machine-local skip list in `~/.dotfiles/.lumos-disabled`; `.commonrc` reads it on shell startup.
+5. `dot self update` — phases in [architecture.md](architecture.md#dot-self-update). Path residue from retired tools is cleaned via tombstones — see [tombstones.md](tombstones.md). OS package upgrades are the shell function `pkgup`, not part of `dot` (`omarchy update` on Omarchy; brew/yay/apt elsewhere).
+6. `dot self aliases` and `scripts/check-descriptions.sh` parse `functions.d/` and `.aliases` with the same `scripts/descriptions.awk`.
+7. `dot project` (per-project agent files, profile, default branch) lives in `cli/src/dotcli/projects/`; the shared git plumbing is `cli/src/dotcli/core/git.py`.
 
 ## Modifying `.commonrc`
 

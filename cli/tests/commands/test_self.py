@@ -57,6 +57,40 @@ def test_profile_show(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert "Compatible:     NO" in out
 
 
+def test_lumos_status_is_on_by_default(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (repo / ".active-profile").write_text("desk\n")
+    assert run(cli, ["self", "lumos"]) == 0
+    assert capsys.readouterr().out.strip() == "Lumos: on (profile desk)"
+
+
+def test_lumos_disable_then_new_status_is_off(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (repo / ".active-profile").write_text("desk\n")
+    assert run(cli, ["self", "lumos", "disable"]) == 0
+    assert (repo / ".lumos-disabled").read_text() == "desk\n"
+    capsys.readouterr()
+    assert run(cli, ["self", "lumos"]) == 0
+    assert capsys.readouterr().out.strip() == "Lumos: off (profile desk)"
+
+
+def test_lumos_enable_turns_it_back_on(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (repo / ".active-profile").write_text("desk\n")
+    (repo / ".lumos-disabled").write_text("desk\n")
+    assert run(cli, ["self", "lumos", "enable"]) == 0
+    assert not (repo / ".lumos-disabled").exists()
+    capsys.readouterr()
+    assert run(cli, ["self", "lumos"]) == 0
+    assert capsys.readouterr().out.strip() == "Lumos: on (profile desk)"
+
+
+def test_lumos_disable_without_a_profile_fails(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(cli, ["self", "lumos", "disable"]) == 1
+    assert "No active profile" in capsys.readouterr().err
+
+
 def test_check_passes_on_a_clean_repo(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert run(cli, ["self", "check"]) == 0
 
