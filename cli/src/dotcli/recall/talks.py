@@ -192,8 +192,8 @@ def _claude_folders(source: Source) -> list[Path]:
     return [p for p in sorted(projects.glob("*")) if p.name.startswith(names)]
 
 
-def _claude(source: Source, mine: Mine) -> Iterator[Found]:
-    for folder in _claude_folders(source):
+def _claude(folders: list[Path], mine: Mine) -> Iterator[Found]:
+    for folder in folders:
         for file in sorted(folder.glob("*.jsonl")):
             yield file.stem, partial(_claude_talk, file, mine)
 
@@ -214,7 +214,7 @@ def _claude_talk(file: Path, mine: Mine) -> Talk | None:
     return Talk("claude", file.stem, turns, branch=branch) if turns and cwd else None
 
 
-def _grok(source: Source, mine: Mine) -> Iterator[Found]:
+def _grok(mine: Mine) -> Iterator[Found]:
     for chat in sorted(history.grok_sessions().glob("*/*/chat_history.jsonl")):
         if mine(unquote(chat.parent.parent.name)):
             yield chat.parent.name, partial(_grok_talk, chat.parent)
@@ -249,7 +249,7 @@ def _grok_log(file: Path) -> list[Turn]:
     return turns
 
 
-def _opencode(source: Source, mine: Mine) -> Iterator[Found]:
+def _opencode(mine: Mine) -> Iterator[Found]:
     path = Path.home() / ".local/share/opencode/opencode.db"
     if not path.exists():
         return
@@ -290,17 +290,18 @@ def _opencode_talk(db: sqlite3.Connection, session: str, title: str | None) -> T
     return Talk("opencode", session, turns, title) if asked else None
 
 
-def _antigravity(source: Source, mine: Mine) -> Iterator[Found]:
+def _antigravity(mine: Mine) -> Iterator[Found]:
     """Its conversations are stored in a private binary form, so this has the typed prompts
     and the plan and walkthrough documents the agent wrote."""
     home = Path.home() / ".gemini/antigravity-cli"
     typed: defaultdict[str, list[Json]] = defaultdict(list)
     for item in _lines(home / "history.jsonl"):
         session = item.get("conversationId")
-        if session and item.get("type") != "slash_command" and mine(item.get("workspace") or ""):
+        if session and item.get("type") != "slash_command":
             typed[session].append(item)
     for session, items in typed.items():
-        yield session, partial(_antigravity_talk, home / "brain" / session, items)
+        if mine(items[0].get("workspace") or ""):
+            yield session, partial(_antigravity_talk, home / "brain" / session, items)
 
 
 def _antigravity_talk(brain: Path, typed: list[Json]) -> Talk:
@@ -313,23 +314,80 @@ def _antigravity_talk(brain: Path, typed: list[Json]) -> Talk:
     return Talk("antigravity", brain.name, turns)
 
 
-def _typed_prompts(mine: Mine) -> Iterator[Talk]:
-    """What was typed in every Claude and Grok session, from the logs that outlive the
-    transcripts."""
-    turns: defaultdict[tuple[str, str], list[Turn]] = defaultdict(list)
+def _typed() -> Iterator[tuple[str, str, str, Turn]]:
+    """Every prompt typed in Claude and Grok, with its harness, session and folder, from the
+    logs that outlive the transcripts."""
     for item in _lines(history.claude_home() / "history.jsonl"):
-        if item.get("sessionId") and mine(item.get("project") or ""):
-            turn = ("You", item.get("display") or "", _day_of(item.get("timestamp") or 0))
-            turns["claude", item["sessionId"]].append(turn)
+        if session := item.get("sessionId"):
+            day = _day_of(item.get("timestamp") or 0)
+            yield (
+                "claude",
+                session,
+                item.get("project") or "",
+                ("You", item.get("display") or "", day),
+            )
     for log in sorted(history.grok_sessions().glob("*/prompt_history.jsonl")):
-        if not mine(unquote(log.parent.name)):
-            continue
+        folder = unquote(log.parent.name)
         for item in _lines(log):
             if item.get("session_id") and item.get("is_bash") not in (True, "true"):
                 turn = ("You", item.get("prompt") or "", _day(item.get("timestamp")))
-                turns["grok", item["session_id"]].append(turn)
+                yield "grok", item["session_id"], folder, turn
+
+
+def _typed_prompts(mine: Mine) -> Iterator[Talk]:
+    turns: defaultdict[tuple[str, str], list[Turn]] = defaultdict(list)
+    for harness, session, folder, turn in _typed():
+        if mine(folder):
+            turns[harness, session].append(turn)
     for (harness, session), said in turns.items():
         yield Talk(harness, session, said)
+
+
+@dataclass(frozen=True)
+class Held:
+    """Where a conversation was held, and what its harness noted of the repository there."""
+
+    folder: str
+    root: str | None = None
+    remotes: tuple[str, ...] = ()
+    commit: str | None = None
+
+
+def held() -> Iterator[Held]:
+    """The place of every conversation of every project, once each."""
+    seen: set[tuple[str, str]] = set()
+    for file in (history.claude_home() / "projects").glob("*/*.jsonl"):
+        cwd = next((item["cwd"] for item in _lines(file) if item.get("cwd")), None)
+        if cwd:
+            seen.add(("claude", file.stem))
+            yield Held(cwd)
+    for file in history.grok_sessions().glob("*/*/summary.json"):
+        noted = _object(file)
+        seen.add(("grok", file.parent.name))
+        yield Held(
+            unquote(file.parent.parent.name),
+            noted.get("git_root_dir"),
+            tuple(url for url in noted.get("git_remotes") or () if url),
+            noted.get("head_commit"),
+        )
+
+    places: list[str] = []
+
+    def note(folder: str | Path) -> bool:
+        places.append(str(folder))
+        return False
+
+    for find in (_opencode, _antigravity):
+        try:
+            for _ in find(note):
+                pass
+        except sqlite3.Error as err:
+            ui.warn(f"could not read the OpenCode conversations: {err}")
+    yield from map(Held, places)
+    for harness, session, folder, _ in _typed():
+        if (harness, session) not in seen:
+            seen.add((harness, session))
+            yield Held(folder)
 
 
 def _notes(source: Source, folders: set[str], out: Export) -> None:
@@ -347,8 +405,8 @@ def export(source: Source, out: Export) -> None:
     """Write every conversation. One that cannot be read, or a harness whose store cannot,
     is reported and skipped: ``merge`` keeps what earlier exports had of it."""
     mine = owns(source)
-    readers: dict[str, Callable[[Source, Mine], Iterator[Found]]] = {
-        "claude": _claude,
+    readers: dict[str, Callable[[Mine], Iterator[Found]]] = {
+        "claude": partial(_claude, _claude_folders(source)),
         "grok": _grok,
         "opencode": _opencode,
         "antigravity": _antigravity,
@@ -356,7 +414,7 @@ def export(source: Source, out: Export) -> None:
     known = {p.name for p in (source.corpus / "talks").glob("*")}
     for harness, find in readers.items():
         try:
-            for session, read in find(source, mine):
+            for session, read in find(mine):
                 try:
                     talk = read()
                 except _UNREADABLE as err:

@@ -47,7 +47,7 @@ def group(ctx: click.Context) -> None:
     With no subcommand, a terminal gets the interactive search.
 
     Each project has an index of its own, chosen by the current folder. It covers the
-    projects with a recall.yaml in agent-files (dot recall init writes one) and a timer
+    projects dot recall init has added, and a timer
     refreshes them every half hour. See docs/recall.md.
     """
     from dotcli.core import ui
@@ -305,6 +305,17 @@ def issue(number: str, limit: int, project: str | None, as_json: bool) -> None:
             _show(source, hit)
 
 
+def _refresh(source: Source) -> None:
+    from dotcli.core import ui
+    from dotcli.recall import export
+
+    if export.refreshed(source) is None:
+        ui.info(f"{source.name}: the first refresh embeds everything and can take a while")
+    done = export.refresh(source)
+    changes = f"{done.added} added, {done.changed} changed, {done.removed} removed"
+    ui.info(f"{source.name}: {changes} in {done.seconds:.0f}s")
+
+
 @group.command()
 @click.option("--all", "everything", is_flag=True, help="Every project on this machine.")
 @_project
@@ -315,22 +326,17 @@ def refresh(everything: bool, project: str | None) -> None:
     are as new as its last git fetch. A failed refresh changes nothing.
     """
     from dotcli.core import ui
-    from dotcli.recall import config, export
+    from dotcli.recall import config
 
     failed = False
     for source in config.every() if everything else [_source(project)]:
-        if export.refreshed(source) is None:
-            ui.info(f"{source.name}: the first refresh embeds everything and can take a while")
         try:
-            done = export.refresh(source)
+            _refresh(source)
         except (DotError, OSError, ValueError, subprocess.SubprocessError) as err:
             if not everything:
                 raise
             ui.warn(f"{source.name}: {err.message if isinstance(err, DotError) else err}")
             failed = True
-            continue
-        changes = f"{done.added} added, {done.changed} changed, {done.removed} removed"
-        ui.info(f"{source.name}: {changes} in {done.seconds:.0f}s")
     if failed:
         raise Exit(FAILURE)
 
@@ -356,34 +362,90 @@ def status() -> None:
 
 
 @group.command()
-def init() -> None:
-    """Cover the current project: write its recall.yaml into its private home.
+@click.option(
+    "--folder",
+    "folders",
+    multiple=True,
+    type=click.Path(path_type=Path),
+    help="Another folder its conversations were held in; repeatable, and it may be gone.",
+)
+@click.option(
+    "--repo",
+    "repos",
+    multiple=True,
+    metavar="OWNER/REPO",
+    help="Another repository that is part of the project; repeatable.",
+)
+def init(folders: tuple[Path, ...], repos: tuple[str, ...]) -> None:
+    """Add the current project, or what is new about it, and index it.
 
-    The file names the checkout and its origin's repository, and is committed in
-    agent-files, never pushed. Add the project's other repositories and the folders it used
-    to live in there, then run dot recall refresh.
+    Finds the other folders the project was worked on from by itself: second clones, and
+    folders it has since moved away from. Run it again after a move, or to add a folder or
+    repository. The settings are committed in agent-files, never pushed.
     """
     from dotcli.core import agentfiles, fs, ui
     from dotcli.projects.project import Project
-    from dotcli.recall import config
+    from dotcli.recall import config, places, qmd, tracker
     from dotcli.wt import forge
 
-    project = Project.detect()
-    file = config.file_of(project.name)
-    if file.exists():
-        raise DotError(f"{project.name} already has {file}")
-    origin = forge.origin_host_repo(project.root)
-    if origin is None:
-        raise DotError(f"{project.root} has no origin on a forge")
+    def short(folder: Path) -> str:
+        return fs.tilde(folder, Path.home())
+
+    qmd.require()
+    here = Project.detect()
+    tracker.Forge.of(here.root)
+    origin = forge.origin_host_repo(here.root)
+    assert origin is not None  # Forge.of has checked it
     root = agentfiles.ensure()
-    file.parent.mkdir(parents=True, exist_ok=True)
-    fs.atomic_write(
-        file,
-        f"checkout: {fs.tilde(project.root, Path.home())}\n"
-        f"repos: [{origin[1]}]\n"
-        "# folders: []  # more folders this project's conversations were held in\n",
-    )
-    agentfiles.commit(
-        root, f"projects/{project.name}/{config.FILE}", f"feat({project.name}): add recall config"
-    )
-    ui.info(f"Created {file}; next: dot recall refresh")
+    covered = config.of_repo(*origin)
+    name = covered.name if covered else here.name
+    file = config.file_of(name)
+    folders = tuple(f.absolute() for f in folders)
+    if covered:
+        before = text = file.read_text()
+        if not covered.checkout.is_dir():
+            if origin[1] != covered.repos[0]:
+                raise DotError(
+                    f"{name} is no longer at {short(covered.checkout)};"
+                    f" run this in its clone of {covered.repos[0]}"
+                )
+            ui.info(f"{name} has moved here from {short(covered.checkout)}")
+            text = config.move(before, short(here.root))
+            folders = (covered.checkout, *folders)
+        elif not covered.covers(here.root):
+            ui.info(f"{origin[1]} is part of {name}")
+            folders = (here.root, *folders)
+    elif file.exists():
+        other = config.load(name)
+        raise DotError(f"another project is already called {name}: {other.repos[0]}")
+    else:
+        before = ""
+        text = f"checkout: {short(here.root)}\nrepos:\n  - {origin[1]}\n"
+
+    known = config.parse(name, text)
+    text = config.extend(text, "repos", [r for r in repos if r not in known.repos])
+    found = places.look(known.checkout, config.parse(name, text).repos)
+    taken = {f for other in config.every() if other.name != name for f in other.folders}
+    sure = {f: n for f, n in found.sure.items() if f not in taken}
+    added = [f for f in dict.fromkeys([*folders, *sure]) if not known.covers(f)]
+    text = config.extend(text, "folders", [short(f) for f in added])
+    source = config.parse(name, text)
+
+    for folder in added:
+        held = f" ({sure[folder]} conversations)" if folder in sure else ""
+        ui.info(f"Also covers {short(folder)}{held}")
+    for folder, number in found.unsure.items():
+        if not source.covers(folder):
+            ui.info(
+                f"Not added, it is gone and only its name fits: {number} conversations in"
+                f" {short(folder)} (add it with --folder)"
+            )
+    if text != before:
+        file.parent.mkdir(parents=True, exist_ok=True)
+        fs.atomic_write(file, text)
+        agentfiles.commit(
+            root,
+            f"projects/{name}/{config.FILE}",
+            f"feat({name}): {'extend' if covered else 'add'} recall config",
+        )
+    _refresh(source)

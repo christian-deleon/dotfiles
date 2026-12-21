@@ -24,7 +24,11 @@ def origin_host_repo(cwd: Path) -> tuple[str, str] | None:
         check=False,
         stderr=True,
     )
-    url = done.stdout.strip() if done.returncode == 0 else ""
+    return host_repo(done.stdout.strip()) if done.returncode == 0 else None
+
+
+def host_repo(url: str) -> tuple[str, str] | None:
+    """A remote URL's host and ``owner/repo`` (no ``.git``); None for a local path."""
     if url.startswith(("http://", "https://", "ssh://")):
         rest = url.partition("://")[2]
         if "/" not in rest:

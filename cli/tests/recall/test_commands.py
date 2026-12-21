@@ -12,6 +12,7 @@ from dotcli.core import ui
 from dotcli.main import cli, run
 from dotcli.recall import config, export, picker, qmd
 from dotcli.recall.config import Source
+from dotcli.recall.tracker import Forge
 from tests.conftest import system_path
 from tests.git_fixtures import git, make_clone, write_gitconfig
 from tests.recall.conftest import Configure
@@ -76,7 +77,7 @@ def test_outside_every_project_nothing_is_searched(
     monkeypatch.chdir(Path.home())
     assert run(cli, ["recall", "search", "anything"]) == 1
     said = capsys.readouterr()
-    assert "covers no project" in said.err
+    assert "does not cover" in said.err
     assert not said.out
     assert run(cli, ["recall", "search", "-p", "widget", "anything"]) == 0
     assert "alpha" in capsys.readouterr().out
@@ -113,9 +114,9 @@ def test_options_become_filters(
     assert run(cli, ["recall", "search", "--since", "last week", "q"]) == 64
 
 
-def test_init_writes_the_private_file_from_the_checkouts_origin(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+@pytest.fixture
+def widget(tmp_path: Path, qmd_folder: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The caller's folder: a clone recall does not cover yet, with refreshing stubbed."""
     write_gitconfig(Path.home())
     overlays = tmp_path / "overlays"
     git("init", "-q", overlays)
@@ -123,13 +124,106 @@ def test_init_writes_the_private_file_from_the_checkouts_origin(
     clone = make_clone(Path.home(), "widget")
     git("remote", "set-url", "origin", "git@git.example.com:acme/widget.git", cwd=clone)
     monkeypatch.chdir(clone)
+    monkeypatch.setattr(Forge, "of", lambda checkout: Forge("gt", "git.example.com"))  # type: ignore[misc]
+    monkeypatch.setattr(export, "refresh", lambda source: export.Done(7, 0, 0, 1))  # type: ignore[misc]
+    return clone
+
+
+def written() -> dict[str, Any]:
+    return yaml.safe_load(config.file_of("widget").read_text())
+
+
+def test_init_adds_the_project_and_indexes_it(
+    widget: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    copy = make_clone(Path.home() / "copies", "again")
+    git("remote", "set-url", "origin", "git@git.example.com:acme/widget.git", cwd=copy)
+    talk = Path.home() / ".claude/projects/x/s.jsonl"
+    talk.parent.mkdir(parents=True)
+    talk.write_text(json.dumps({"cwd": str(copy)}))
     assert run(cli, ["recall", "init"]) == 0
-    written = yaml.safe_load(config.file_of("widget").read_text())
-    assert written == {"checkout": "~/widget", "repos": ["acme/widget"]}
-    assert config.here(None, clone / "src").name == "widget"
-    assert git("status", "--porcelain", cwd=overlays) == ""
+    assert written() == {
+        "checkout": "~/widget",
+        "repos": ["acme/widget"],
+        "folders": ["~/copies/again"],
+    }
+    assert config.here(None, widget / "src").name == "widget"
+    assert git("status", "--porcelain", cwd=tmp_path / "overlays") == ""
+    said = capsys.readouterr().err
+    assert "~/copies/again" in said
+    assert "7 added" in said
+
+
+def test_init_again_adds_what_is_new_and_keeps_the_rest(widget: Path) -> None:
+    assert run(cli, ["recall", "init"]) == 0
+    file = config.file_of("widget")
+    file.write_text(f"# mine\n{file.read_text()}")
+    more = ["--folder", str(Path.home() / "old/place"), "--repo", "acme/widget-db"]
+    for _ in range(2):
+        assert run(cli, ["recall", "init", *more]) == 0
+        assert file.read_text().startswith("# mine\n")
+        assert written() == {
+            "checkout": "~/widget",
+            "repos": ["acme/widget", "acme/widget-db"],
+            "folders": ["~/old/place"],
+        }
+
+
+def test_init_refuses_a_folder_that_holds_the_home_folder(
+    widget: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(cli, ["recall", "init", "--folder", str(Path.home())]) == 1
+    assert "too wide" in capsys.readouterr().err
+    assert not config.file_of("widget").exists()
+
+
+def covered(name: str, text: str) -> Path:
+    file = config.file_of(name)
+    file.parent.mkdir(parents=True)
+    file.write_text(text)
+    return file
+
+
+def test_init_in_a_second_clone_adds_it_to_the_project(
+    widget: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    gadget = make_clone(Path.home(), "gadget")
+    git("remote", "set-url", "origin", "git@git.example.com:acme/gadget.git", cwd=gadget)
+    file = covered("gadget", "checkout: ~/gadget\nrepos: [acme/gadget, acme/widget]\n")
+    assert run(cli, ["recall", "init"]) == 0
+    assert yaml.safe_load(file.read_text())["folders"] == ["~/widget"]
+    assert not config.file_of("widget").exists()
+    assert "part of gadget" in capsys.readouterr().err
+
+
+def test_init_after_a_move_follows_the_project_and_keeps_its_past(widget: Path) -> None:
+    file = covered(
+        "gadget", "checkout: ~/before/gadget  # main\nrepos: [acme/widget]\nfolders: [~/older]\n"
+    )
+    assert run(cli, ["recall", "init"]) == 0
+    assert file.read_text() == (
+        "checkout: ~/widget  # main\nrepos: [acme/widget]\nfolders: [~/older, ~/before/gadget]\n"
+    )
+
+
+def test_init_after_a_move_needs_the_projects_main_repository(
+    widget: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    text = "checkout: ~/gone\nrepos: [acme/gadget, acme/widget]\n"
+    file = covered("gadget", text)
     assert run(cli, ["recall", "init"]) == 1
-    assert "already" in capsys.readouterr().err
+    assert "acme/gadget" in capsys.readouterr().err
+    assert file.read_text() == text
+
+
+def test_init_refuses_the_name_of_another_project(
+    widget: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    text = "checkout: ~/other/widget\nrepos: [someone/widget]\n"
+    file = covered("widget", text)
+    assert run(cli, ["recall", "init"]) == 1
+    assert "someone/widget" in capsys.readouterr().err
+    assert file.read_text() == text
 
 
 def test_status_lists_each_project(

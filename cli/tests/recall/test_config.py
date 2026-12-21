@@ -4,6 +4,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+import yaml
 
 from dotcli.core.errors import DotError
 from dotcli.recall import config
@@ -26,7 +27,7 @@ def test_load_reads_the_private_file(configure: Configure) -> None:
         ("checkout: ~/code/widget\nrepos: [widget]\n", "owner/repo"),
         ("checkout: ~/code/widget\nrepos: [acme/widget, other/widget]\n", "same name"),
         ("checkout: ~/code/widget\nrepo: [acme/widget]\n", "unknown"),
-        ("checkout: /\nrepos: [acme/widget]\n", "full path"),
+        ("checkout: /\nrepos: [acme/widget]\n", "too wide"),
         ("checkout: code/widget\nrepos: [acme/widget]\n", "full path"),
         ("checkout: ~nobody-here/x\nrepos: [acme/widget]\n", "full path"),
         ("checkout: ~/code/widget\nrepos: [acme/widget]\nfolders: ['']\n", "full path"),
@@ -80,3 +81,21 @@ def test_one_broken_file_does_not_hide_the_other_projects(
         configure("gadget", "repos: 3\n")
     assert [s.name for s in config.every()] == ["widget"]
     assert "gadget" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a: 1\n# end\n",
+        "a: 1\nkeep: []  # none yet\n",
+        "keep: [x/y]\na: 1\n",
+        "keep: # why\n    - x/y\na: 1\n",
+        "keep:\n- x/y\na: 1",
+    ],
+)
+def test_extend_adds_to_a_list_however_it_is_written(text: str) -> None:
+    before = yaml.safe_load(text)
+    after = config.extend(text, "keep", ["~/one", "two #2"])
+    expected = [*before.get("keep", []), "~/one", "two #2"]
+    assert yaml.safe_load(after) == {**before, "keep": expected}
+    assert after.count("#") == text.count("#") + 1

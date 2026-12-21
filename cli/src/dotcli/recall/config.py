@@ -10,7 +10,9 @@ name projects another machine never indexes.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import json
+import re
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -20,6 +22,7 @@ import yaml
 from dotcli.core import paths, proc, ui
 from dotcli.core.errors import DotError
 from dotcli.projects.project import home_of
+from dotcli.wt import forge
 
 FILE = "recall.yaml"
 _KEYS = {"checkout", "repos", "folders"}
@@ -81,17 +84,55 @@ def _folder(name: str, file: Path) -> Path:
         path = Path(name).expanduser()
     except RuntimeError:  # no such user
         path = Path()
-    if not path.is_absolute() or path == Path("/"):
+    if not path.is_absolute():
         raise DotError(f"{file}: {name!r} must be a full path or start with ~/")
+    if Path.home().is_relative_to(path):
+        raise DotError(f"{file}: {name!r} is too wide; it holds every project")
     return path
+
+
+def _scalar(value: str) -> str:
+    return value if re.fullmatch(r"[\w~./@+-]+", value) else json.dumps(value)
+
+
+def move(text: str, checkout: str) -> str:
+    """``text`` with another checkout, and its comments left alone."""
+    return re.sub(
+        r"(?m)^checkout:.*?(?=\s+#|\s*$)", lambda _: f"checkout: {_scalar(checkout)}", text
+    )
+
+
+def extend(text: str, key: str, values: Sequence[str]) -> str:
+    """``text`` with ``values`` added to the list ``key``, and its comments left alone."""
+    if not values:
+        return text
+    plain = [_scalar(v) for v in values]
+    inline = re.search(rf"(?m)^{key}: *\[([^\]\n]*)\]", text)
+    if inline:
+        items = ", ".join([*([inline[1].strip()] if inline[1].strip() else []), *plain])
+        return f"{text[: inline.start()]}{key}: [{items}]{text[inline.end() :]}"
+    block = re.search(rf"(?m)^{key}:[^\n]*\n(?:( *)- [^\n]*(?:\n|\Z))+", text)
+    if block:
+        end = block.end()
+        lines = "".join(f"{block[1]}- {v}\n" for v in plain)
+        return f"{text[:end]}{'' if text[:end].endswith('\n') else '\n'}{lines}{text[end:]}"
+    lines = "".join(f"  - {v}\n" for v in plain)
+    return f"{text}{'' if text.endswith('\n') or not text else '\n'}{key}:\n{lines}"
 
 
 def load(name: str) -> Source:
     file = file_of(name)
     try:
-        raw: object = yaml.safe_load(file.read_text())
+        text = file.read_text()
     except OSError as err:
         raise DotError(f"{name} has no {FILE} (dot recall init)") from err
+    return parse(name, text)
+
+
+def parse(name: str, text: str) -> Source:
+    file = file_of(name)
+    try:
+        raw: object = yaml.safe_load(text)
     except yaml.YAMLError as err:
         raise DotError(f"{file}: {err}") from err
     if not isinstance(raw, dict):
@@ -114,6 +155,20 @@ def load(name: str) -> Source:
 
 def every() -> list[Source]:
     """The configured projects whose checkout is on this machine."""
+    return [source for source in _configured() if source.checkout.is_dir()]
+
+
+def of_repo(host: str, repo: str) -> Source | None:
+    """The project ``repo`` is part of, even one whose checkout has moved away."""
+    for source in _configured():
+        if repo in source.repos:
+            origin = forge.origin_host_repo(source.checkout) if source.checkout.is_dir() else None
+            if origin is None or origin[0] == host:
+                return source
+    return None
+
+
+def _configured() -> list[Source]:
     found: list[Source] = []
     for file in sorted((paths.agent_files_dir() / "projects").glob(f"*/{FILE}")):
         try:
@@ -121,8 +176,7 @@ def every() -> list[Source]:
         except DotError as err:
             ui.warn(err.message)
             continue
-        if source.checkout.is_dir():
-            found.append(source)
+        found.append(source)
     return found
 
 
@@ -137,7 +191,7 @@ def owns(source: Source) -> Callable[[str | Path], bool]:
     return mine
 
 
-def _holding(folder: Path) -> Source | None:
+def holding(folder: Path) -> Source | None:
     best = max(every(), key=lambda s: s.depth(folder), default=None)
     return best if best and best.covers(folder) else None
 
@@ -146,7 +200,7 @@ def ready(folder: Path) -> bool:
     """Whether a search from ``folder`` can be answered on this machine."""
     if proc.which("qmd") is None:
         return False
-    source = _holding(folder)
+    source = holding(folder)
     return source is not None and source.links.exists()
 
 
@@ -154,7 +208,7 @@ def here(name: str | None, folder: Path) -> Source:
     """The project called ``name``, else the one whose folder holds ``folder``."""
     if name:
         return load(name)
-    best = _holding(folder)
+    best = holding(folder)
     if best is None:
-        raise DotError(f"recall covers no project at {folder} (dot recall init, or -p NAME)")
+        raise DotError(f"recall does not cover {folder} yet; dot recall init adds its project")
     return best

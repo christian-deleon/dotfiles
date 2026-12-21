@@ -26,9 +26,25 @@ Without a terminal, as when an agent runs it, `dot recall` prints its menu.
 
 ## Covering a project
 
-Run `dot recall init` in it, then `dot recall refresh`. The first refresh embeds everything: about a minute for a small project, a quarter of an hour for one with thousands of commits and conversations.
+Run `dot recall init` in it. That adds the project and indexes it: about a minute for a small one, a quarter of an hour for one with thousands of commits and conversations.
 
-`init` writes `agent-files/projects/<name>/recall.yaml` and commits it there, unpushed:
+`init` also looks for the other folders the project was worked on from, because that is where its older conversations are filed. It goes through the folder of every conversation on this machine and adds those that are:
+
+- another clone of the repository, by its origin;
+- gone, but noted by Grok with the same remote, or on a commit this repository has. That finds a project that moved between folders, or between forges.
+
+It prints each one. A folder that is gone and only shares the project's name is printed and not added.
+
+Run it again whenever something changes; it only ever adds:
+
+| Case | Do |
+|---|---|
+| The project moved to another folder | `dot recall init` in the new one; the old one's conversations stay |
+| A second clone | `dot recall init` in it joins it to the project |
+| An old folder it could not recognize | `dot recall init --folder ~/old/widget` |
+| Another repository that is part of the project | `dot recall init --repo acme/widget-db` |
+
+The settings are in `agent-files/projects/<name>/recall.yaml`, committed there and unpushed, and can be edited by hand:
 
 ```yaml
 checkout: ~/code/widget                # origin's default branch there gives commits, docs and code
