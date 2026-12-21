@@ -16,7 +16,7 @@ from typing import Any, cast
 
 import yaml
 
-from dotcli.core import paths, ui
+from dotcli.core import paths, proc, ui
 from dotcli.core.errors import DotError
 from dotcli.projects.project import home_of
 
@@ -115,11 +115,22 @@ def every() -> list[Source]:
     return found
 
 
+def _holding(folder: Path) -> Source | None:
+    best = max(every(), key=lambda s: s.depth(folder), default=None)
+    return best if best and best.covers(folder) else None
+
+
+def ready(folder: Path) -> bool:
+    """Whether a search from ``folder`` can be answered on this machine."""
+    source = _holding(folder)
+    return source is not None and source.links.exists() and proc.which("qmd") is not None
+
+
 def here(name: str | None, folder: Path) -> Source:
     """The project called ``name``, else the one whose folder holds ``folder``."""
     if name:
         return load(name)
-    best = max(every(), key=lambda s: s.depth(folder), default=None)
-    if best is None or not best.covers(folder):
+    best = _holding(folder)
+    if best is None:
         raise DotError(f"recall covers no project at {folder} (dot recall init, or -p NAME)")
     return best

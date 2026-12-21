@@ -13,6 +13,7 @@ import yaml
 from dotcli.main import cli, run
 from dotcli.recall import config
 from dotcli.recall.config import Source
+from tests.conftest import system_path
 from tests.engine.fakes import FakeBin
 from tests.git_fixtures import git, make_clone, write_gitconfig
 from tests.recall import fake_qmd
@@ -146,3 +147,29 @@ def test_status_lists_each_project(
     assert "widget" in out
     assert "never" in out
     assert "1 talks" in out
+
+
+def test_where_names_recall_only_where_it_can_answer(
+    configure: Configure,
+    qmd_folder: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def where() -> str:
+        assert run(cli, ["project", "where"]) == 0
+        return capsys.readouterr().out
+
+    write_gitconfig(Path.home())
+    source = configure()
+    git("init", "-q", source.checkout)
+    monkeypatch.chdir(source.checkout)
+    assert "ecall" not in where(), "configured, but nothing is indexed yet"
+    index(qmd_folder, source, "alpha")
+    assert "Recall is on" in where()
+    with monkeypatch.context() as patch:
+        patch.setenv("PATH", system_path())
+        assert "ecall" not in where(), "indexed elsewhere, but QMD is not installed here"
+    other = Path.home() / "code/other"
+    git("init", "-q", other)
+    monkeypatch.chdir(other)
+    assert "ecall" not in where()

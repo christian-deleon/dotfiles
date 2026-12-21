@@ -6,31 +6,30 @@ Before editing files of a technology that has a skill (Go, Python, Rust,
 Bash, Terraform, Helm, Kubernetes, Docker, Ansible, Flux, Skaffold, just,
 AWS, observability), and before committing, filing an issue or opening a
 merge request, load the matching skill and say in a few words which one you
-loaded. The skill holds the user's conventions; don't work from memory
-instead.
+loaded.
 
 ## MCP servers first
 
-Live data beats recall. Use the most specific server that fits; any of them
-may be off on this machine.
+Live data beats memory. Use the most specific server that fits.
 
 | Need | Server |
 |---|---|
-| Kubernetes state, Flux state, AWS state and docs, Grafana, Docker | `kubernetes`, `flux`, `aws`, `grafana`, `docker` |
+| Kubernetes, Flux, AWS and its docs, Grafana, Docker | `kubernetes`, `flux`, `aws`, `grafana`, `docker` |
 | Personal Gitea, GitHub, Jira and Confluence | `gitea` (see `gitea-mcp`), `github`, `atlassian` |
 | Browser automation and UI screenshots | `playwright` |
 | Library, SDK and CLI docs | `context7` |
-| Open web: search, a known URL, changelogs, CVEs | `firecrawl` |
+| Open web, changelogs, CVEs | `firecrawl` |
 
 - Never write a package API from memory when Context7 can answer. If it has
-  no match, read the official docs through Firecrawl, not random posts.
+  no match, read the official docs through Firecrawl.
 - When a needed server is off, ask the user to enable it before falling
-  back to a CLI or guessing, unless a skill names the tool for that step
-  (the forge CLIs in `capture-issue`, `next-issue`, `triage-issues` and
-  `merge-request`).
+  back to a CLI or guessing, unless a skill names the tool for that step.
 
 ## Searching and subagents
 
+- Where `dot project where` says recall is on, run `dot recall issue <n>`
+  before planning a ticket and name the later work that changes, replaces or
+  conflicts with it; run `dot recall search` before explaining past work.
 - Search and read inline by default. Spawn the `scout` subagent only for a
   wide hunt (find-all-usages, naming sweeps, traces across subsystems, a
   huge log) in a large or unfamiliar codebase. Once delegated, don't re-run
