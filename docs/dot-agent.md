@@ -20,7 +20,9 @@ agent-files/
 
 `<project>` is the basename of the project root: the folder holding the shared git dir (a bare project's root) or a clone's top folder, so it is the same from every session folder. `DOT_AGENT_FILES` points everything at another checkout (tests, scratch runs); the default is `~/.dotfiles/agent-files`, also from a worktree, because worktrees do not check out submodules.
 
-**Commits are automatic, pushes are manual** (`cd ~/.dotfiles/agent-files && git push`). Once you bump the pointer, `git push` in `~/.dotfiles` pushes the submodule commits first (`push.recurseSubmodules=on-demand`, set repo-locally by the installer and `dot self update`). If the parent still reaches origin ahead of the submodule, `dot self update` elsewhere warns "recorded commit … is not on origin/main" instead of silently missing the overlay.
+**What `dot` commits, it also pushes**, then commits the new submodule pointer as `chore(agent-files): bump overlay` on top of the dotfiles `origin/main` and pushes that. The commit is built beside the `~/.dotfiles` index, so nothing else there goes with it; `~/.dotfiles` itself only moves when that commit is all it lacks, otherwise `dot self update` brings it. A failed push warns, and `DOT_AGENT_FILES` checkouts never touch the dotfiles.
+
+Edits you make to the overlay files yourself are not committed for you. Once you commit them and bump the pointer by hand, `git push` in `~/.dotfiles` pushes the submodule commits first (`push.recurseSubmodules=on-demand`, set repo-locally by the installer and `dot self update`). If the parent still reaches origin ahead of the submodule, `dot self update` elsewhere warns "recorded commit … is not on origin/main" instead of silently missing the overlay.
 
 **Lazy init.** Neither the installer nor `dot self update` clones `agent-files`; the first command that needs it does, and `dot self update` refreshes it only once it exists. Locked-down machines without SSH access to the private repo keep working. The implicit `dot project link` that `dot wt new` runs clones with `GIT_TERMINAL_PROMPT=0` and SSH in batch mode, so it never prompts.
 

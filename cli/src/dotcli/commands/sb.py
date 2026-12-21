@@ -54,16 +54,16 @@ def init() -> None:
     """Write a starter sandbox config into the project's private home.
 
     It goes to agent-files/projects/<name>/sandbox/ (sbxenv.yaml and kit/) and is
-    committed in agent-files, never pushed. Exits 1 when the project already has one.
+    committed and pushed in agent-files. Exits 1 when the project already has one.
     """
     from dotcli.core import ui
     from dotcli.projects.project import Project
 
-    _write_config(Project.detect(), push=False)
+    _write_config(Project.detect())
     ui.info("Edit it (dot sb edit), then dot sb up")
 
 
-def _write_config(project: Project, *, push: bool) -> None:
+def _write_config(project: Project) -> None:
     """The starter config, committed in agent-files in place of a decline."""
     from dotcli.core import agentfiles, paths, ui
     from dotcli.sb import config, state
@@ -95,7 +95,6 @@ def _write_config(project: Project, *, push: bool) -> None:
         root,
         f"projects/{project.name}/sandbox",
         f"feat({project.name}): add sandbox config",
-        push=push,
     )
 
 
@@ -112,7 +111,6 @@ def _decline(project: Project) -> None:
         root,
         f"projects/{project.name}/sandbox",
         f"chore({project.name}): decline a sandbox",
-        push=True,
     )
 
 
@@ -138,9 +136,7 @@ def disable(everywhere: bool, yes: bool) -> None:
         root = agentfiles.ensure()
         flag.parent.mkdir(parents=True, exist_ok=True)
         flag.write_text("sandboxes are off for every project; dot sb enable undoes it\n")
-        agentfiles.commit(
-            root, "sandbox/disabled", "chore: disable sandboxes everywhere", push=True
-        )
+        agentfiles.commit(root, "sandbox/disabled", "chore: disable sandboxes everywhere")
         return
     project = Project.detect()
     cfg = config.load(project)
@@ -163,7 +159,7 @@ def enable() -> None:
     from dotcli.sb import config
 
     config.off_everywhere_file().unlink(missing_ok=True)
-    agentfiles.commit(agentfiles.ensure(), "sandbox/disabled", "chore: enable sandboxes", push=True)
+    agentfiles.commit(agentfiles.ensure(), "sandbox/disabled", "chore: enable sandboxes")
 
 
 @group.command()
@@ -198,7 +194,7 @@ def offer() -> None:
         _decline(project)
         raise Exit(1)
     try:
-        _write_config(project, push=True)
+        _write_config(project)
         lifecycle.up(config.require(project), yes=True)
     except DotError as err:
         ui.warn(err.message)

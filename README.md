@@ -62,7 +62,7 @@ In an interactive shell, `dot self update` also reloads your aliases, functions 
 
 ### Agent files (`dot project`, `dot ai env`)
 
-Two scopes of overlay agent files, sourced from the private `agent-files` submodule (synced across machines via private GitHub). Content is committed automatically inside the submodule; push to the remote is always manual. Once the pointer is bumped, `git push` in `~/.dotfiles` pushes the submodule commits first, so other machines never get a pointer to a commit GitHub doesn't have.
+Two scopes of overlay agent files, sourced from the private `agent-files` submodule (synced across machines via private GitHub). What `dot` writes there is committed and pushed, and the new submodule pointer goes straight to the dotfiles `origin/main`. Edits you make yourself are yours to commit.
 
 **Per-project — `dot project link`.** For projects where `AGENTS.md` can't be committed and `.gitignore` can't be modified. Content lives in `agent-files/projects/<project>/AGENTS.md`; the project gets a symlink excluded via the shared `.git/info/exclude`. An untracked leftover `CLAUDE.md` is migrated to `AGENTS.md`. `wtc` links every new session folder automatically.
 
