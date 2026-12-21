@@ -1,0 +1,148 @@
+from __future__ import annotations
+
+import json
+import os
+import signal
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from dotcli.main import cli, run
+from dotcli.recall import config
+from dotcli.recall.config import Source
+from tests.engine.fakes import FakeBin
+from tests.git_fixtures import git, make_clone, write_gitconfig
+from tests.recall import fake_qmd
+from tests.recall.conftest import Configure
+
+pytestmark = pytest.mark.usefixtures("qmd_folder")
+
+
+@pytest.fixture
+def qmd_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    yield fake_qmd.install(FakeBin(tmp_path, monkeypatch), tmp_path / "qmd")
+    for record in (Path.home() / ".local/share/dotfiles/recall").glob("*/server.json"):
+        os.kill(json.loads(record.read_text())["pid"], signal.SIGKILL)
+
+
+def index(folder: Path, source: Source, secret: str) -> None:
+    """Give a project one conversation, one ticket and an index that returns them."""
+    meta = {"kind": "conversation", "date": "2026-02-01", "harness": "claude"}
+    path = source.corpus / "talks/claude-x/000.md"
+    path.parent.mkdir(parents=True)
+    path.write_text(f"---\n---\n# chat\n\n**You:** {secret}\n")
+    hit = {"file": "qmd://talks/claude-x/000.md", "title": "chat", "line": 5, "metadata": meta}
+    snippet = f"@@ -4,2 @@ (3 before, 0 after)\n4: \n5: **You:** {secret}"
+    (folder / f"{source.name}.json").write_text(json.dumps([{**hit, "snippet": snippet}]))
+    ticket: dict[str, Any] = {
+        "title": f"{secret} ticket",
+        "kind": "issue",
+        "state": "open",
+        "date": "2026-01-01",
+        "milestone": None,
+        "path": "tickets/0001/000.md",
+        "closes": [],
+        "needs": [],
+        "mentions": [],
+    }
+    source.links.write_text(json.dumps({"tickets": {f"{source.name}#1": ticket}, "entries": {}}))
+    body = source.corpus / "tickets/0001/000.md"
+    body.parent.mkdir(parents=True)
+    body.write_text(f"---\n---\n# t\n\n{secret}\n")
+
+
+def test_two_projects_never_see_each_others_results(
+    configure: Configure,
+    qmd_folder: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    widget, gadget = configure("widget"), configure("gadget")
+    index(qmd_folder, widget, "alpha")
+    index(qmd_folder, gadget, "omega")
+    for source, own, other in ((widget, "alpha", "omega"), (gadget, "omega", "alpha")):
+        monkeypatch.chdir(source.checkout)
+        for args in (["search", "anything"], ["issue", "1"], ["search", "--json", "anything"]):
+            assert run(cli, ["recall", *args]) == 0
+            out = capsys.readouterr().out
+            assert own in out
+            assert other not in out
+    assert run(cli, ["recall", "issue", "widget#1"]) == 1
+
+
+def test_outside_every_project_nothing_is_searched(
+    configure: Configure,
+    qmd_folder: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    index(qmd_folder, configure(), "alpha")
+    monkeypatch.chdir(Path.home())
+    assert run(cli, ["recall", "search", "anything"]) == 1
+    said = capsys.readouterr()
+    assert "covers no project" in said.err
+    assert not said.out
+    assert run(cli, ["recall", "search", "-p", "widget", "anything"]) == 0
+    assert "alpha" in capsys.readouterr().out
+
+
+def test_a_result_shows_when_who_and_where(
+    configure: Configure,
+    qmd_folder: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = configure()
+    index(qmd_folder, source, "alpha")
+    monkeypatch.chdir(source.checkout)
+    run(cli, ["recall", "search", "any", "thing"])
+    out = capsys.readouterr().out
+    assert "2026-02-01 · conversation · you said · claude" in out
+    assert "**You:** alpha" in out
+    assert "@@" not in out
+    assert f"{source.corpus}/talks/claude-x/000.md:5" in out
+
+
+def test_options_become_filters(
+    configure: Configure, qmd_folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(configure().checkout)
+    run(cli, ["recall", "search", "--mine", "--since", "2026-01-01", "q"])
+    asked = json.loads((qmd_folder / "asked").read_text())
+    assert asked["collections"] == ["talks"]
+    fields = [r["field"] for r in asked["filter"]["operands"]]
+    assert fields == ["by", "date"]
+    assert run(cli, ["recall", "search", "--since", "last week", "q"]) == 64
+
+
+def test_init_writes_the_private_file_from_the_checkouts_origin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_gitconfig(Path.home())
+    overlays = tmp_path / "overlays"
+    git("init", "-q", overlays)
+    monkeypatch.setenv("DOT_AGENT_FILES", str(overlays))
+    clone = make_clone(Path.home(), "widget")
+    git("remote", "set-url", "origin", "git@git.example.com:acme/widget.git", cwd=clone)
+    monkeypatch.chdir(clone)
+    assert run(cli, ["recall", "init"]) == 0
+    written = yaml.safe_load(config.file_of("widget").read_text())
+    assert written == {"checkout": "~/widget", "repos": ["acme/widget"]}
+    assert config.here(None, clone / "src").name == "widget"
+    assert git("status", "--porcelain", cwd=overlays) == ""
+    assert run(cli, ["recall", "init"]) == 1
+    assert "already" in capsys.readouterr().err
+
+
+def test_status_lists_each_project(
+    configure: Configure, qmd_folder: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    index(qmd_folder, configure(), "alpha")
+    assert run(cli, ["recall", "status"]) == 0
+    out = capsys.readouterr().out
+    assert "widget" in out
+    assert "never" in out
+    assert "1 talks" in out

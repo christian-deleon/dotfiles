@@ -1,0 +1,319 @@
+"""``dot recall``: search a project's issues, conversations, commits and docs by meaning."""
+
+from __future__ import annotations
+
+import dataclasses
+import re
+import sys
+import textwrap
+import time
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+import click
+
+from dotcli.core.errors import FAILURE, DotError, Exit
+from dotcli.main import DotGroup
+
+if TYPE_CHECKING:
+    from dotcli.recall.config import Source
+    from dotcli.recall.search import Hit
+
+_KINDS = ("tickets", "talks", "commits", "docs", "notes", "code")
+_STALE = 86400
+_SPEAKERS = {
+    "You": "you said",
+    "Agent": "agent said",
+    "Automated": "automated message",
+    "Summary": "session summary",
+}
+
+_project = click.option(
+    "-p", "--project", metavar="NAME", help="Another project than the current folder's."
+)
+_json = click.option("--json", "as_json", is_flag=True, help="Print JSON.")
+
+
+@click.group(cls=DotGroup)
+def group() -> None:
+    """Search everything recorded about this project by meaning: issues and merge requests
+    with their comments, conversations held with every agent harness, commits, docs and code.
+
+    Each project has an index of its own, chosen by the current folder. It covers the
+    projects with a recall.yaml in agent-files (dot recall init writes one) and a timer
+    refreshes them every half hour. See docs/recall.md.
+    """
+
+
+class Day(click.ParamType[str]):
+    name = "YYYY-MM-DD"
+
+    def convert(self, value: Any, param: click.Parameter | None, ctx: click.Context | None) -> str:
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(value)):
+            self.fail(f"{value!r} is not a YYYY-MM-DD date", param, ctx)
+        return str(value)
+
+
+def _source(project: str | None) -> Source:
+    from dotcli.recall import config
+
+    return config.here(project, Path.cwd())
+
+
+def _age(source: Source) -> str:
+    from dotcli.recall import export
+
+    when = export.refreshed(source)
+    if when is None:
+        return "never"
+    minutes = int((time.time() - when) / 60)
+    if minutes < 120:
+        return f"{minutes} min ago"
+    return f"{minutes // 60} h ago" if minutes < 2880 else f"{minutes // 1440} days ago"
+
+
+def _warn_if_stale(source: Source) -> None:
+    from dotcli.core import ui
+    from dotcli.recall import export
+
+    when = export.refreshed(source)
+    if when is None or time.time() - when > _STALE:
+        ui.warn(f"the {source.name} index was last refreshed {_age(source)} (dot recall refresh)")
+
+
+def _style(text: str, **style: bool) -> str:
+    return click.style(text, **style) if sys.stdout.isatty() else text  # type: ignore[arg-type]
+
+
+def _excerpt(snippet: str) -> str:
+    """The snippet's own words, without QMD's line numbers and the entry's front matter."""
+    text = re.sub(r"(?m)^(?:\d+: ?)?@@.*$|^\d+: ?", "", snippet)
+    text = re.sub(r"(?m)^---.*$|^qmd:$|^  metadata:$|^    \w+: .*$|^# .*$", "", text)
+    return textwrap.shorten(text, 220, placeholder=" …")
+
+
+def _show(source: Source, hit: Hit) -> None:
+    from dotcli.core import ui
+    from dotcli.recall import search
+
+    meta = hit.meta
+    who = None
+    if hit.kind == "talks":
+        who = _SPEAKERS.get(search.speaker(source, hit.path, hit.line) or "")
+    elif meta.get("part") and meta.get("by"):
+        who = f"{meta['part']} posted as {meta['by']}"
+    facts = [
+        meta.get("date"),
+        meta.get("kind") or "code",
+        meta.get("state"),
+        who,
+        meta.get("harness"),
+        meta.get("milestone"),
+    ]
+    title = hit.path.removeprefix("code/") if hit.kind == "code" else hit.title
+    ui.out(_style(title[:120], bold=True))
+    ui.out(f"  {' · '.join(str(f) for f in facts if f)}")
+    if excerpt := _excerpt(hit.snippet):
+        ui.out(f"  {excerpt}")
+    ui.out(_style(f"  {source.corpus / hit.path}:{hit.line}", dim=True))
+    ui.out()
+
+
+@group.command()
+@click.argument("question", nargs=-1, required=True)
+@click.option(
+    "-c",
+    "--kind",
+    "kinds",
+    multiple=True,
+    type=click.Choice(_KINDS),
+    help="Only this kind; repeatable. Code is searched only when named here.",
+)
+@click.option("-n", "limit", default=8, show_default=True, help="How many results.")
+@click.option("--open", "only_open", is_flag=True, help="Only open tickets.")
+@click.option("--mine", is_flag=True, help="Only exchanges with a prompt you typed.")
+@click.option("--since", type=Day(), help="Only what is dated this day or later.")
+@click.option("--before", type=Day(), help="Only what is dated this day or earlier.")
+@_project
+@_json
+def search(
+    question: tuple[str, ...],
+    kinds: tuple[str, ...],
+    limit: int,
+    only_open: bool,
+    mine: bool,
+    since: str | None,
+    before: str | None,
+    project: str | None,
+    as_json: bool,
+) -> None:
+    """Find what was written about QUESTION, best match first.
+
+    Shows the best entry of each ticket, conversation, commit or file, with its date and
+    who said it. The closest match is always shown first, even when nothing really fits:
+    read the entry before relying on it.
+    """
+    from dotcli.core import ui
+    from dotcli.recall import search as finder
+
+    source = _source(project)
+    rules: list[dict[str, Any]] = []
+    if only_open:
+        rules.append(finder.rule("state", "eq", "open"))
+    if mine:
+        rules.append(finder.rule("by", "eq", "you"))
+    if since:
+        rules.append(finder.rule("date", "gte", since))
+    if before:
+        rules.append(finder.rule("date", "lte", before))
+    implied = ("tickets",) if only_open else ("talks",) if mine else finder.HISTORY
+    hits = finder.query(
+        source, " ".join(question), kinds=kinds or implied, rules=rules, limit=limit
+    )
+    _warn_if_stale(source)
+    if as_json:
+        ui.print_json([dataclasses.asdict(hit) for hit in hits])
+        return
+    for hit in hits:
+        _show(source, hit)
+    if not hits:
+        ui.info("nothing found")
+
+
+@group.command()
+@click.argument("number")
+@click.option("-n", "limit", default=8, show_default=True, help="How many of each.")
+@_project
+@_json
+def issue(number: str, limit: int, project: str | None, as_json: bool) -> None:
+    """Brief ticket NUMBER (12, or repo#12 for the project's other repositories).
+
+    Shows what it waits on and holds up, who mentions it, what was filed after it and may
+    change or replace it, and similar earlier work. The last two are found by likeness, so
+    some will not matter.
+    """
+    from dotcli.core import ui
+    from dotcli.recall import search as finder
+
+    source = _source(project)
+    found = finder.brief(source, number, limit=limit)
+    _warn_if_stale(source)
+    if as_json:
+        shown = dataclasses.asdict(found)
+        del shown["tickets"]
+        ui.print_json(shown)
+        return
+
+    def line(key: str) -> str:
+        ticket = found.tickets[key]
+        facts = [ticket["state"], f"opened {ticket['date']}", ticket["milestone"]]
+        return f"  {key} {ticket['title'][:85]}  ({', '.join(f for f in facts if f)})"
+
+    ui.out(_style(f"{found.key} {found.ticket['title']}", bold=True))
+    facts = [found.ticket["kind"], found.ticket["state"], f"opened {found.ticket['date']}"]
+    ui.out(f"  {' · '.join(facts)} · milestone: {found.ticket['milestone'] or 'none'}\n")
+    for heading, keys in found.links.items():
+        ui.out(_style(heading, bold=True))
+        for key in keys[:12]:
+            ui.out(line(key))
+        if len(keys) > 12:
+            ui.out(f"  and {len(keys) - 12} more")
+        ui.out()
+    if found.mentions:
+        ui.out(_style("Mentioned by, newest first", bold=True))
+        for mention in found.mentions:
+            kind = mention["path"].partition("/")[0].removesuffix("s")
+            ui.out(f"  {mention['date'] or '          '} {kind}: {mention['title'][:95]}")
+        ui.out()
+    for heading, hits in (
+        ("Filed after it, and may change or replace it", found.later),
+        ("Similar earlier work", found.earlier),
+    ):
+        if hits:
+            ui.out(_style(f"{heading}\n", bold=True))
+        for hit in hits:
+            _show(source, hit)
+
+
+@group.command()
+@click.option("--all", "everything", is_flag=True, help="Every project on this machine.")
+@_project
+def refresh(everything: bool, project: str | None) -> None:
+    """Take in new tickets, conversations, commits and code, and embed what changed.
+
+    Commits and code are read from the checkout's copy of origin's default branch, so they
+    are as new as its last git fetch. A failed refresh changes nothing.
+    """
+    from dotcli.core import ui
+    from dotcli.recall import config, export
+
+    failed = False
+    for source in config.every() if everything else [_source(project)]:
+        if export.refreshed(source) is None:
+            ui.info(f"{source.name}: the first refresh embeds everything and can take a while")
+        try:
+            done = export.refresh(source)
+        except DotError as err:
+            if not everything:
+                raise
+            ui.warn(f"{source.name}: {err.message}")
+            failed = True
+            continue
+        changes = f"{done.added} added, {done.changed} changed, {done.removed} removed"
+        ui.info(f"{source.name}: {changes} in {done.seconds:.0f}s")
+    if failed:
+        raise Exit(FAILURE)
+
+
+@group.command()
+def status() -> None:
+    """List the projects on this machine, what is indexed and when it was refreshed."""
+    from dotcli.core import ui
+    from dotcli.recall import config, export
+
+    sources = config.every()
+    if not sources:
+        raise DotError("recall covers no project on this machine (dot recall init)")
+    rows = [
+        (
+            source.name,
+            f"refreshed {_age(source)}",
+            ", ".join(f"{n} {kind}" for kind, n in export.counts(source).items()) or "empty",
+        )
+        for source in sources
+    ]
+    ui.out(ui.table(rows))
+
+
+@group.command()
+def init() -> None:
+    """Cover the current project: write its recall.yaml into its private home.
+
+    The file names the checkout and its origin's repository, and is committed in
+    agent-files, never pushed. Add the project's other repositories and the folders it used
+    to live in there, then run dot recall refresh.
+    """
+    from dotcli.core import agentfiles, fs, ui
+    from dotcli.projects.project import Project
+    from dotcli.recall import config
+    from dotcli.wt import forge
+
+    project = Project.detect()
+    file = config.file_of(project.name)
+    if file.exists():
+        raise DotError(f"{project.name} already has {file}")
+    origin = forge.origin_host_repo(project.root)
+    if origin is None:
+        raise DotError(f"{project.root} has no origin on a forge")
+    root = agentfiles.ensure()
+    file.parent.mkdir(parents=True, exist_ok=True)
+    fs.atomic_write(
+        file,
+        f"checkout: {fs.tilde(project.root, Path.home())}\n"
+        f"repos: [{origin[1]}]\n"
+        "# folders: []  # more folders this project's conversations were held in\n",
+    )
+    agentfiles.commit(
+        root, f"projects/{project.name}/{config.FILE}", f"feat({project.name}): add recall config"
+    )
+    ui.info(f"Created {file}; next: dot recall refresh")
