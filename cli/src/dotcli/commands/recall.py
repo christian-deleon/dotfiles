@@ -305,6 +305,42 @@ def issue(number: str, limit: int, project: str | None, as_json: bool) -> None:
             _show(source, hit)
 
 
+@group.command()
+@click.argument("base", required=False)
+@_project
+def similar(base: str | None, project: str | None) -> None:
+    """Compare what this change adds with the code that is already there.
+
+    Takes each function and type added since BASE (by default, where the branch left the
+    default branch), committed or not, and lists the existing code closest to it in the
+    same language. Read both before writing one off: the closest code is always listed,
+    alike or not.
+
+    Existing code is as of the last refresh, so two copies within one unmerged branch do
+    not find each other.
+    """
+    from dotcli.core import git, ui
+    from dotcli.recall import similar as finder
+
+    root = git.toplevel()
+    if root is None:
+        raise DotError("not in a git checkout")
+    source = _source(project)
+    added = finder.new_definitions(root, base)
+    _warn_if_stale(source)
+    if not added:
+        ui.out("No new definitions in this change.")
+        return
+    for definition in added[: finder.CHECKED]:
+        ui.out(_style(f"{definition.path}:{definition.line}  {definition.name}", bold=True))
+        for hit in finder.closest(source, definition):
+            ui.out(f"  {_title(hit)}:{hit.line}  {_excerpt(hit.snippet)}".rstrip())
+        ui.out()
+    if len(added) > finder.CHECKED:
+        rest = len(added) - finder.CHECKED
+        ui.out(f"{rest} more new definitions not checked; give a later BASE to narrow it.")
+
+
 def _refresh(source: Source) -> None:
     from dotcli.core import ui
     from dotcli.recall import export

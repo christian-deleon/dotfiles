@@ -50,6 +50,7 @@ dot project list|status|pull   # List projects / show cwd state / pull latest ag
 dot recall                     # Search issues, conversations and commits as you type, filter with fzf
 dot recall search "<question>"  # Search issues, conversations and commits by meaning (docs/recall.md)
 dot recall issue <n>           # Brief a ticket: links, what was filed later, similar work
+dot recall similar             # Existing code closest to what this branch adds
 dot sb up|agent|sh|…           # Run this project's agents in a sandbox (docs/sandbox.md)
 dot theme add <url>            # Add an Omarchy theme submodule
 dot theme list                 # List installed Omarchy themes
