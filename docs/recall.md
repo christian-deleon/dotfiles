@@ -9,6 +9,7 @@ dot recall search -c code "where retries are capped"   # code only when asked fo
 dot recall search -n 200 --json "retries"              # a long list, for a script or an agent
 dot recall search --mine --since 2026-01-01 "naming"   # only what you typed
 dot recall issue 42                                    # what it links to, what came later, what came before
+dot recall similar                                     # existing code closest to what this branch adds
 dot recall status                                      # what is indexed, and how old it is
 ```
 
@@ -72,6 +73,14 @@ The search server (`recall/server.mjs`) starts with the first search and ends it
 ## Reading the results
 
 A search always returns its closest matches, relevant or not; the score cannot tell. Open the entry before relying on it. In `dot recall issue`, links and blockers are facts from the tracker, while later and earlier work is found by likeness. Milestones that later tickets belong to are listed with everything open in them, because the ticket that undoes your work may share no words with it.
+
+## Duplicate code
+
+`dot recall similar` takes each function and type the current branch adds, committed or not, and
+lists the three closest pieces of existing code in the same language, outside tests. It is meant to
+be read by someone who then opens both: it always has a closest match, so most lines are noise. It
+sees existing code as of the last refresh, so two copies inside one unmerged branch do not find
+each other. The reviewer subagent runs it.
 
 ## Agents
 

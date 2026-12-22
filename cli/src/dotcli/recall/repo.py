@@ -25,7 +25,7 @@ _LISTED = 40
 """Files a commit entry names before it only counts them."""
 
 
-def _branch(checkout: Path) -> str:
+def branch(checkout: Path) -> str:
     name = git.default_branch(checkout)
     if not name:
         raise DotError(f"{checkout} has no default branch")
@@ -39,7 +39,7 @@ def _branch(checkout: Path) -> str:
 def commits(checkout: Path, out: Export) -> None:
     layout = "--format=%x01%h%x02%cs%x02%s%x02%b%x03"
     log = proc.capture(
-        ["git", "-C", checkout, "log", _branch(checkout), "--name-only", layout],
+        ["git", "-C", checkout, "log", branch(checkout), "--name-only", layout],
         errors="replace",
     ).stdout
     for record in log.split("\x01")[1:]:
@@ -63,7 +63,7 @@ def files(checkout: Path, out: Export) -> None:
     """Docs become entries. Code is copied as it is, so results name real paths, except that
     a leading dot in a folder or file name becomes ``dot-``: QMD skips hidden folders."""
     with tempfile.NamedTemporaryFile(suffix=".tar") as tmp:
-        proc.run(["git", "-C", checkout, "archive", "-o", tmp.name, _branch(checkout)])
+        proc.run(["git", "-C", checkout, "archive", "-o", tmp.name, branch(checkout)])
         with tarfile.open(tmp.name) as tar:
             for member in tar:
                 path = member.name

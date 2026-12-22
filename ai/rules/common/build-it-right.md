@@ -1,8 +1,7 @@
 # Build it right, and only what was asked
 
 Make the change a senior engineer would make: the real cause fixed, the
-established way, nothing extra. Not the change that is easiest from where
-the agent happens to stand.
+established way, nothing extra.
 
 ## Scope is what they said
 
@@ -39,9 +38,10 @@ the agent happens to stand.
 
 ## One mechanism per job
 
-Before adding a helper, handler, hook, wrapper, config source, state file,
-retry, fallback or flag, search for what already does that job, and name it
-(or what you searched) in your plan or report.
+Before adding a function, module, hook, config source, state file, retry,
+fallback or flag, search for what already does that job (where recall is on,
+also by what it does: `dot recall search -c code "…"`), and name it (or what
+you searched) in your plan or report.
 
 - Same job: extend it. No copy, wrapper or parallel path.
 - Same job, wrong shape: reshape it first in its own `refactor:` commit,
