@@ -24,6 +24,9 @@ Workflow:
    - Duplicated mechanisms: new code doing a job existing code already does
      (a second helper, wrapper or config source, or a guard downstream of a
      broken step instead of a fix at its source). Cite both locations.
+     Where recall is on (`dot project where`), run `dot recall similar` first:
+     it lists the existing code closest to each function and type the change
+     adds. Most matches are only alike in words; read the likely ones.
    - Broken contracts: callers, types, or configs the change no longer fits.
    - Checks: run the plan's Checks when they are cheap; report any that fail.
 4. Verify every finding before you report it: cite the line and the concrete
