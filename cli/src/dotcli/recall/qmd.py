@@ -186,7 +186,7 @@ class _Connection(http.client.HTTPConnection):
 
 
 def ask(source: Source, query: Json) -> list[Json]:
-    """The entries closest to ``query``'s ``text``, best first."""
+    """The entries that answer ``query``, in the order its ``by`` names."""
     serve(source)
     link = _Connection(_socket(source))
     try:

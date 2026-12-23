@@ -7,7 +7,7 @@ import re
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from dotcli.core import jsonfile
 from dotcli.core.errors import DotError
@@ -16,6 +16,10 @@ from dotcli.recall.config import Source
 from dotcli.recall.entries import short
 
 type Json = dict[str, Any]
+type Order = Literal["meaning", "words", "date"]
+"""``meaning`` takes every entry, closest first. The other two take only those that contain the
+text: by how much they are about it, or newest first with the undated ones, such as docs, on
+top."""
 
 HISTORY = tuple(kind for kind in qmd.COLLECTIONS if kind != "code")
 """What a search covers unless told otherwise. Code answers most questions with a file that
@@ -25,6 +29,9 @@ _QUERY = 1500
 _COMPONENTS = 14
 _RANK = 60
 """The usual constant of reciprocal rank fusion."""
+_POOL = 200
+"""How deep both searches are read before their ranks are joined: an entry far down one list
+can still come first for being in the other."""
 
 
 @dataclass(frozen=True)
@@ -76,11 +83,16 @@ def query(
     rules: Sequence[Json] = (),
     limit: int = 8,
     keep: Callable[[Hit], bool] = _anything,
+    by: Order = "meaning",
 ) -> list[Hit]:
     """The best entry of each ticket, conversation or file, ``limit`` of them if there are
     that many. One long ticket can fill the first places, so more entries are asked for than
     wanted, and more again until the list is full."""
-    asked: Json = {"text": " ".join(text.split())[:_LONGEST], "collections": list(kinds)}
+    asked: Json = {
+        "text": " ".join(text.split())[:_LONGEST],
+        "collections": list(kinds),
+        "by": by,
+    }
     if rules:
         joined = {"operator": "and", "operands": list(rules)}
         asked["filter"] = rules[0] if len(rules) == 1 else joined
@@ -101,6 +113,37 @@ def query(
         if len(best) >= limit or len(items) < depth:
             return list(best.values())[:limit]
         depth *= 4
+
+
+def find(
+    source: Source,
+    text: str,
+    *,
+    kinds: Sequence[str] = HISTORY,
+    rules: Sequence[Json] = (),
+    limit: int = 8,
+    newest: bool = False,
+) -> list[Hit]:
+    """What contains ``text`` as well as what resembles it: by meaning alone, "pump seal"
+    also finds every other seal, and misses entries that name it in passing.
+
+    With ``newest``, all that contain it come first, by date. Without, the two rankings are
+    joined, as the best answer may be an old one."""
+    depth = limit if newest else max(limit, _POOL)
+    named = query(
+        source, text, kinds=kinds, rules=rules, limit=depth, by="date" if newest else "words"
+    )
+    if newest and len(named) == limit:
+        return named
+    alike = query(source, text, kinds=kinds, rules=rules, limit=depth)
+    found: dict[str, Hit] = {}
+    score: defaultdict[str, float] = defaultdict(float)
+    for ranked in (named, alike):
+        for rank, hit in enumerate(ranked):
+            found.setdefault(parent(hit.path), hit)
+            score[parent(hit.path)] += 1 / (_RANK + rank)
+    homes = list(found) if newest else sorted(found, key=lambda home: -score[home])
+    return [found[home] for home in homes[:limit]]
 
 
 def speaker(source: Source, path: str, line: int) -> str | None:

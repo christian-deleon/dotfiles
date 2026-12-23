@@ -1,6 +1,6 @@
 # Recall
 
-`dot recall` searches what a project has written down, by meaning: issues and merge requests with their comments and reviews, the conversations held in its folders with Claude Code, Grok, OpenCode and Antigravity, commits, docs, agent notes and code. Options are in `dot recall <command> --help`; this page covers what help does not.
+`dot recall` searches what a project has written down, by words and by meaning: issues and merge requests with their comments and reviews, the conversations held in its folders with Claude Code, Grok, OpenCode and Antigravity, commits, docs, agent notes and code. Options are in `dot recall <command> --help`; this page covers what help does not.
 
 ```bash
 dot recall                                             # search as you type (see Browsing)
@@ -19,7 +19,7 @@ It runs only on profiles with the `recall` item, today `omarchy-personal`: the e
 
 `dot recall` on its own opens [fzf](https://github.com/junegunn/fzf) on the current project. `dot recall search` without a question does the same and takes the usual options, so `dot recall search -c code` browses code.
 
-- **Type** to search by meaning. The 200 closest entries are listed (`-n` changes that), and the preview shows the selected one at the matching spot.
+- **Type** to search. Entries that contain what you typed come first, newest first, with undated ones such as docs on top; entries that only resemble it in meaning fill the rest of the list. It holds 200 (`-n` changes that), and the preview shows the selected one at the matching spot.
 - **Tab** freezes those results and filters them by their letters, in fzf's [search syntax](https://github.com/junegunn/fzf#search-syntax): `issue open 'postgres !closed`. Tab again goes back to the question.
 - **Enter** opens the entry read-only in Neovim, or in `$EDITOR` without it; closing it returns to the list. **Esc** leaves.
 
@@ -71,6 +71,8 @@ Every project has its own export, index and search server, and the current folde
 The search server (`recall/server.mjs`) starts with the first search and ends itself after half an hour without one. It is ours because QMD's own returns at most 20 matches.
 
 ## Reading the results
+
+`dot recall search "<question>"` favors entries that contain the words, in that order next to each other, but does not sort by date, because the best answer may be an old one. A question nobody wrote down word for word is ranked by meaning alone.
 
 A search always returns its closest matches, relevant or not; the score cannot tell. Open the entry before relying on it. In `dot recall issue`, links and blockers are facts from the tracker, while later and earlier work is found by likeness. Milestones that later tickets belong to are listed with everything open in them, because the ticket that undoes your work may share no words with it.
 

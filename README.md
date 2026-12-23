@@ -48,7 +48,7 @@ dot project link [name]        # Symlink per-project AGENTS.md (private overlay 
 dot project unlink             # Remove the per-project symlinks
 dot project list|status|pull   # List projects / show cwd state / pull latest agent-files
 dot recall                     # Search issues, conversations and commits as you type, filter with fzf
-dot recall search "<question>"  # Search issues, conversations and commits by meaning (docs/recall.md)
+dot recall search "<question>"  # Search issues, conversations and commits by words and meaning (docs/recall.md)
 dot recall issue <n>           # Brief a ticket: links, what was filed later, similar work
 dot recall similar             # Existing code closest to what this branch adds
 dot sb up|agent|sh|…           # Run this project's agents in a sandbox (docs/sandbox.md)
@@ -170,7 +170,7 @@ Every item the repo knows about — tools, configs, bundles, handlers — is dec
 - [Manifest schema](docs/manifest.md) — the universal inventory of items
 - [Profiles](docs/profiles.md) — curated per-machine install sets
 - [Tombstones](docs/tombstones.md) — desired-state absences for retired tools
-- [Recall](docs/recall.md) — searching a project's history by meaning
+- [Recall](docs/recall.md) — searching a project's history by words and meaning
 - [AI config](docs/ai.md) — skills, agents, rules, MCP for Claude Code, Grok, OpenCode, and Antigravity
 - [Agent-file overlays](docs/dot-agent.md) — per-project and per-env AGENTS.md via `dot project` and `dot ai env`
 - [Functions reference](docs/functions.md)

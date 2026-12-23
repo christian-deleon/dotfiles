@@ -1,5 +1,6 @@
-"""The fzf browser behind a bare ``dot recall``. It searches by meaning while you type; Tab
-freezes what was found and filters it by its letters, and Tab again goes back."""
+"""The fzf browser behind a bare ``dot recall``. It searches while you type, by words
+and by meaning; Tab freezes what was found and filters it by its letters, and Tab again goes
+back."""
 
 from __future__ import annotations
 
