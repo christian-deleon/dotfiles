@@ -61,7 +61,7 @@ Every project has its own export, index and search server, and the current folde
 
 ## How it stays current
 
-`dot-recall.timer` refreshes every project half-hourly. A refresh writes a new export beside the live one, moves over only what differs, and embeds that. If any source fails (a forge out of reach, say) nothing changes and the next run catches up; a search warns when the index is over a day old.
+`dot-recall.timer` refreshes all projects every 15 minutes. A refresh writes a new export beside the live one, moves over only what differs, and embeds that. If any source fails (a forge out of reach, say) nothing changes and the next run catches up; a search warns when the index is over a day old.
 
 - **Commits and code** are as new as the checkout's last `git fetch`. The refresh never fetches: over SSH that could raise a 1Password prompt in the background.
 - **Conversations are never removed**, so they outlive the harnesses' own compaction and clean-up of old transcripts. The export is the only copy then: it is in `~/.local/share/dotfiles/recall/<name>/`, readable only by you.

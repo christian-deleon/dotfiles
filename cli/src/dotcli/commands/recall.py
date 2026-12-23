@@ -48,7 +48,7 @@ def group(ctx: click.Context) -> None:
 
     Each project has an index of its own, chosen by the current folder. It covers the
     projects dot recall init has added, and a timer
-    refreshes them every half hour. See docs/recall.md.
+    refreshes them every 15 minutes. See docs/recall.md.
     """
     from dotcli.core import ui
 
