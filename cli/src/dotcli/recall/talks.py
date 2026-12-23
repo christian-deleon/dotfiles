@@ -267,13 +267,24 @@ def _opencode(mine: Mine) -> Iterator[Found]:
 
 def _opencode_talk(db: sqlite3.Connection, session: str, title: str | None) -> Talk | None:
     turns: list[Turn] = []
-    for kind, at, raw in db.execute(
-        "select type, time_created, data from session_message"
+    # Newer versions keep an answer's content apart, and leave it empty in the message.
+    parts: defaultdict[str, list[Json]] = defaultdict(list)
+    for message, raw in db.execute(
+        "select message_id, data from session_part"
+        " where session_id = ? and type = 'text' order by message_id, ordinal",
+        (session,),
+    ):
+        parts[message].append(json.loads(raw))
+    for message, kind, at, raw in db.execute(
+        "select id, type, time_created, data from session_message"
         " where session_id = ? and type in ('user', 'assistant') order by seq",
         (session,),
     ):
         data = json.loads(raw)
-        text = (data.get("text") or "") if kind == "user" else _text(data.get("content"))
+        if kind == "user":
+            text = data.get("text") or ""
+        else:
+            text = _text(data.get("content") or parts[message])
         turns.append((_role(kind), text, _day_of(at)))
     # Sessions from before OpenCode's v2 store have only the older tables.
     if not turns:

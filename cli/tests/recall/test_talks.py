@@ -208,9 +208,10 @@ def test_opencode_reads_top_level_sessions_of_the_folder(source: Source, out: Ex
     with sqlite3.connect(path) as db:
         db.executescript(
             "create table session_v2(id, title, time_created, directory, parent_id);"
-            "create table session_message(session_id, type, time_created, data, seq);"
+            "create table session_message(id, session_id, type, time_created, data, seq);"
             "create table message(id, data); create table part(session_id, message_id,"
             " time_created, data);"
+            "create table session_part(message_id, session_id, ordinal, type, data);"
         )
         here, elsewhere = str(source.checkout), str(source.checkout.with_name("other"))
         ms = 1772366400000
@@ -225,16 +226,36 @@ def test_opencode_reads_top_level_sessions_of_the_folder(source: Source, out: Ex
         answer = json.dumps({"content": [{"type": "text", "text": "Worn seal."}]})
         for sid in ("o1", "o2", "o3"):
             db.execute(
-                "insert into session_message values (?,?,?,?,1)",
-                (sid, "user", ms, json.dumps({"text": LONG})),
+                "insert into session_message values (?,?,?,?,?,1)",
+                (f"{sid}-1", sid, "user", ms, json.dumps({"text": LONG})),
             )
             db.execute(
-                "insert into session_message values (?,?,?,?,2)", (sid, "assistant", ms, answer)
+                "insert into session_message values (?,?,?,?,?,2)",
+                (f"{sid}-2", sid, "assistant", ms, answer),
+            )
+        # Newer versions leave the message empty and keep its content in parts.
+        db.execute(
+            "insert into session_message values ('o1-3','o1','assistant',?,?,3)",
+            (ms, json.dumps({"content": []})),
+        )
+        for n, part in enumerate(
+            (
+                {"type": "reasoning", "text": "hmm"},
+                {"type": "text", "text": "Seal swapped."},
+                {"type": "text", "text": "No more leak."},
+            )
+        ):
+            db.execute(
+                "insert into session_part values ('o1-3','o1',?,?,?)",
+                (n, part["type"], json.dumps(part)),
             )
     talks.export(source, out)
     found = entries(out)
     assert list(found) == ["opencode-o1"]
-    assert "**Agent:** Worn seal." in found["opencode-o1"][0]
+    [entry] = found["opencode-o1"]
+    assert "**Agent:** Worn seal." in entry
+    assert "**Agent:** Seal swapped.\nNo more leak." in entry
+    assert "hmm" not in entry
 
 
 def test_antigravity_adds_the_plan_it_wrote(source: Source, out: Export) -> None:
