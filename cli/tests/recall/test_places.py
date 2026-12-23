@@ -56,6 +56,16 @@ def test_a_second_copy_of_the_repository_is_found(widget: Path) -> None:
     assert found.unsure == {}
 
 
+def test_folders_used_only_from_groks_desktop_app_are_found(widget: Path) -> None:
+    copy = clone("elsewhere/copy", ORIGIN)
+    session = Path.home() / ".grok/agent-host-daemon/sessions/d1"
+    session.mkdir(parents=True)
+    (session / "meta.json").write_text(
+        json.dumps({"title": "Leak", "workspacePaths": [str(copy)], "createdAtMs": 1772366400000})
+    )
+    assert look(widget).sure == {copy: 1}
+
+
 def test_the_projects_other_repositories_are_found(widget: Path) -> None:
     db = clone("code/widget-db", "git@git.example.com:acme/widget-db.git")
     claude(db)

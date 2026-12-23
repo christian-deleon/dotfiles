@@ -1,6 +1,6 @@
 # Recall
 
-`dot recall` searches what a project has written down, by words and by meaning: issues and merge requests with their comments and reviews, the conversations held in its folders with Claude Code, Grok, OpenCode and Antigravity, commits, docs, agent notes and code. Options are in `dot recall <command> --help`; this page covers what help does not.
+`dot recall` searches what a project has written down, by words and by meaning: issues and merge requests with their comments and reviews, the conversations held in its folders with Claude Code, Grok, OpenCode and Antigravity (terminal and desktop apps alike), commits, docs, agent notes and code. Options are in `dot recall <command> --help`; this page covers what help does not.
 
 ```bash
 dot recall                                             # search as you type (see Browsing)
@@ -69,6 +69,18 @@ Every project has its own export, index and search server, and the current folde
 - **Left out:** tool calls and their output, subagents, commit-message sessions, lock files and fixtures.
 
 The search server (`recall/server.mjs`) starts with the first search and ends itself after half an hour without one. It is ours because QMD's own returns at most 20 matches.
+
+### Where conversations come from
+
+| Harness | Read from |
+|---|---|
+| Claude Code | `~/.claude/projects` |
+| Grok, terminal | `~/.grok/sessions`, and `~/.grok/agent-host` for newer versions |
+| Grok Build desktop (formerly Cursor), shown as `grok-desktop` | `~/.grok/agent-host-daemon` |
+| OpenCode, terminal and desktop | `~/.local/share/opencode/opencode.db` |
+| Antigravity | `~/.gemini/antigravity-cli` |
+
+These formats are private to each harness and change without notice. When conversations turn up with your prompts and no answers, the harness has probably moved them: fix its reader in `talks.py`.
 
 ## Reading the results
 

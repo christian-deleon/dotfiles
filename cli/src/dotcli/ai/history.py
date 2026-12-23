@@ -48,9 +48,13 @@ def antigravity_conversations() -> dict[str, Any]:
     return cast(dict[str, Any], data) if isinstance(data, dict) else {}
 
 
+def grok_home() -> Path:
+    return Path(os.environ.get("GROK_HOME") or Path.home() / ".grok")
+
+
 def grok_sessions() -> Path:
     """One folder per working folder, named by its percent-encoded path."""
-    return Path(os.environ.get("GROK_HOME") or Path.home() / ".grok") / "sessions"
+    return grok_home() / "sessions"
 
 
 def grok_sessions_dir(path: Path) -> Path:
