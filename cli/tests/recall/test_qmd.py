@@ -101,6 +101,19 @@ def test_a_server_with_another_model_is_not_asked(
     assert len(started(folder)) == 2
 
 
+def test_a_server_from_before_an_update_is_not_asked(
+    configure: Configure, folder: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    script = tmp_path / "dotfiles/recall/server.mjs"
+    script.parent.mkdir(parents=True)
+    monkeypatch.setattr(qmd.paths, "dotfiles_dir", lambda: tmp_path / "dotfiles")
+    source = indexed(configure)
+    for text in ("// old", "// old", "// new"):
+        script.write_text(text)
+        qmd.ask(source, ANY)
+    assert len(started(folder)) == 2
+
+
 def test_a_server_that_died_is_replaced(configure: Configure, folder: Path) -> None:
     source = indexed(configure)
     qmd.ask(source, ANY)
