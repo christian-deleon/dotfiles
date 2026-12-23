@@ -184,13 +184,13 @@ def search(
     as_json: bool,
     rows: bool,
 ) -> None:
-    """Find what was written about QUESTION, best match first.
+    """Find what was written about QUESTION, by its words and by its meaning.
 
-    Without QUESTION, a terminal gets the interactive search: results as you type, and Tab to
-    filter them.
+    Without QUESTION, a terminal gets the interactive search: results as you type, those that
+    contain your words first and newest first, and Tab to filter them.
 
     Shows the best entry of each ticket, conversation, commit or file, with its date and
-    who said it. The closest match is always shown first, even when nothing really fits:
+    who said it, best match first. There is always a match, even when nothing really fits:
     read the entry before relying on it.
     """
     from dotcli.core import ui
@@ -223,8 +223,13 @@ def search(
     if before:
         rules.append(finder.rule("date", "lte", before))
     implied = ("tickets",) if only_open else ("talks",) if mine else finder.HISTORY
-    hits = finder.query(
-        source, " ".join(question), kinds=kinds or implied, rules=rules, limit=limit
+    hits = finder.find(
+        source,
+        " ".join(question),
+        kinds=kinds or implied,
+        rules=rules,
+        limit=limit,
+        newest=rows,
     )
     if rows:
         for hit in hits:
@@ -239,7 +244,7 @@ def search(
     if not hits:
         ui.info("nothing found")
     elif len(hits) == limit:
-        ui.out(_style(f"The {limit} closest; -n {limit * 5} shows more.", dim=True))
+        ui.out(_style(f"The first {limit}; -n {limit * 5} shows more.", dim=True))
 
 
 @group.command()

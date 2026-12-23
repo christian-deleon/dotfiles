@@ -89,6 +89,40 @@ def test_filters_are_joined(source: Source, index: Index) -> None:
     assert index.asked[0]["filter"] == {"operator": "and", "operands": rules}
 
 
+def test_newest_puts_what_names_the_term_above_what_resembles_it(
+    source: Source, index: Index
+) -> None:
+    names_it = [result("docs/pump.md"), result("tickets/0009/001.md"), result("commits/a.md")]
+    resembles_it = [result("commits/z.md"), result("tickets/0009/000.md"), result("commits/y.md")]
+    index.answers = [names_it, resembles_it]
+    hits = search.find(source, "pump seal", limit=4, newest=True)
+    assert paths(hits) == ["docs/pump.md", "tickets/0009/001.md", "commits/a.md", "commits/z.md"]
+    assert [asked["by"] for asked in index.asked] == ["date", "meaning"]
+
+
+def test_without_newest_an_entry_both_searches_find_comes_first(
+    source: Source, index: Index
+) -> None:
+    index.answers = [
+        [result("commits/names.md"), result("commits/both.md")],
+        [result("commits/resembles.md"), result("commits/both.md")],
+    ]
+    hits = search.find(source, "pump seal", limit=2)
+    assert paths(hits)[0] == "commits/both.md"
+    assert len(hits) == 2
+    assert [asked["by"] for asked in index.asked] == ["words", "meaning"]
+
+
+@pytest.mark.parametrize("newest", [True, False])
+def test_a_question_nobody_wrote_down_keeps_the_order_by_meaning(
+    source: Source, index: Index, newest: bool
+) -> None:
+    alike = [result(f"commits/{name}.md") for name in "cab"]
+    index.answers = [[], alike]
+    hits = search.find(source, "why does the pump stop", limit=8, newest=newest)
+    assert paths(hits) == ["commits/c.md", "commits/a.md", "commits/b.md"]
+
+
 def test_a_brief_groups_links_and_finds_the_later_ticket(source: Source, index: Index) -> None:
     mention = {"path": "talks/claude-x/000.md", "date": "2026-02-09", "title": "chat"}
     own = {"path": "tickets/0002/001.md", "date": "2026-02-08", "title": "itself"}

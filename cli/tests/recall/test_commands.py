@@ -107,10 +107,11 @@ def test_options_become_filters(
     qmd.update(source)
     monkeypatch.chdir(source.checkout)
     run(cli, ["recall", "search", "--mine", "--since", "2026-01-01", "q"])
-    asked = json.loads((qmd_folder / "asked").read_text())
-    assert asked["collections"] == ["talks"]
-    fields = [r["field"] for r in asked["filter"]["operands"]]
-    assert fields == ["by", "date"]
+    searches = [json.loads(line) for line in (qmd_folder / "asked").read_text().splitlines()]
+    assert {asked["by"] for asked in searches} == {"words", "meaning"}
+    for asked in searches:
+        assert asked["collections"] == ["talks"]
+        assert [r["field"] for r in asked["filter"]["operands"]] == ["by", "date"]
     assert run(cli, ["recall", "search", "--since", "last week", "q"]) == 64
 
 
@@ -312,6 +313,8 @@ def test_the_pickers_rows_carry_the_place_and_one_line_to_filter(
     assert path == str(source.corpus / "talks/claude-x/000.md")
     assert line == "5"
     assert shown.split() == ["2026-02-01", "conversation", "claude", "chat", "**You:**", "alpha"]
+    asked = json.loads((qmd_folder / "asked").read_text().splitlines()[0])
+    assert asked["by"] == "date"
     assert run(cli, ["recall", "search", "--rows", "--", ""]) == 0
     assert capsys.readouterr().out == ""
 

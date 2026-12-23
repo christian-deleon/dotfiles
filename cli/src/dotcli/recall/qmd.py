@@ -112,12 +112,18 @@ def embed(source: Source) -> None:
         raise DotError(f"qmd embedded nothing: {said.strip()[-300:] or f'see {log}'}")
 
 
+def _script() -> Path:
+    return paths.dotfiles_dir() / "recall/server.mjs"
+
+
 def _socket(source: Source) -> Path:
-    """Where the project's server listens. Named after the data folder and the model, so the
-    socket itself says whose server it is, also between two homes that share a runtime folder,
-    and that it can read the index."""
+    """Where the project's server listens. Named after the data folder, the model and the
+    server's own code, so the socket itself says whose server it is, also between two homes that
+    share a runtime folder, that it can read the index, and that it knows what it is asked: a
+    server in use outlives an update."""
     runtime = os.environ.get("XDG_RUNTIME_DIR")
-    name = hashlib.sha256(f"{source.data}\n{EMBED_MODEL}".encode()).hexdigest()[:16]
+    made_of = f"{source.data}\n{EMBED_MODEL}\n{_script().read_text()}"
+    name = hashlib.sha256(made_of.encode()).hexdigest()[:16]
     return Path(runtime or source.data) / f"dot-recall-{name}.sock"
 
 
@@ -148,7 +154,7 @@ def serve(source: Source) -> None:
             job = subprocess.Popen(
                 [
                     "node",
-                    paths.dotfiles_dir() / "recall/server.mjs",
+                    _script(),
                     package,
                     paths.xdg_cache() / "qmd" / f"{source.name}.sqlite",
                     _config(source),
@@ -180,7 +186,7 @@ class _Connection(http.client.HTTPConnection):
 
 
 def ask(source: Source, query: Json) -> list[Json]:
-    """The entries closest to ``query``'s ``text``, best first."""
+    """The entries that answer ``query``, in the order its ``by`` names."""
     serve(source)
     link = _Connection(_socket(source))
     try:

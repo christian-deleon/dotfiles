@@ -4,7 +4,8 @@
 // QMD has a server too, but that one returns at most 20 matches however many are asked for.
 //
 // Usage: node server.mjs <qmd package> <index.sqlite> <index.yml> <socket>
-// POST {text, limit, collections, filter} answers {results}, best first.
+// POST {text, limit, collections, filter, by} answers {results}. By "meaning" these are the
+// closest entries; by "words" and "date" only those that contain the text, best or newest first.
 import { rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { connect } from "node:net";
@@ -19,8 +20,26 @@ const [qmd, dbPath, configPath, socket] = process.argv.slice(2);
 const { createStore, extractSnippet } = await import(pathToFileURL(join(qmd, "dist/index.js")));
 const store = await createStore({ dbPath, configPath });
 
-async function search({ text, limit, collections, filter }) {
-  const found = await store.searchVector(text, { limit, collection: collections, filter });
+// QMD ranks before it cuts to the limit, so the newest are only known once all are read.
+async function containing({ text, limit, collections, filter, by }) {
+  const phrase = `"${text.replaceAll('"', " ")}"`;
+  const newest = by === "date";
+  const found = await store.searchLex(phrase, {
+    limit: newest ? Number.MAX_SAFE_INTEGER : limit,
+    collection: collections,
+    filter,
+  });
+  if (!newest) return found;
+  const day = (hit) => hit.metadata?.date ?? "9999";
+  return found.sort((a, b) => (day(a) < day(b)) - (day(a) > day(b))).slice(0, limit);
+}
+
+async function search(query) {
+  const { text, limit, collections, filter, by } = query;
+  const found =
+    by === "meaning"
+      ? await store.searchVector(text, { limit, collection: collections, filter })
+      : await containing(query);
   return found.map((hit) => {
     const { line, snippet } = extractSnippet(hit.body, text, SNIPPET_CHARS, hit.chunkPos);
     return { file: hit.displayPath, title: hit.title, metadata: hit.metadata, line, snippet };
