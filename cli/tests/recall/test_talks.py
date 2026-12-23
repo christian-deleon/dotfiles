@@ -268,6 +268,96 @@ def test_antigravity_adds_the_plan_it_wrote(source: Source, out: Export) -> None
     assert "**Agent:** Swap the seal" in entries(out)["antigravity-a1"][0]
 
 
+def agent_host(
+    source: Source, store: str, sid: str, *, title: str | None = "Pump leak", at: str = ""
+) -> Path:
+    """A session of the store Grok's desktop app and newer terminal versions share."""
+    folder = Path.home() / ".grok" / store / "sessions" / sid
+    folder.mkdir(parents=True)
+    meta = {"workspacePaths": [at or str(source.checkout)], "createdAtMs": 1772366400000}
+    (folder / "meta.json").write_text(json.dumps(meta | ({"title": title} if title else {})))
+    return folder
+
+
+def asked(text: str, day: str = "Friday, Mar 6, 2026") -> dict[str, Any]:
+    stamp = f"<timestamp>{day}, 9:02 PM (UTC-5)</timestamp>"
+    return {"role": "user", "content": f"{stamp}\n<user_query>\n{text}\n</user_query>"}
+
+
+def answered(text: str) -> dict[str, Any]:
+    call = {"type": "tool-call", "toolName": "Read"}
+    thought = {"type": "reasoning", "text": "hmm"}
+    return {"role": "assistant", "content": [thought, {"type": "text", "text": text}, call]}
+
+
+def prompt_list(folder: Path, messages: list[dict[str, Any]], order: list[int]) -> None:
+    """The session's database: messages by hash, and the order they were sent in."""
+    with sqlite3.connect(folder / "session.sqlite") as db:
+        db.execute("create table cursorDiskKV(key text unique, value blob)")
+        for n, message in enumerate(messages):
+            row = (f"agentKv:blob:{bytes([n] * 32).hex()}", json.dumps(message).encode())
+            db.execute("insert into cursorDiskKV values (?,?)", row)
+        for at, n in enumerate(order):
+            row = (f"agentHost:prompt:{at:012}", bytes([n] * 32))
+            db.execute("insert into cursorDiskKV values (?,?)", row)
+
+
+def host_transcript(store: str, sid: str, messages: list[dict[str, Any]]) -> None:
+    lines = [
+        {"role": m["role"], "message": {"content": [{"type": "text", "text": m["content"]}]}}
+        for m in messages
+    ]
+    project = Path.home() / ".grok" / store / "projects/some-folder"
+    write_lines(project / "agent-transcripts" / sid / f"{sid}.jsonl", lines)
+
+
+def test_grok_desktop_is_read_in_the_order_of_its_prompt_list(source: Source, out: Export) -> None:
+    second = "And the second question, which came a day later, is about the valve itself."
+    messages = [
+        answered("Worn seal."),
+        {"role": "user", "content": "<user_info>Shell: bash</user_info>"},
+        asked(second, "Saturday, Mar 7, 2026"),
+        asked(LONG),
+        {"role": "tool", "content": [{"type": "text", "text": "file contents"}]},
+    ]
+    # Compaction sends the first prompt again.
+    prompt_list(agent_host(source, "agent-host-daemon", "d1"), messages, [1, 3, 4, 0, 3, 2])
+    talks.export(source, out)
+    found = entries(out)
+    assert list(found) == ["grok-desktop-d1"]
+    first, last = found["grok-desktop-d1"]
+    assert "# Pump leak" in first
+    assert "**You:** Please work out" in first
+    assert "**Agent:** Worn seal." in first
+    assert 'date: "2026-03-06"' in first
+    assert 'date: "2026-03-07"' in last
+    for noise in ("hmm", "file contents", "Shell: bash", "9:02 PM"):
+        assert noise not in first + last
+
+
+def test_grok_terminal_sessions_without_a_prompt_list_are_read_from_the_transcript(
+    source: Source, out: Export
+) -> None:
+    prompt_list(agent_host(source, "agent-host", "t1"), [asked(LONG)], [])
+    host_transcript(
+        "agent-host", "t1", [asked(LONG), {"role": "assistant", "content": "Worn seal."}]
+    )
+    typed = {"session_id": "t1", "prompt": LONG, "timestamp": "2026-03-06T12:00:00Z"}
+    log = Path.home() / ".grok/sessions" / quote(str(source.checkout), safe="")
+    write_lines(log / "prompt_history.jsonl", [typed])
+    talks.export(source, out)
+    [entry] = entries(out)["grok-t1"]
+    assert "**Agent:** Worn seal." in entry
+
+
+def test_grok_desktop_subagents_and_other_projects_stay_out(source: Source, out: Export) -> None:
+    for sid, title, at in (("sub", None, ""), ("other", "Leak", "/elsewhere")):
+        folder = agent_host(source, "agent-host-daemon", sid, title=title, at=at)
+        prompt_list(folder, [asked(LONG)], [0])
+    talks.export(source, out)
+    assert not out.counts["talks"]
+
+
 def test_antigravity_is_read_from_its_transcript(source: Source, out: Export) -> None:
     home = Path.home() / ".gemini/antigravity-cli"
     prompt = {"workspace": str(source.checkout), "conversationId": "a2", "timestamp": 1772366400}

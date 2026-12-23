@@ -115,7 +115,7 @@ def _row(source: Source, hit: Hit) -> str:
     """One line of the interactive search: the file, the line in it, and what fzf shows."""
     meta = hit.meta
     kind = click.style(f"{meta.get('kind') or 'code':<13}", fg="cyan")
-    state = f"{meta.get('state') or meta.get('harness') or '':<11}"
+    state = f"{meta.get('state') or meta.get('harness') or '':<12}"
     excerpt = click.style(_excerpt(hit.snippet), dim=True)
     shown = f"{meta.get('date') or '':<10}  {kind} {state} {_title(hit)}  {excerpt}"
     return f"{source.corpus / hit.path}\t{hit.line}\t{shown.replace('\t', ' ')}"

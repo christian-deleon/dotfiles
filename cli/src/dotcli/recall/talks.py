@@ -1,6 +1,7 @@
 """Conversations held in a project's folders with Claude Code, Grok, OpenCode and
-Antigravity: one entry per prompt with everything answered to it. Tool calls and their
-output, subagents and the harnesses' own injected text are left out."""
+Antigravity, in the terminal or a desktop app: one entry per prompt with everything answered
+to it. Tool calls and their output, subagents and the harnesses' own injected text are left
+out."""
 
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from functools import partial
+from itertools import chain
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import unquote
@@ -46,7 +48,11 @@ _AUTOMATED = re.compile(
     r"\s*(?:\[session message|Another Claude session sent|Base directory for this skill"
     r"|## Task\b|Caveat: The messages below|\[Request interrupted)"
 )
+_ASKED = re.compile(r"<user_query>(.*?)</user_query>", re.DOTALL)
+_ASKED_ON = re.compile(r"<timestamp>\w+, (\w+ \d+, \d+)")
 _REQUEST = re.compile(r"<USER_REQUEST>(.*?)</USER_REQUEST>", re.DOTALL)
+_AGENT_HOSTS = {"agent-host": "grok", "agent-host-daemon": "grok-desktop"}
+"""Grok's newer stores, by whose sessions they hold: the terminal's and the desktop app's."""
 _CONTINUED = "This session is being continued"
 _UNREADABLE = (OSError, sqlite3.Error, ValueError, KeyError, TypeError, AttributeError)
 _SHORT_EXCHANGE = 150
@@ -231,7 +237,7 @@ def _grok_talk(session: Path) -> Talk | None:
             return None
         if kind in ("user", "assistant") and not item.get("synthetic_reason"):
             text = _text(item.get("content"))
-            typed = re.search(r"<user_query>(.*?)</user_query>", text, re.DOTALL)
+            typed = _ASKED.search(text)
             chat.append((_role(kind), typed[1] if typed else text, started))
     # Compaction rewrites the chat history and leaves the update log whole.
     turns = _grok_log(session / "updates.jsonl") or chat
@@ -248,6 +254,69 @@ def _grok_log(file: Path) -> list[Turn]:
         if who and (text := _inner(update, "content").get("text")):
             turns.append((who, text, _day_of(int(item["timestamp"]))))
     return turns
+
+
+def _agent_host_sessions(harness: str) -> Iterator[tuple[Path, Json]]:
+    """The conversations in a store of Grok's agent host. Only those have a title: subagents
+    and sessions nobody wrote in have none."""
+    for store, holds in _AGENT_HOSTS.items():
+        if holds == harness:
+            for file in sorted((history.grok_home() / store / "sessions").glob("*/meta.json")):
+                if (meta := _object(file)).get("title"):
+                    yield file.parent, meta
+
+
+def _agent_host(harness: str, mine: Mine) -> Iterator[Found]:
+    for session, meta in _agent_host_sessions(harness):
+        if any(mine(folder) for folder in meta.get("workspacePaths") or ()):
+            yield session.name, partial(_agent_host_talk, harness, session, meta)
+
+
+def _agent_host_talk(harness: str, session: Path, meta: Json) -> Talk | None:
+    day = _day_of(meta.get("createdAtMs") or 0)
+    turns: list[Turn] = []
+    for message in _prompt_list(session) or _agent_host_transcript(session):
+        role, text = message.get("role"), _text(message.get("content"))
+        if role == "user" and (typed := _ASKED.findall(text)):
+            if on := _ASKED_ON.search(text):
+                day = datetime.strptime(on[1], "%b %d, %Y").date().isoformat()
+            turns.append(("You", "\n\n".join(typed), day))
+        elif role == "assistant":
+            turns.append(("Agent", text, day))
+    return Talk(harness, session.name, turns, meta["title"]) if turns else None
+
+
+def _prompt_list(session: Path) -> list[Json]:
+    """The messages in the order they were first sent. The desktop app keeps that list, and
+    its transcripts miss prompts that are in it. The terminal's sessions have none."""
+    path = session / "session.sqlite"
+    if not path.exists():
+        return []
+    db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    try:
+        sent = db.execute(
+            "select value from cursorDiskKV where key like 'agentHost:prompt:%' order by key"
+        ).fetchall()
+        found: list[Json] = []
+        # Compaction sends earlier messages again.
+        for digest in dict.fromkeys(bytes(value) for (value,) in sent):
+            row = db.execute(
+                "select value from cursorDiskKV where key = ?", (f"agentKv:blob:{digest.hex()}",)
+            ).fetchone()
+            if row:
+                found.append(json.loads(row[0]))
+        return found
+    finally:
+        db.close()
+
+
+def _agent_host_transcript(session: Path) -> list[Json]:
+    name = f"projects/*/agent-transcripts/{session.name}/{session.name}.jsonl"
+    return [
+        {"role": item.get("role"), "content": _inner(item, "message").get("content")}
+        for file in sorted(session.parents[1].glob(name))
+        for item in _lines(file)
+    ]
 
 
 def _opencode(mine: Mine) -> Iterator[Found]:
@@ -392,6 +461,10 @@ def held() -> Iterator[Held]:
             tuple(url for url in noted.get("git_remotes") or () if url),
             noted.get("head_commit"),
         )
+    for harness in _AGENT_HOSTS.values():
+        for session, meta in _agent_host_sessions(harness):
+            seen.add((harness, session.name))
+            yield from map(Held, (meta.get("workspacePaths") or ())[:1])
 
     places: list[str] = []
 
@@ -429,7 +502,8 @@ def export(source: Source, out: Export) -> None:
     mine = owns(source)
     readers: dict[str, Callable[[Mine], Iterator[Found]]] = {
         "claude": partial(_claude, _claude_folders(source)),
-        "grok": _grok,
+        "grok": lambda mine: chain(_grok(mine), _agent_host("grok", mine)),
+        "grok-desktop": partial(_agent_host, "grok-desktop"),
         "opencode": _opencode,
         "antigravity": _antigravity,
     }
