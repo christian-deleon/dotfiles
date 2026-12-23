@@ -46,6 +46,7 @@ _AUTOMATED = re.compile(
     r"\s*(?:\[session message|Another Claude session sent|Base directory for this skill"
     r"|## Task\b|Caveat: The messages below|\[Request interrupted)"
 )
+_REQUEST = re.compile(r"<USER_REQUEST>(.*?)</USER_REQUEST>", re.DOTALL)
 _CONTINUED = "This session is being continued"
 _UNREADABLE = (OSError, sqlite3.Error, ValueError, KeyError, TypeError, AttributeError)
 _SHORT_EXCHANGE = 150
@@ -302,8 +303,7 @@ def _opencode_talk(db: sqlite3.Connection, session: str, title: str | None) -> T
 
 
 def _antigravity(mine: Mine) -> Iterator[Found]:
-    """Its conversations are stored in a private binary form, so this has the typed prompts
-    and the plan and walkthrough documents the agent wrote."""
+    """The conversations in its prompt history, which subagents are not in."""
     home = Path.home() / ".gemini/antigravity-cli"
     typed: defaultdict[str, list[Json]] = defaultdict(list)
     for item in _lines(home / "history.jsonl"):
@@ -316,13 +316,24 @@ def _antigravity(mine: Mine) -> Iterator[Found]:
 
 
 def _antigravity_talk(brain: Path, typed: list[Json]) -> Talk:
-    turns: list[Turn] = [
+    turns = _antigravity_log(brain / ".system_generated/logs/transcript_full.jsonl") or [
         ("You", i.get("display") or "", _day_of(i.get("timestamp") or 0)) for i in typed
     ]
     for name in ("implementation_plan.md", "walkthrough.md"):
         if (brain / name).exists():
             turns.append(("Agent", (brain / name).read_text(errors="replace"), turns[-1][2]))
     return Talk("antigravity", brain.name, turns)
+
+
+def _antigravity_log(file: Path) -> list[Turn]:
+    speakers = {"USER_INPUT": "You", "PLANNER_RESPONSE": "Agent"}
+    turns: list[Turn] = []
+    for item in _lines(file):
+        who, text = speakers.get(str(item.get("type"))), item.get("content")
+        if who and text:
+            typed = _REQUEST.search(text) if who == "You" else None
+            turns.append((who, typed[1] if typed else text, _day(item.get("created_at"))))
+    return turns
 
 
 def _typed() -> Iterator[tuple[str, str, str, Turn]]:

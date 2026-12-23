@@ -268,6 +268,35 @@ def test_antigravity_adds_the_plan_it_wrote(source: Source, out: Export) -> None
     assert "**Agent:** Swap the seal" in entries(out)["antigravity-a1"][0]
 
 
+def test_antigravity_is_read_from_its_transcript(source: Source, out: Export) -> None:
+    home = Path.home() / ".gemini/antigravity-cli"
+    prompt = {"workspace": str(source.checkout), "conversationId": "a2", "timestamp": 1772366400}
+    write_lines(home / "history.jsonl", [{**prompt, "display": "only the last prompt"}])
+
+    def step(kind: str, content: str, **fields: Any) -> dict[str, Any]:
+        return {"type": kind, "content": content, "created_at": "2026-03-06T12:00:00Z", **fields}
+
+    extra = "<ADDITIONAL_METADATA>local time</ADDITIONAL_METADATA>"
+    write_lines(
+        home / "brain/a2/.system_generated/logs/transcript_full.jsonl",
+        [
+            step("USER_INPUT", f"<USER_REQUEST>\n{LONG}\n</USER_REQUEST>\n{extra}"),
+            step("GENERIC", "file contents"),
+            step("PLANNER_RESPONSE", "Worn seal.", thinking="hmm"),
+            step("SYSTEM_MESSAGE", "a reminder"),
+        ],
+    )
+    (home / "brain/a2/implementation_plan.md").write_text("Swap the seal")
+    talks.export(source, out)
+    [entry] = entries(out)["antigravity-a2"]
+    assert "**You:** Please work out" in entry
+    assert "**Agent:** Worn seal." in entry
+    assert "**Agent:** Swap the seal" in entry
+    assert 'date: "2026-03-06"' in entry
+    for noise in ("local time", "file contents", "hmm", "a reminder"):
+        assert noise not in entry
+
+
 def test_an_expired_sessions_prompts_are_kept_but_never_replace_its_transcript(
     source: Source, out: Export
 ) -> None:
