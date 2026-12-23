@@ -30,10 +30,12 @@ Live data beats memory. Use the most specific server that fits.
 - Where `dot project where` says recall is on, run `dot recall issue <n>`
   before planning a ticket and name the later work that changes, replaces or
   conflicts with it; run `dot recall search` before explaining past work.
-- Search and read inline by default. Spawn the `scout` subagent only for a
-  wide hunt (find-all-usages, naming sweeps, traces across subsystems, a
-  huge log) in a large or unfamiliar codebase. Once delegated, don't re-run
-  the same search yourself.
+- Search and read code inline by default. Spawn the `scout` subagent only
+  for a wide hunt in a large or unfamiliar codebase.
+- Never search Jira or Confluence yourself: hand every hunt to the
+  `ticket-scout` subagent. Read a ticket or page directly only by its exact
+  key, ID or link.
+- Once delegated, don't re-run the same search yourself.
 - Hand bulk reading and many independent checks to subagents, and don't
   pass a model: each agent's definition sets it. Implement in this session
   unless a plan hands the build to the `implementer`.
