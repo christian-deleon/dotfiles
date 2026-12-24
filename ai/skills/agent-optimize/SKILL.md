@@ -9,7 +9,7 @@ argument-hint: "[optional focus]"
 Mine the **current conversation** for durable lessons — corrections, repeated explanations, outdated guidance, missing conventions — and write them into the right **agent context files**, wherever those live for this session:
 
 1. **Project scope** — the repo (or workspace) the agent is working in
-2. **Global scope** — the user's shared agent stack (for this user: `~/.dotfiles/ai/` and related overlays)
+2. **Global scope** — the user's shared agent stack (for this user: the dotfiles project's `ai/` and related overlays)
 
 This skill is **project-agnostic**. It is not limited to the dotfiles repo. Run it from any project, anytime the user asks. It is an **orchestrator**: discover surfaces, triage findings, propose a change set, apply only after accept.
 
@@ -49,12 +49,14 @@ Prefer the project's established pattern:
 
 ### Global surfaces (this user's stack)
 
-| Surface | Canonical source | Do **not** edit |
+| Surface | Source in the dotfiles project | Do **not** edit |
 |---|---|---|
-| Shared skills | `~/.dotfiles/ai/skills/<name>/` | Each harness's skills dir (`~/.grok/skills/`, `~/.config/opencode/skills/`, `~/.claude/skills/`) — those are symlinks/install targets |
-| Shared rules | `~/.dotfiles/ai/rules/` | Same: edit source, not install copies |
-| Shared agents / MCP | `~/.dotfiles/ai/agents/`, `~/.dotfiles/ai/mcp-servers.json.tpl` | Generated or symlinked tool configs |
+| Shared skills | `ai/skills/<name>/` | Each harness's skills dir (`~/.grok/skills/`, `~/.config/opencode/skills/`, `~/.claude/skills/`) — those are symlinks/install targets |
+| Shared rules | `ai/rules/` | Same: edit source, not install copies |
+| Shared agents / MCP | `ai/agents/`, `ai/mcp-servers.json.tpl` | Generated or symlinked tool configs |
 | Env-level AGENTS | `dot ai env` → `~/.dotfiles/agent-files/env/<name>/AGENTS.md` | Unmanaged copies at tool entrypoints if they are symlinks into that tree |
+
+`~/.dotfiles` is the live checkout: never edit `ai/` there. Make global edits in a dotfiles worktree or plain clone. From another project, follow the `agent-context` rule: offer a dotfiles issue or a worktree session.
 
 If the session is **inside** a dotfiles worktree, project and global can overlap — still classify each finding: repo architecture docs vs shared AI skills vs personal env context.
 
@@ -91,7 +93,7 @@ Optional `$ARGUMENTS` narrows focus (e.g. `project only`, `global skills`, `AGEN
 ### 1. Establish workspace roots
 
 1. Resolve **project root** (git root from cwd, or the workspace root the session is in).
-2. Note **global AI root** when relevant: `~/.dotfiles/ai/` for this user.
+2. Note **global AI root** when relevant: `ai/` in this session's dotfiles checkout, or the live one for reading only.
 3. Inventory agent context files that exist (project list above + global skills/rules if findings might be global). Do not scan the entire home directory — only known agent surfaces.
 
 ### 2. Mine the conversation
@@ -116,9 +118,9 @@ If `$ARGUMENTS` is set, only collect findings in that scope.
 |---|---|---|
 | **Project instructions** | Project | Existing `AGENTS.md` / `CLAUDE.md` / override, or create only if the project has no agent file and the user wants one |
 | **Project rule / skill** | Project | Project rules or skills dirs that already exist (or the repo's documented convention) |
-| **Global skill fix** | Global | Existing skill under `~/.dotfiles/ai/skills/<name>/` via `skill-review` discipline |
+| **Global skill fix** | Global | Existing skill under `ai/skills/<name>/` via `skill-review` discipline |
 | **New global skill** | Global | `agent-files` |
-| **Global rule** | Global | `~/.dotfiles/ai/rules/...` — short, always-on only |
+| **Global rule** | Global | `ai/rules/...` — short, always-on only |
 | **Env AGENTS** | Global (machine) | `dot ai env` content |
 | **Model error** | — | No edit — skill/file already correct; model ignored it |
 | **One-off / skip** | — | No edit |
@@ -145,7 +147,7 @@ Before proposing writes:
 | # | Scope | Class | Target | Change (1 line) | Evidence |
 |---|---|---|---|---|---|
 | 1 | Project | Instructions | `AGENTS.md` | … | User said "…" |
-| 2 | Global | Skill fix | `~/.dotfiles/ai/skills/flux/` | … | … |
+| 2 | Global | Skill fix | `ai/skills/flux/` | … | … |
 | 3 | — | Skip | — | Model error: already documented | … |
 
 Apply all / apply #N / skip all?
@@ -172,10 +174,9 @@ Empty table → "Nothing durable to capture" and stop. That is success.
 | Change | Follow-up |
 |---|---|
 | Project file already in the repo | Done; user commits if they want |
-| Global body-only skill/rule (already symlinked) | Live; no install |
-| **New** global skill/rule/agent path | Remind: `dot self update` |
-| Global skill **description** change | Restart session so catalogs reload |
-| MCP template | `dot ai mcp` |
+| Global skill / rule / agent | Not live until it reaches `origin/main` and `dot self update` pulls it |
+| Global skill **description** change | Also restart the session so catalogs reload |
+| MCP template | `dot ai mcp`, after the update |
 
 Commit by the `git-flow` rule.
 
