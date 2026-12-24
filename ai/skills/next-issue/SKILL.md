@@ -176,6 +176,9 @@ write to the tracker unless the user already told you to go ahead and build.
      the entries that could change, replace or conflict with the issue. Lead the
      brief below with each one and what it means for the work, or say none was
      found.
+   - Read the plan the issue belongs to (its milestone description and any map
+     issue that names) and the issues it blocks or is blocked by. Note what the
+     user already decided and which existing code other issues will replace.
    - Treat the issue as context to verify, not blind truth: check code paths,
      behaviors, or assumptions it mentions against the current tree. Reproduce a
      bug only when safe, local, and fast.
@@ -188,8 +191,8 @@ write to the tracker unless the user already told you to go ahead and build.
 
    Start with `### #n Title` (no repo name), then give **context first** (what
    the issue wants and why, so the user never has to open it), followed by
-   **what current code and history show**, and then the **next step that fits
-   this kind of issue**:
+   **what current code, history and planned work show**, and then the **next
+   step that fits this kind of issue**:
 
    - **Already fixed or obsolete:** cite the commit, PR, or current code that
      resolved it, show a short draft closing comment, and ask whether to close
@@ -203,7 +206,7 @@ write to the tracker unless the user already told you to go ahead and build.
      was filed or overlap with sibling issues), propose a concrete approach, and
      surface any open choices.
    - **Open design, architecture discussion, or experiment:** do **not** invent
-     a code-change plan — lay out what is already settled vs. open in the issue,
+     a code-change plan — lay out what is already settled vs. open in the record,
      bring in relevant codebase facts you checked, and start the conversation on
      the open decisions (or on how to run the experiment).
    - **Small doc, skill, rule, or config wording edit:** keep it to a few plain
@@ -214,8 +217,9 @@ write to the tracker unless the user already told you to go ahead and build.
    If the issue body itself is badly outdated or contradicted by current code,
    note that you can update it via `capture-issue` once aligned.
 
-End with any open questions or ask whether to go ahead with the recommended
-direction. Step 5 stays a read-only conversation across follow-up turns
+End by asking whether to go ahead with the recommended direction, along with
+any question the record does not answer (`build-it-right`). Having none is
+normal. Step 5 stays a read-only conversation across follow-up turns
 (`read-the-request`): answering your question or debating an option settles that
 point so the user can finish aligning (and switch model or effort if they want)
 before giving an explicit go-ahead to build. Once they say go, follow the

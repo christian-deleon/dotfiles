@@ -48,6 +48,11 @@ into cryptic bullets nor padded with filler:**
 Include an optional section **only** when the conversation actually established
 its content. Omit unused sections rather than inventing material to fill them.
 
+Any type gets a `## Decided (user, <date>)` section when the user settled
+something: one bullet per decision, including an exact interface they locked (CLI
+flag, API shape, config key, wire format), quoting their words when they are
+short and hold nothing private.
+
 ### Bug — concrete evidence wins
 
 | Section | Include when | What belongs |
@@ -64,7 +69,6 @@ its content. Omit unused sections rather than inventing material to fill them.
 |---|---|---|
 | `## Context` | always | Problem framing, why today's setup falls short, motivating examples, trade-offs, and rejected approaches with why they lost |
 | `## Goal` | always | What must be true or possible when done, plus settled guardrails and invariants |
-| `## Settled interface` | rare: user explicitly locked a contract | Exact CLI flag, API shape, config key, or wire format the user decided and asked to record |
 | `## Open questions` | user left a real fork open | Decisions intentionally deferred (for example keeping two paths viable until later) |
 | `## Out of scope` | user drew a boundary | Adjacent work explicitly excluded |
 
