@@ -64,14 +64,29 @@ and exact error strings — and read the bodies and comments of the closest hits
 not titles alone. When planning multiple issues or adding to a milestone, also
 read the open issues in that milestone or area to catch conflicting assumptions.
 
+A conflict need not share the new issue's topic. Also search for open issues that
+would change the same components, files, interfaces or data, and for earlier ones
+that rest on something the new issue changes. Keywords miss the same design in
+different words, so where recall is on (`tools`) run `dot recall search -c
+tickets "<component or decision>"` for each, adding `-p <project>` when the issue
+goes to another project.
+
 | Finding | Action |
 |---|---|
 | **Duplicate (compatible)** — open issue for the same goal whose premises still hold | Do not create a second issue. Add a comment only if this session brings compatible new evidence (another reproduction, narrowed root cause); if nothing is new, report the link and stop. |
-| **Contradicted / superseded open issue** — open issue on the same topic whose body or assumptions conflict with newer user decisions | **Never** append a contradicting comment under a stale body. Propose either **rewriting the body** to reflect current truth (with a short comment noting what changed and why) or **superseding it** with a clean issue and closing the old one with a link. |
+| **Contradicted / superseded open issue** — open issue, on any topic, whose body or assumptions conflict with newer user decisions | **Never** append a contradicting comment under a stale body. Propose either **rewriting the body** to reflect current truth (with a short comment noting what changed and why) or **superseding it** with a clean issue and closing the old one with a link. |
+| **Overlapping changes** — open issue with a different goal that touches the same component, interface or data | Say what overlaps and which should land first: propose a `blocked_by` link, or one issue when neither can land without the other. Name the overlap in the new issue. |
+| **Replaced decision in a closed issue** — a newer user decision changes what it settled | Name it in the new issue (`replaces the approach in #n`) and leave a short comment on the closed one linking forward. |
 | **Similar or closed** — overlapping scope, related symptom, or closed issue for the same thing | Surface it and ask whether to update/reopen it or file a new issue linking it. |
 | **Nothing close** | Draft new issue(s). |
 
 When unsure between duplicate and similar, treat as similar and ask.
+
+Every older open issue that conflicts, overlaps or looks stale gets a decision
+before the new one is filed: keep it (linked where they overlap), rewrite it,
+replace it with the new one, or close it as no longer wanted. The user decides.
+List each with what it wants, how it collides and your recommendation, whatever
+`Issue drafts` says, and never close one unasked.
 
 ## 5. Choose the right scale and order
 
@@ -162,7 +177,7 @@ Check `dot project profile` (`Issue drafts: direct` vs `Issue drafts: review`,
 - Ordered list, foundational-first:
   `1. [create | rewrite #n | comment #n | close #n] Title · <labels> · [blocked by …]`
   followed by 1–2 sentences on what decision/goal it captures.
-- Any assumption conflict spotted against existing open issues.
+- Any conflict or overlap with existing open issues.
 
 When waiting for approval, write nothing to the tracker yet. Any requested edit
 is not approval: update the plan or draft file(s), show what changed, and wait
@@ -189,5 +204,6 @@ issue so no issue gets truncated by single-message output limits:
 
 List each issue's number, title, action (`created`, `rewrote body`, `commented`,
 `closed as superseded by #m`), milestone, dependency links, and URL. If a batch
-failed partway through, report exactly what was written and what remains. Then
+failed partway through, report exactly what was written and what remains. Name
+the conflicting or overlapping issues found, or say none were. Then
 return to what the conversation was doing before.
