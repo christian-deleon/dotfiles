@@ -4,13 +4,15 @@ hand the worktree's claims on.
 A worktree closes when its commits also live somewhere else: the default branch, another
 branch, origin, or a merged request on origin's forge. ``merged`` allows only the default
 branch, ``park`` pushes the branch to origin first, ``discard`` drops commits found
-nowhere else after asking, even with -y.
+nowhere else after asking, even with -y. Other branches the worktree had checked out go
+too, under the same rule.
 """
 
 from __future__ import annotations
 
 import contextlib
 import os
+import re
 import shlex
 import sys
 import time
@@ -270,9 +272,48 @@ def _gc(project: Project) -> list[str]:
     return Claims(project).gc(live=roster.live(entries), labels=roster.labels(project))
 
 
-def apply(project: Project, entry: Entry, *, keep_window: str | None = None) -> None:
+def _visited(path: Path) -> list[str]:
+    """Names the worktree's HEAD has moved between, from its reflog; some are commits or
+    branches that no longer exist. The reflog goes with the worktree."""
+    subjects = _git("-C", path, "log", "-g", "--format=%gs", "HEAD", cwd=path) or ""
+    moves = re.findall(r"^checkout: moving from (\S+) to (\S+)$", subjects, re.MULTILINE)
+    return sorted({name for move in moves for name in move})
+
+
+def _delete_branch(name: str, cwd: Path) -> str | None:
+    short = _git("rev-parse", "--short", f"refs/heads/{name}", cwd=cwd)
+    if not proc.ok(["git", "branch", "-D", "--quiet", name], cwd=cwd):
+        return None
+    return f"deleted branch {name}, was {short}"
+
+
+def _drop_earlier(names: Sequence[str], default: str, mode: str | None, cwd: Path) -> list[str]:
+    """Delete the branches a closed worktree used before its last one, under the same rule
+    as that one: the work must live elsewhere. ``discard`` never reaches them."""
+    out: list[str] = []
+    for name in names:
+        head = _verify(f"refs/heads/{name}", cwd)
+        if name == default or head is None:
+            continue
+        if held := next((t for t in git.worktrees(cwd) if t.branch == name), None):
+            out.append(f"kept branch {name}: checked out in {held.path.name}")
+        elif work_home(head, name, default, only_default=mode == "merged", cwd=cwd) is None:
+            why = (
+                f"not merged into {default}"
+                if mode == "merged"
+                else f"{lost_count(head, name, cwd)} commit(s) exist only there"
+            )
+            out.append(f"kept branch {name}: {why}")
+        else:
+            out.append(_delete_branch(name, cwd) or f"kept branch {name}: git would not delete it")
+    return out
+
+
+def apply(
+    project: Project, entry: Entry, *, mode: str | None = None, keep_window: str | None = None
+) -> None:
     """Close one worktree: its windows (but ``keep_window``, which the caller kills
-    later), its claims, the worktree, and its branch."""
+    later), its claims, the worktree, its branch, and the other branches it used."""
     label = entry.label
     cwd = project.here
     default = project.default_branch()
@@ -300,6 +341,7 @@ def apply(project: Project, entry: Entry, *, keep_window: str | None = None) -> 
             handed = _hand_on(project, entry)
         except DotError as err:
             ui.warn(f"claims of {label} not handed over ({err.message}); run dot agent claim gc")
+    earlier = [name for name in _visited(entry.path) if name != entry.branch]
     if proc.run(
         ["git", f"--git-dir={project.common_dir}", "worktree", "remove", entry.path], check=False
     ):
@@ -308,18 +350,18 @@ def apply(project: Project, entry: Entry, *, keep_window: str | None = None) -> 
             f"close: git worktree remove failed; the window is closed but {kept} "
             f"(dot wt open {label})"
         )
-    deleted = ""
-    if entry.branch and entry.branch != default:
-        short = _git("rev-parse", "--short", f"refs/heads/{entry.branch}", cwd=cwd)
-        if proc.ok(["git", "branch", "-D", "--quiet", entry.branch], cwd=cwd):
-            deleted = f" (deleted branch {entry.branch}, was {short})"
+    branches: list[str] = []
+    if entry.branch and entry.branch != default and (gone := _delete_branch(entry.branch, cwd)):
+        branches.append(gone)
+    branches += _drop_earlier(earlier, default, mode, cwd)
     try:
         handed += _gc(project)
     except DotError:
         ui.warn("claims not handed over yet; run dot agent claim gc")
     for line in handed:
         ui.out(line)
-    ui.out(f"closed {label}{deleted}")
+    summary = f" ({'; '.join(branches)})" if branches else ""
+    ui.out(f"closed {label}{summary}")
 
 
 def _refused(label: str, reasons: Sequence[str]) -> None:
@@ -372,7 +414,7 @@ def close(project: Project, names: Sequence[str], *, mode: str | None, yes: bool
             failed = True
             continue
         try:
-            apply(project, entry)
+            apply(project, entry, mode=mode)
         except DotError as err:
             ui.warn(err.message)
             failed = True
@@ -545,7 +587,7 @@ def _detached(
         tmux.run("display-message", f"dot: {message}")
         raise Exit(1)
     try:
-        apply(project, entry, keep_window=window)
+        apply(project, entry, mode=mode, keep_window=window)
     except DotError as err:
         ui.out(f"dot: {err.message}")
         tmux.run("display-message", f"dot: close of {path.name} failed; see {log}")
