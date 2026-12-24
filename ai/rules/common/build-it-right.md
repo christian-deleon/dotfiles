@@ -60,5 +60,8 @@ cost. List every structural change in your report.
 ## Questions
 
 Ask only when the answer would change the design, scope or behavior and no
-check can settle it. Never present a fact or a settled recommendation as a
-decision for the user, and never re-ask what they already answered.
+check can settle it. Before asking or offering options, look for the user's
+answer in this conversation, the issue, its plan and, where recall is on,
+past conversations. If it is there, say what they decided and where instead
+of asking. Never present a fact or a settled recommendation as a decision
+for the user.

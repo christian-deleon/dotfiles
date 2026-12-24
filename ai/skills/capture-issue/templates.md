@@ -48,6 +48,11 @@ into cryptic bullets nor padded with filler:**
 Include an optional section **only** when the conversation actually established
 its content. Omit unused sections rather than inventing material to fill them.
 
+Any type gets a `## Decided (user, <date>)` section when the user settled
+something: one bullet per decision, quoting their words when they are short and
+hold nothing private. An agent's suggestion never goes there, so a later session
+can tell what is settled from what was only proposed.
+
 ### Bug — concrete evidence wins
 
 | Section | Include when | What belongs |
