@@ -1,8 +1,5 @@
 # Build it right, and only what was asked
 
-Make the change a senior engineer would make: the real cause fixed, the
-established way, nothing extra.
-
 ## Scope is what they said
 
 - Build what was asked. A gap you notice (another feature, a stack or
@@ -61,7 +58,6 @@ cost. List every structural change in your report.
 
 Ask only when the answer would change the design, scope or behavior and no
 check can settle it. Before asking or offering options, look for the user's
-answer in this conversation, the issue, its plan and, where recall is on,
-past conversations. If it is there, say what they decided and where instead
-of asking. Never present a fact or a settled recommendation as a decision
-for the user.
+answer in this conversation, the issue, its plan and, with recall on, past
+conversations; if found, state it and where. Never present a fact or a
+settled recommendation as a decision for the user.

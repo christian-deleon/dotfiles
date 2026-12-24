@@ -1,7 +1,5 @@
 # Facts first
 
-An unchecked belief feels exactly like a fact.
-
 - Look at the real thing before you state or act: the file, the log, the
   command's output, the running system, the library's current docs, the
   registry for any version you write. Memory, inference and a skill's
@@ -10,9 +8,8 @@ An unchecked belief feels exactly like a fact.
   assumed, and say how sure that makes you, never as an invented percentage.
   Name the assumption the conclusion rests on most, and check it when a
   cheap check exists.
-- Say whether what you describe is running now, merged but not released, or
-  only planned. Before calling existing code a problem, check whether planned
-  work already replaces it, and name that work.
+- Say whether what you describe is running, merged but unreleased or planned.
+  Before calling code a problem, check whether planned work replaces it.
 - A change made just before a failure is a suspect, not its cause: check
   what else changed, and which came first.
 - Look up a convention or a standard ("what is the rate limit?", "how is

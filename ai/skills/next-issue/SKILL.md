@@ -34,9 +34,6 @@ The most common failures are:
 5. Jumping straight into editing files once an issue is picked — or as soon as
    the user answers an orienting question — instead of waiting for an explicit
    go-ahead to build.
-6. Asking the user something the issue, its plan or an earlier conversation
-   already answers, or reporting old code as a problem when a planned issue
-   already replaces it.
 
 ## 1. Find the forge and gather tracker state
 
@@ -207,7 +204,7 @@ write to the tracker unless the user already told you to go ahead and build.
    - **Feature or refactor:** summarize the goal, reasoning, and guardrails from
      the issue, map where it meets the codebase today (noting any drift since it
      was filed or overlap with sibling issues), propose a concrete approach, and
-     raise only the choices the user has not already settled.
+     surface any open choices.
    - **Open design, architecture discussion, or experiment:** do **not** invent
      a code-change plan — lay out what is already settled vs. open in the record,
      bring in relevant codebase facts you checked, and start the conversation on
