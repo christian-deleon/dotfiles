@@ -346,6 +346,55 @@ def test_close_a_worktree_whose_work_is_merged(
     assert window not in launcher("list-windows", "-a", "-F", "#{window_id}")
 
 
+def test_close_deletes_the_other_branches_the_worktree_used(
+    proj: Path,
+    launcher: TmuxServer,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    amber, main = proj / "amber", proj / "main"
+    git("switch", "-q", "-c", "first", "main", cwd=amber)
+    first = commit(amber, "a", "a\n", "a")
+    git("merge", "-q", "--squash", "first", cwd=main)
+    git("commit", "-qm", "squash first", cwd=main)
+    git("switch", "-q", "-c", "wip", "main", cwd=amber)
+    commit(amber, "w", "w\n", "w")
+    git("switch", "-q", "-c", "held", "main", cwd=amber)
+    git("switch", "-q", "-c", "second", "main", cwd=amber)
+    git("worktree", "add", "-q", proj / "calm", "held", cwd=proj)
+    git("branch", "unrelated", "main", cwd=proj)
+    short = git("rev-parse", "--short", "main", cwd=proj)
+    monkeypatch.chdir(main)
+    assert run(cli, ["wt", "close", "second"]) == 0
+    assert capsys.readouterr().out.splitlines()[-1] == (
+        f"closed second (deleted branch second, was {short}; "
+        f"deleted branch feat, was {git('rev-parse', '--short', 'main~1', cwd=proj)}; "
+        f"deleted branch first, was {first[:7]}; "
+        "kept branch held: checked out in calm; "
+        "kept branch wip: 1 commit(s) exist only there)"
+    )
+    left = git("for-each-ref", "--format=%(refname:short)", "refs/heads", cwd=proj).split()
+    assert left == ["held", "main", "unrelated", "wip"]
+
+
+def test_close_merged_keeps_an_earlier_branch_that_is_only_on_origin(
+    proj: Path,
+    launcher: TmuxServer,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    amber = proj / "amber"
+    commit(amber, "a", "a\n", "a")
+    git("push", "-q", "origin", "feat", cwd=amber)
+    git("switch", "-q", "--detach", "main", cwd=amber)
+    monkeypatch.chdir(proj / "main")
+    assert run(cli, ["wt", "close", "--merged", "amber"]) == 0
+    assert capsys.readouterr().out.splitlines()[-1] == (
+        "closed amber (kept branch feat: not merged into main)"
+    )
+    assert git("rev-parse", "refs/heads/feat", cwd=proj)
+
+
 def test_close_refuses_unmerged_work_and_parks_or_discards_it(
     proj: Path,
     launcher: TmuxServer,

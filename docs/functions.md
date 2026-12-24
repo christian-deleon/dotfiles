@@ -559,6 +559,8 @@ Open a window for every worktree in the project, continuing each conversation th
 
 Close sessions. In a session folder inside tmux, with no names, it runs `dot wt close --here` (with any flags). Otherwise it passes its arguments to `dot wt close`: names close those worktrees, and none opens the fzf picker. See `dot wt close --help`.
 
+Closing deletes the worktree's branch, and also any other branch it had checked out earlier (an agent may open a second one for a separate change), as long as that branch's work lives elsewhere and no other worktree has it. The last line of output, also in the close log, names each branch deleted or kept, and why.
+
 ```bash
 wtx                 # close this session after a y/N prompt (its work is merged, in another branch, or pushed)
 wtx -y              # same, without the prompt
