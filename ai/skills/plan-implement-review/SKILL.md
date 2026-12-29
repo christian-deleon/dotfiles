@@ -51,8 +51,8 @@ The plan has these sections; the `planner` returns them in this shape:
 | Out of scope | What not to touch |
 | Open questions | Decisions only the user can make |
 
-A plan the session writes itself uses the same sections, kept short: leave out
-empty ones, but never Goal, Steps or Checks.
+A plan the session writes itself uses the same sections, at the depth the
+`plans` rule sets: leave out empty ones, but never Goal, Steps or Checks.
 
 Settle every open question before implementing. With the user here, ask, and
 wait for an explicit go on the finished plan (`read-the-request`) before
