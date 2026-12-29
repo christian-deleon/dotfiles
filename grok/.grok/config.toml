@@ -1,7 +1,7 @@
 # Grok Build TUI — seed for a missing ~/.grok/config.toml.
 # The live file is NOT a symlink: Grok mutates it at runtime. install_ai_grok
 # copies this seed only when the live file is absent, then merges
-# grok/.grok/base.toml, the profile's MCP servers, and [compat.claude] into
+# grok/.grok/base.toml, the profile's MCP servers, and [compat.*] into
 # the live file.
 #
 # Skills, agents, hooks, and rules live in ~/.dotfiles/ai/ and are symlinked
@@ -118,6 +118,11 @@ agents = false
 mcps = false
 hooks = false
 sessions = false
+
+# ~/.cursor holds the Grok Build desktop app's copies of the same rules and hooks.
+[compat.cursor]
+rules = false
+hooks = false
 
 # ---------------------------------------------------------------------------
 # Plugins / Marketplace (advanced)

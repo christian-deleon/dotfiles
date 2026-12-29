@@ -70,7 +70,7 @@ Do not add a project `CLAUDE.md`. Claude Code reads a repo `AGENTS.md` on its ow
 | `grok/.grok/trusted_folders.toml` | merged into live `~/.grok/trusted_folders.toml` |
 | `grok completions bash` output | `$XDG_DATA_HOME/bash-completion/completions/grok`, loaded on the first <kbd>Tab</kbd> instead of on every shell start |
 
-`[compat.claude]` is forced off: the Claude installer fills `~/.claude` from the same sources, so Grok scanning it would load everything twice. `[folder_trust] enabled = false` is forced the same way (and `GROK_FOLDER_TRUST=0` in `.commonrc`) so Grok does not block on the per-directory trust modal. Each git worktree is a separate workspace; parent grants do not cover `wtc` windows. `gra` / `tav` also pass `--trust`.
+`[compat.claude]` is forced off: the Claude installer fills `~/.claude` from the same sources, so Grok scanning it would load everything twice. `[compat.cursor]` `rules` and `hooks` are forced off because `~/.cursor` holds the desktop app's copies of what `~/.grok` already has; this also stops the CLI reading a project's own `.cursor/rules/`, `.cursorrules` and `.cursor/hooks.json`. `[folder_trust] enabled = false` is forced the same way (and `GROK_FOLDER_TRUST=0` in `.commonrc`) so Grok does not block on the per-directory trust modal. Each git worktree is a separate workspace; parent grants do not cover `wtc` windows. `gra` / `tav` also pass `--trust`.
 
 ### OpenCode
 

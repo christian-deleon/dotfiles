@@ -3,7 +3,8 @@
 Grok mutates that file at runtime, so it is never parsed and re-emitted. Instead its
 tables are spliced: ``[mcp_servers.*]`` is replaced with the wanted set (whose names also
 leave ``[tools] disabled_mcp_servers``), ``[compat.claude]`` is forced off (the Claude
-adapter fills ~/.claude, so scanning it would load everything twice) and
+adapter fills ~/.claude, so scanning it would load everything twice), ``[compat.cursor]``
+rules and hooks are forced off (~/.cursor holds the desktop app's copies) and
 ``[folder_trust]`` is forced off. An overlay upserts Grok-only settings: ``model.*``
 tables are replaced where they stand, other keys upsert, and MCP tables are ignored
 because the profile owns MCP.
@@ -35,6 +36,12 @@ agents = false
 mcps = false
 hooks = false
 sessions = false
+"""
+
+COMPAT_CURSOR = """\
+[compat.cursor]
+rules = false
+hooks = false
 """
 
 FOLDER_TRUST_OFF = """\
@@ -71,7 +78,8 @@ def _under(header: str, name: str) -> bool:
 def _forced(header: str | None) -> bool:
     """Tables merge_config writes at the end of the file, in a fixed order."""
     return header is not None and any(
-        _under(header, name) for name in ("compat.claude", "folder_trust", "mcp_servers")
+        _under(header, name)
+        for name in ("compat.claude", "compat.cursor", "folder_trust", "mcp_servers")
     )
 
 
@@ -277,7 +285,7 @@ def merge_config(
     body = _ends_line("".join(preamble) + "".join("".join(lines) for lines in kept))
     if body and not body.endswith("\n\n"):
         body += "\n"
-    extras = [COMPAT_CLAUDE, FOLDER_TRUST_OFF]
+    extras = [COMPAT_CLAUDE, COMPAT_CURSOR, FOLDER_TRUST_OFF]
     if servers is not None:
         block = _mcp_tables(servers, enabled)
     else:

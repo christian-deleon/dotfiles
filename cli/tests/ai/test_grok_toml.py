@@ -9,6 +9,7 @@ from dotcli.ai import grok_toml
 COMPAT = (
     "[compat.claude]\nskills = false\nrules = false\nagents = false\nmcps = false\n"
     "hooks = false\nsessions = false\n"
+    "\n[compat.cursor]\nrules = false\nhooks = false\n"
 )
 TRUST_OFF = "[folder_trust]\nenabled = false\n"
 
@@ -63,6 +64,11 @@ def test_merge_replaces_existing_folder_trust_on() -> None:
     assert re.search(r"(?m)^\[folder_trust\]\nenabled = false\n", text)
     assert not re.search(r"(?m)^enabled = true\n", text)
     assert text.count("[folder_trust]") == 1
+
+
+def test_merge_replaces_existing_cursor_compat() -> None:
+    text = grok_toml.merge_config("[compat.cursor]\nrules = true\nhooks = true\n\n[cli]\nx = 1\n")
+    assert text == f"[cli]\nx = 1\n\n{COMPAT}\n{TRUST_OFF}"
 
 
 def test_merge_layout() -> None:
