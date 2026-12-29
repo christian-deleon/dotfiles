@@ -25,9 +25,6 @@ sharp edges.
 ## README and AGENTS.md
 
 `README.md` is for people: what the project is, why, how to install and use
-it. `AGENTS.md` is for agents: constraints that change their behavior
-(conventions, gotchas, the checks to run before claiming done). Never write
-one as a copy of the other; each fact has one home and the other file
-points to it. Write `AGENTS.md` only when real agent constraints exist, and
-keep it short. Load the `agents-md` skill to create, restructure or audit
-one.
+it. `AGENTS.md` holds only constraints that change what an agent does. Each
+fact has one home and the other file points to it. Load the `agents-md` skill
+before creating or changing an `AGENTS.md`.

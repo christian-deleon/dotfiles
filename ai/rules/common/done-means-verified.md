@@ -20,15 +20,11 @@ with evidence.
 
 ## Tests
 
-Test-first applies to executable logic: branching, computation, state
-transitions, parsing, validation, error paths. For that, load the
-`test-driven-development` skill before writing the fix. A plan for logic
-work puts each step's failing test ahead of its implementation, in the same
-commit.
+For executable logic (branching, computation, state, parsing, validation,
+error paths), load the `test-driven-development` skill before writing the
+fix. A plan for logic work puts each step's failing test ahead of its
+implementation, in the same commit.
 
-Skip test-first for prompts, copy, docs, comments, formatting, config
-literals, wiring with no control-flow change, and declarative desired state
-(dashboards, alert rules, Helm charts and values, Kubernetes manifests):
-verify those on the real surface. In a project that says no tests, or has no
-suite, reproduce by hand (fail, fix, pass) and never scaffold a test
-framework uninvited.
+Prompts, docs, config values and declarative files (dashboards, Helm charts,
+Kubernetes manifests) get no new tests: verify them on the real surface.
+Never scaffold a test framework uninvited.

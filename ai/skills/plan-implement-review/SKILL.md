@@ -1,6 +1,6 @@
 ---
 name: plan-implement-review
-description: Work a task in three stages with the planner, implementer and reviewer subagents — a written plan, a build from that plan, and a fresh-eyes review of the diff against it. Use for /plan-implement-review, when a task needs a plan before code, when handing a finished plan off to be built, or before calling a change done or ready.
+description: Work a task in three stages with the planner, implementer and reviewer subagents — a written plan, a build from that plan, and a fresh-eyes review of the diff against it. Use for /plan-implement-review, when handing an approved plan off to be built, for unattended worktree sessions, or before calling a change done or ready.
 user-invocable: true
 ---
 
@@ -21,13 +21,12 @@ when starting one of these subagents; each one's definition already sets it.
 
 | Session | Plan | Implement | Review |
 |---|---|---|---|
-| The user is here | The session, with the user | `implementer` | `reviewer` |
-| Unattended (a worktree handoff) | `planner`, when the handoff says plan first, the cause is unknown, the work spans several parts of the system, or it is risky; otherwise the session writes a short plan | `implementer` | `reviewer` |
+| The user is here | Plan mode, when the user asks for a plan (the `plans` rule); otherwise none | `implementer` from an approved plan; otherwise the session | `reviewer` |
+| Unattended (a worktree handoff) | `planner`, when the handoff says plan first, the cause is unknown, the work spans several parts of the system, or it is risky; otherwise the session writes the plan | `implementer` | `reviewer` |
 
 Unattended, the session never edits the code itself: the `implementer` builds,
-and it needs a plan file even for a one-line fix. With the user here, a small,
-fully specified change (a rename, a config value, a known error with an obvious
-cause) skips the plan but still gets the review.
+and it needs a plan file even for a one-line fix. With the user here, a change
+without a plan still gets the review.
 
 Only the session starts subagents. Never ask one stage's subagent to start
 another.
@@ -37,7 +36,8 @@ another.
 Save the plan to `"$(git rev-parse --git-dir)/ai-plan.md"`: it stays out of
 the working tree, belongs to this worktree, and goes away with it. Outside a
 git repository, use a temp file. Replace it for each new task, and give its
-path in every brief.
+path in every brief. A plan approved in plan mode is copied here whole, not
+rewritten.
 
 The plan has these sections; the `planner` returns them in this shape:
 
@@ -51,8 +51,8 @@ The plan has these sections; the `planner` returns them in this shape:
 | Out of scope | What not to touch |
 | Open questions | Decisions only the user can make |
 
-A plan the session writes itself uses the same sections, kept short: leave out
-empty ones, but never Goal, Steps or Checks.
+A plan the session writes itself uses the same sections, at the depth the
+`plans` rule sets: leave out empty ones, but never Goal, Steps or Checks.
 
 Settle every open question before implementing. With the user here, ask, and
 wait for an explicit go on the finished plan (`read-the-request`) before
