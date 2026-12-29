@@ -114,7 +114,7 @@ Each child gets a self-contained prompt with **no** access to this conversation:
 ## How to work
 Follow the `plan-implement-review` skill:
 - <risky row only> Plan first with the `planner` subagent.
-- <other rows> Skip the `planner`; read the code and write a short plan yourself.
+- <other rows> Skip the `planner`; read the code and write the plan yourself.
 - Build through the `implementer` subagent from that plan, not by editing the
   code yourself.
 - Before calling it done, have the `reviewer` subagent check the diff.
@@ -168,8 +168,8 @@ present) can rule a job out or name a model.
 
 | The task as described | Job | Plan |
 |---|---|---|
-| Small and fully specified: a known error with an obvious cause, a rename, a config change | `-j small` | The session writes a short one |
-| An ordinary bug or feature where "done" is clear | `-j implement` | The session writes a short one |
+| Small and fully specified: a known error with an obvious cause, a rename, a config change | `-j small` | The session writes it |
+| An ordinary bug or feature where "done" is clear | `-j implement` | The session writes it |
 | Unknown cause, several parts of the system, or risky (migrations, concurrency, security) | `-j implement` | The `planner` first |
 
 OpenCode sessions start on their configured default whatever the job; say so.
