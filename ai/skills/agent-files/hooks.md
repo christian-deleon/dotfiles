@@ -35,7 +35,7 @@ Grok's payload is camelCase and Claude's is snake_case. A script shared by both 
 | Global JSON | `~/.grok/hooks/*.json` | Always |
 | Config TOML | `~/.grok/config.toml` `[[hooks.<Event>]]` | Always |
 | Project | `<project>/.grok/hooks/` | Requires folder trust (`/hooks-trust`) |
-| Compat (off in this repo) | leftover `~/.claude/settings.json`, `~/.cursor/hooks.json` | `[compat.claude] hooks = false` |
+| Compat (off in this repo) | leftover `~/.claude/settings.json`, `~/.cursor/hooks.json` | `[compat.claude] hooks = false`, `[compat.cursor] hooks = false` |
 
 Project hooks are silent until the folder is trusted. `--trust` / `/hooks-trust` grants MCP, LSP, **and** hooks together.
 
