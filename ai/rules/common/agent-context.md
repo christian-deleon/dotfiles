@@ -16,9 +16,7 @@ what is true of that project.
   only into one harness's memory or `/learn` store, which the other
   harnesses don't see.
 - From another project, don't edit the dotfiles checkout: offer a dotfiles
-  issue (`capture-issue`) or a worktree session for the change. The
-  dotfiles repo is public: always show the draft, describe the pattern
-  rather than the project, and include no project names, hosts, URLs,
-  paths, code, logs or `AGENTS.md` lines.
+  issue (`capture-issue`) or a worktree session. That repo is public: always
+  show the draft, and describe the pattern, never the project.
 - Work projects often carry copies of global rules for teammates. Finding
   one there doesn't make it project-only.
