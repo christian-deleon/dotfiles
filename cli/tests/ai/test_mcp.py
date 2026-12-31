@@ -400,3 +400,34 @@ def test_opencode_config_is_seeded_from_its_template(
     mcp.generate(make_target("opencode"))
     oc = json.loads((home / ".config/opencode/opencode.json").read_text())
     assert oc["$schema"] == "s" and list(oc["mcp"]["servers"]) == ["docker"]
+
+
+def test_topsoil_mcp_json_keeps_builtins_and_drops_removed_roster_entries(
+    home: Path, no_op: None, make_target: MakeTarget, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg = home / ".topsoil/mcp.json"
+    write(cfg, json.dumps({"mcpServers": {"onedrive": {"command": "builtin"}}}))
+    mcp.generate(
+        make_target("topsoil", profile_text="name: custom\nmcp:\n  enable: [docker, flux]\n")
+    )
+    data = json.loads(cfg.read_text())
+    assert data["mcpServers"]["onedrive"] == {"command": "builtin"}
+    assert data["mcpServers"]["docker"] == {
+        "type": "stdio",
+        "command": "uvx",
+        "args": ["mcp-server-docker"],
+    }
+    assert data["mcpServers"]["flux"]["command"] == "flux-operator-mcp"
+    assert data["mcpServers"]["flux"]["type"] == "stdio"
+    assert stat.S_IMODE(cfg.stat().st_mode) == 0o600
+
+    mcp.generate(make_target("topsoil", profile_text="name: custom\nmcp:\n  enable: [docker]\n"))
+    servers = json.loads(cfg.read_text())["mcpServers"]
+    assert "flux" not in servers
+    assert servers["docker"]["command"] == "uvx"
+    assert servers["onedrive"] == {"command": "builtin"}
+
+    before = cfg.read_text()
+    mcp.generate(make_target("topsoil", profile_text="name: custom\nmcp:\n  enable: [docker]\n"))
+    assert "MCP config unchanged" in capsys.readouterr().err
+    assert cfg.read_text() == before
