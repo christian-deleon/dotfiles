@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Host-only PreToolUse gate for the permission-bypass launchers (cca, gra, aga).
+# Host-only PreToolUse gate for the permission-bypass launchers (cca, gra, aga, toa).
 # Inside a dot sandbox the microVM is the boundary, so this allows the call.
-# Registered for Claude by dotcli.ai.claude, for Grok by dotfiles.json and for
-# Antigravity by dotcli.ai.antigravity. Prints a decision either way: Antigravity
-# requires one, and exit 2 is the deny for Claude and Grok.
+# Registered for Claude by dotcli.ai.claude, for Grok by dotfiles.json, for
+# Antigravity by dotcli.ai.antigravity, and for Topsoil by dotcli.ai.topsoil.
+# Prints a decision either way: Antigravity requires one, and exit 2 is the deny
+# for Claude, Grok and Topsoil.
 #
 # Blocks, on the host only: reading SSH keys, AWS credentials, 1Password agent
 # config or a netrc; writing the live ~/.dotfiles checkout (agent-files is the
@@ -27,7 +28,23 @@ payload=$(cat 2>/dev/null || true)
 command -v jq >/dev/null 2>&1 || allow
 
 file=$(jq -r '.tool_input.file_path // .tool_input.path // .toolInput.file_path // .toolInput.path // ""' <<<"$payload" 2>/dev/null)
-cmd=$(jq -r '.tool_input.command // .toolInput.command // ""' <<<"$payload" 2>/dev/null)
+home=${HOME%/}
+# Case patterns expand a leading ~, so a literal ~/ path would miss the checks.
+# shellcheck disable=SC2088 # matching a literal tilde the harness sent
+case $file in
+    "~/"*) file="$home/${file#"~/"}" ;;
+esac
+# Join command and args when a payload sends them apart, so the checks
+# below see one command line.
+cmd=$(jq -r '
+  def joined:
+    (.command // "") as $c
+    | if (.args | type) == "array" then
+        (([$c] + [.args[] | tostring]) | map(select(length > 0)) | join(" "))
+      else $c end;
+  ((.tool_input // {}) | joined) as $in
+  | if $in != "" then $in else ((.toolInput // {}) | joined) end
+' <<<"$payload" 2>/dev/null)
 
 deny() {
     jq -n --arg r "$1" '{decision: "deny", reason: $r}'
@@ -35,7 +52,6 @@ deny() {
     exit 2
 }
 
-home=${HOME%/}
 case $file in
     "$home"/.ssh | "$home"/.ssh/* | ~/.ssh | ~/.ssh/* | \
         "$home"/.aws | "$home"/.aws/* | ~/.aws | ~/.aws/* | \
