@@ -478,6 +478,16 @@ terraform:
       sums: terraform_{version}_SHA256SUMS
       arch: {x86_64: amd64, aarch64: arm64}
 
+topsoil:
+  description: Topsoil CLI + skills, rules, hooks from ai/
+  install:
+    script: install-topsoil.sh
+    command: topsoil
+  config:
+    type: handler
+    handler: install_ai_topsoil
+  post_install: [generate_mcp_configs]
+
 tmux:
   description: Terminal multiplexer
   install:

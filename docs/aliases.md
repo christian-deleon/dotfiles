@@ -254,6 +254,13 @@ Shortcuts for `dot sb` in the current project; see [sandbox.md](sandbox.md).
 
 ---
 
+## Topsoil
+
+- `to` - Topsoil CLI (`topsoil`)
+- `toa` - Topsoil CLI with permission prompts skipped (`topsoil --permission-mode bypass`)
+
+---
+
 ## Ollama
 
 - `ol` - Ollama CLI (`ollama`)

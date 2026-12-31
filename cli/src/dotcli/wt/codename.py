@@ -130,6 +130,7 @@ class _Taken:
     def __init__(self) -> None:
         self._antigravity: set[str] | None = None
         self._opencode: set[str] | None = None
+        self._topsoil: set[str] | None = None
 
     def antigravity(self) -> set[str]:
         if self._antigravity is None:
@@ -140,6 +141,11 @@ class _Taken:
         if self._opencode is None:
             self._opencode = history.opencode_dirs()
         return self._opencode
+
+    def topsoil(self) -> set[str]:
+        if self._topsoil is None:
+            self._topsoil = history.topsoil_dirs()
+        return self._topsoil
 
 
 def _free(root: Path, name: str, taken: _Taken, git_cwd: Path) -> bool:
@@ -154,7 +160,11 @@ def _free(root: Path, name: str, taken: _Taken, git_cwd: Path) -> bool:
         return False
     if history.claude_project_dir(path).exists() or history.grok_sessions_dir(path).exists():
         return False
-    return str(path) not in taken.antigravity() and str(path) not in taken.opencode()
+    return (
+        str(path) not in taken.antigravity()
+        and str(path) not in taken.opencode()
+        and str(path) not in taken.topsoil()
+    )
 
 
 def reserve(root: Path, *, git_cwd: Path | None = None) -> Path:

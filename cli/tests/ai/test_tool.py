@@ -34,7 +34,7 @@ def test_choose_by_name(home: Path, make_target: MakeTarget) -> None:
 
 def test_unknown_name_is_a_usage_error(make_target: MakeTarget) -> None:
     with pytest.raises(
-        DotError, match=r"Unknown AI tool: codex \(choose: cca, gra, oca, aga\)"
+        DotError, match=r"Unknown AI tool: codex \(choose: cca, gra, oca, aga, toa\)"
     ) as err:
         tool.choose(make_target(), "codex")
     assert err.value.code == USAGE
@@ -74,7 +74,9 @@ def test_no_name_without_a_terminal_changes_nothing(
     monkeypatch.setattr(ui, "interactive", lambda: False)
     tool.choose(make_target(), None)
     assert not (home / ".localrc").exists()
-    assert "pass the tool name directly: dot ai tool {cca|gra|oca|aga}" in capsys.readouterr().err
+    assert (
+        "pass the tool name directly: dot ai tool {cca|gra|oca|aga|toa}" in capsys.readouterr().err
+    )
     write(home / ".localrc", BLOCK.format("cca"))
     tool.choose(make_target(), None)
     assert "AI tool already set in ~/.localrc: cca" in capsys.readouterr().err

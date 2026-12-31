@@ -85,7 +85,8 @@ Python handlers in `cli/src/dotcli/ai/` (each is a no-op for a harness the profi
 | `install_ai_opencode` | Per-skill links in `~/.config/opencode/skills/`; generates JSON agents + instructions + `.provider` / `.providers` from the tpl. Skips until `~/.config/opencode` is stowed |
 | `install_ai_claude` | Per-skill and agent symlinks, flattened rules, `ai/hooks` registrations + blank attribution merged into `settings.json` |
 | `install_ai_antigravity` | Skill links and rendered agents and rules in `~/.gemini/config/`; the `dotfiles` entry in `hooks.json` |
-| `generate_mcp_configs` | Picks servers from the profile `mcp:` block, resolves 1Password refs for those only; writes Grok `[mcp_servers.*]`, OpenCode `mcp.servers`, Claude and Antigravity `mcpServers` |
+| `install_ai_topsoil` | Real skill dirs of file links, `TOPSOIL.md` rule includes, hooks and denies in `settings.json`, blank attribution in `config.json` |
+| `generate_mcp_configs` | Picks servers from the profile `mcp:` block, resolves 1Password refs for those only; writes Grok `[mcp_servers.*]`, OpenCode `mcp.servers`, Claude, Antigravity and Topsoil `mcpServers` |
 
 ## Test
 
@@ -133,7 +134,7 @@ Missing symlink → `dot self update`. Still missing → the harness isn't in th
 
 1. Write `ai/hooks/<event>_<purpose>.sh` (see [hooks.md](hooks.md))
 2. `bash -n` / `shellcheck`
-3. Register it for Grok (`ai/hooks/dotfiles.json`), Claude (`_HOOKS` in `cli/src/dotcli/ai/claude.py`), Antigravity (`ensure_hooks` in `cli/src/dotcli/ai/antigravity.py`) and OpenCode (plugin) as needed
+3. Register it for Grok (`ai/hooks/dotfiles.json`), Claude (`_HOOKS` in `cli/src/dotcli/ai/claude.py`), Antigravity (`ensure_hooks` in `cli/src/dotcli/ai/antigravity.py`), Topsoil (`_HOOKS` in `cli/src/dotcli/ai/topsoil.py`) and OpenCode (plugin) as needed
 4. `dot self update`
 5. `/hooks` in each harness; trigger the event
 

@@ -238,6 +238,10 @@ def test_models(tmp_path: Path) -> None:
     assert models["plan"]["claude"] == model.ModelEntry("opus", "xhigh", None)
     assert models["plan"]["antigravity"] == model.ModelEntry("pro", "xhigh", "gemini-pro")
     assert models["small"]["grok"] == model.ModelEntry("grok-fast", None, None)
+    topsoil = model.load_models(
+        write(tmp_path, "ai/topsoil-models.yaml", "plan:\n  topsoil: {model: grok, effort: high}\n")
+    )
+    assert topsoil["plan"]["topsoil"] == model.ModelEntry("grok", "high", None)
 
 
 @pytest.mark.parametrize(

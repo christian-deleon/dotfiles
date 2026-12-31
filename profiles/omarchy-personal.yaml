@@ -65,6 +65,7 @@ items:
   - gitea-cli
   - terraform
   - tmux
+  - topsoil
   - uv
   - yq
 

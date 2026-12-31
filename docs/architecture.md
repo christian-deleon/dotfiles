@@ -200,11 +200,11 @@ Only the preflight and a failed dotfiles pull abort the update; any other failed
 
 ## AI config (`ai/`)
 
-Shared AI agent configuration owned by this dotfiles repo at `~/.dotfiles/ai/`. Grok Build, OpenCode, Claude Code, and Antigravity CLI are peer harnesses: each has its own installer that links or generates straight from `ai/` into its own tree, and none reads another harness's files. For directory layout and how to add skills/agents/rules, see [ai.md](ai.md).
+Shared AI agent configuration owned by this dotfiles repo at `~/.dotfiles/ai/`. Grok Build, OpenCode, Claude Code, Antigravity CLI, and Topsoil are peer harnesses: each has its own installer that links or generates straight from `ai/` into its own tree, and none reads another harness's files. For directory layout and how to add skills/agents/rules, see [ai.md](ai.md).
 
 The code is `cli/src/dotcli/ai/`. Everything renders into a `Target` (checkout, home, profile, harnesses), so the same code configures this machine or a scratch home.
 
-**Which harnesses are configured:** `ai/harness.py` holds the registry (`claude`, `grok`, `opencode`, `antigravity`, their config dirs and instruction files). A harness is enabled when the active profile lists it in `items:`, or, with no active profile, when it is installed. Every installer and MCP writer returns early for a harness that is not enabled. With an active profile, `dot self install`, `install_items`, and the manual picker refuse a harness the profile doesn't list (`harness.allowed`).
+**Which harnesses are configured:** `ai/harness.py` holds the registry (`claude`, `grok`, `opencode`, `antigravity`, `topsoil`, their config dirs and instruction files). A harness is enabled when the active profile lists it in `items:`, or, with no active profile, when it is installed. Every installer and MCP writer returns early for a harness that is not enabled. With an active profile, `dot self install`, `install_items`, and the manual picker refuse a harness the profile doesn't list (`harness.allowed`).
 
 **What `install_ai_grok` does** (`ai/grok.py`, `ai/grok_toml.py`):
 - Symlinks `ai/skills/*`, `ai/agents/*`, and `ai/hooks/*` into `~/.grok/{skills,agents,hooks}/` (`ai/hooks/dotfiles.json` registers the hooks)
@@ -231,11 +231,18 @@ The code is `cli/src/dotcli/ai/`. Everything renders into a `Target` (checkout, 
 - Renders `ai/rules/**/*.md` into `~/.gemini/config/rules/<basename>.md` with `trigger: always_on` frontmatter
 - `antigravity.ensure_hooks` owns the `dotfiles` entry in `~/.gemini/config/hooks.json`
 
-**Hooks:** scripts live once in `ai/hooks/`; registration is per harness (Grok via `ai/hooks/dotfiles.json`, Claude via the `settings.json` merge above, Antigravity via `antigravity.ensure_hooks`, OpenCode via the `opencode/.config/opencode/plugins/notify-sound/tui.js` plugin that calls `stop_notify.sh`). Grok's and Antigravity's payloads are camelCase and Claude's is snake_case, so shared scripts read the field names each harness sends.
+**What `install_ai_topsoil` does** (`ai/topsoil.py`):
+- Mirrors `ai/skills/*` as real directories under `~/.topsoil/skills/` whose files are symlinks
+- Writes `~/.topsoil/TOPSOIL.md` as `@~/…` includes of `ai/rules/**/*.md` plus `@~/.topsoil/AGENTS.md`
+- Merges `ai/hooks` registrations and credential `Read` denies into `~/.topsoil/settings.json`
+- Blanks commit and PR attribution in `~/.topsoil/config.json` without touching region, profile or model
+- Leaves `ai/agents/` alone: Topsoil does not load user-level agents yet
+
+**Hooks:** scripts live once in `ai/hooks/`; registration is per harness (Grok via `ai/hooks/dotfiles.json`, Claude via the `settings.json` merge above, Antigravity via `antigravity.ensure_hooks`, Topsoil via the `settings.json` merge in `ai/topsoil.py`, OpenCode via the `opencode/.config/opencode/plugins/notify-sound/tui.js` plugin that calls `stop_notify.sh`). Grok's and Antigravity's payloads are camelCase and Claude's and Topsoil's are snake_case, so shared scripts read the field names each harness sends. `pre_tool_use_boundaries.sh` joins `command` and `args` when a payload sends them apart.
 
 **Per-env instructions:** `dot ai env link` links `agent-files/env/<name>/AGENTS.md` into each enabled harness's user instructions file. See [dot-agent.md](dot-agent.md).
 
-**Shared MCP:** `generate_mcp_configs` (post_install on `grok`, `opencode`, `claude`, and `antigravity`, or `dot ai mcp`) — see [Shared MCP configuration](#shared-mcp-configuration).
+**Shared MCP:** `generate_mcp_configs` (post_install on `grok`, `opencode`, `claude`, `antigravity`, and `topsoil`, or `dot ai mcp`) — see [Shared MCP configuration](#shared-mcp-configuration).
 
 **`dot self update`:** after `reconcile_profile`, runs `install_ai_<h>` for each enabled harness the reconcile did not already install, then `env.refresh` (re-links the current env's targets and skills, drops legacy hops) and `tool.apply_default`.
 
@@ -264,6 +271,7 @@ MCP servers are defined once in `~/.dotfiles/ai/mcp-servers.json.tpl` (`command`
 - **OpenCode** (`write_opencode`): `mcp.servers` in `~/.config/opencode/opencode.json`
 - **Claude Code** (`write_claude`): `mcpServers` in `~/.claude.json`; roster names not enabled are removed, hand-added non-roster servers stay
 - **Antigravity CLI** (`write_antigravity`): `mcpServers` in `~/.gemini/config/mcp_config.json`; same merge as Claude, with `url` / `headers` for remote servers
+- **Topsoil** (`write_topsoil`): `mcpServers` in `~/.topsoil/mcp.json`; Claude's stdio/http/sse shape, same merge as Claude
 - **Grok Build desktop app** (`_write_grok_desktop`, run by `write_grok`; not the Grok Build CLI above): `mcpServers` in `~/.cursor/mcp.json`, the same merge and shape as Antigravity. The desktop app runs Cursor's agent host, which does not read `~/.grok/config.toml`. Skipped when `~/.cursor` does not exist; recorded in `~/.cache/dotfiles/grok-desktop-mcp-servers`
 
 Each writer replaces its file only when the result differs. Hand toggles inside a harness are reset by the next regen. The run, and with it every 1Password call, is skipped when `~/.cache/dotfiles/mcp-servers.hash` (roster + profile `mcp:` block + harness list) is unchanged and each harness still has the names recorded in `~/.cache/dotfiles/<harness>-mcp-servers`. The hash is saved only when every harness took the write, so a failed one is retried next run. `dot ai mcp` forces a run.

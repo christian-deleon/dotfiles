@@ -16,7 +16,7 @@ ai/skills/<name>/
 └── scripts/          # optional bundled scripts (executable via Bash)
 ```
 
-Each enabled harness's installer links every skill dir into its own tree: `~/.grok/skills/<name>`, `~/.config/opencode/skills/<name>`, `~/.claude/skills/<name>`, `~/.gemini/config/skills/<name>`. The same `SKILL.md` serves all of them. OpenCode also reads `~/.claude/skills`; duplicates resolve to the same files.
+Each enabled harness's installer links every skill dir into its own tree: `~/.grok/skills/<name>`, `~/.config/opencode/skills/<name>`, `~/.claude/skills/<name>`, `~/.gemini/config/skills/<name>`. Topsoil gets a real `~/.topsoil/skills/<name>/` directory whose files are symlinks. The same `SKILL.md` serves all of them. OpenCode also reads `~/.claude/skills`; duplicates resolve to the same files.
 
 **Machine-only skills** (e.g. work-only workflows) go in the private submodule at `~/.dotfiles/agent-files/env/<env>/skills/<name>/` instead. `dot ai env link` links them; see [docs/dot-agent.md](../../../docs/dot-agent.md).
 
@@ -71,7 +71,7 @@ Look at `~/.dotfiles/ai/skills/bash/SKILL.md` for tight examples.
 
 ## Portability — write the body harness-neutral
 
-Every skill in `~/.dotfiles/ai/skills/` is loaded by Grok, OpenCode, Claude Code, and Antigravity CLI. Write the body for "the agent":
+Every skill in `~/.dotfiles/ai/skills/` is loaded by Grok, OpenCode, Claude Code, Antigravity CLI, and Topsoil. Write the body for "the agent":
 
 | Do this | Not this |
 |---|---|

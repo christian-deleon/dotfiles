@@ -9,6 +9,7 @@ from urllib.parse import quote
 
 import pytest
 
+from dotcli.ai import history
 from dotcli.ai.history import claude_folder_name
 from dotcli.recall import talks
 from dotcli.recall.config import Source
@@ -385,6 +386,53 @@ def test_antigravity_is_read_from_its_transcript(source: Source, out: Export) ->
     assert 'date: "2026-03-06"' in entry
     for noise in ("local time", "file contents", "hmm", "a reminder"):
         assert noise not in entry
+
+
+def test_topsoil_reads_legacy_and_scoped_sessions(source: Source, out: Export) -> None:
+    cwd = source.checkout
+    encoded = history.topsoil_encode_cwd(str(cwd))
+    session: dict[str, Any] = {
+        "id": "ts1",
+        "cwd": str(cwd),
+        "updatedAt": 1772366400000,
+        "title": "Pump leak",
+        "messages": [
+            {
+                "role": "user",
+                "parts": [
+                    {"type": "text", "text": LONG},
+                    {"type": "toolUse", "name": "read_file", "input": {}},
+                ],
+            },
+            {
+                "role": "assistant",
+                "parts": [
+                    {"type": "reasoning", "text": "hmm"},
+                    {"type": "text", "text": "Worn seal."},
+                ],
+            },
+        ],
+    }
+    legacy = Path.home() / ".topsoil/sessions"
+    (legacy / "id").mkdir(parents=True)
+    (legacy / "id/ts1.json").write_text(json.dumps(session))
+    (legacy / f"{encoded}.json").write_text(json.dumps(session))
+    talks.export(source, out)
+    found = entries(out)
+    assert list(found) == ["topsoil-ts1"]
+    [entry] = found["topsoil-ts1"]
+    assert "**You:** Please work out" in entry
+    assert "**Agent:** Worn seal." in entry
+    assert "hmm" not in entry
+    assert "Pump leak" in entry
+
+    for path in legacy.rglob("*.json"):
+        path.unlink()
+    scoped = Path.home() / ".topsoil/scopes/user-a/sessions/id"
+    scoped.mkdir(parents=True)
+    (scoped / "ts2.json").write_text(json.dumps({**session, "id": "ts2", "title": "Scoped"}))
+    talks.export(source, out)
+    assert "topsoil-ts2" in entries(out)
 
 
 def test_an_expired_sessions_prompts_are_kept_but_never_replace_its_transcript(

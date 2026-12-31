@@ -350,6 +350,9 @@ def ensure(
         found = harness.of_command(tool)
         if found:
             launch.save(worktree, found)
+    if prompt and harness.of_command(tool) == "topsoil":
+        ui.warn("Topsoil does not take an initial prompt in the TUI yet; the prompt was not sent")
+        prompt = None
     pane_file = write_prompt(prompt)
     caller = inside()
     if here and caller:

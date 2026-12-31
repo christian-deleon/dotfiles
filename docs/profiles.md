@@ -19,7 +19,7 @@ requires: [string]          # host predicates ANDed; profile hidden if any fail
 core_extras: [string]       # subset of installer core-extras (see below)
 items: [string]             # manifest.yaml keys to install
 ai:
-  default: string           # default AI harness (claude | grok | opencode | antigravity)
+  default: string           # default AI harness (claude | grok | opencode | antigravity | topsoil)
 mcp:
   enable: [string]          # MCP servers from ai/mcp-servers.json.tpl
   override:                 # per-server launch-field patches
@@ -63,11 +63,11 @@ List of manifest.yaml top-level keys, passed together to `install_items`, which 
 
 Aliases (e.g. `nvim` for `neovim`, `op` for `1password-cli`) are accepted but canonical names are preferred for clarity.
 
-The AI harness items (`claude`, `grok`, `opencode`, `antigravity`) also gate which harnesses get configured: only listed ones receive skills, agents, rules, MCP, and `dot ai env` links. With an active profile, `dot self install <harness>`, `install_items`, and the manual picker refuse a harness the profile doesn't list. The personal profiles and `dev-server` list all four; `wsl-work` lists `grok` and `opencode`.
+The AI harness items (`claude`, `grok`, `opencode`, `antigravity`, `topsoil`) also gate which harnesses get configured: only listed ones receive skills, agents, rules, MCP, and `dot ai env` links. With an active profile, `dot self install <harness>`, `install_items`, and the manual picker refuse a harness the profile doesn't list. `omarchy-personal` lists all five; the other personal profiles and `dev-server` list the original four; `wsl-work` lists `grok`, `opencode` and `topsoil`.
 
 ### `ai:`
 
-`default` — the harness `tav` / `wtc` / `wta` launch. Must be one of the profile's harness items. The `ai-tool` core extra and `dot self update` write it into `~/.localrc` only when `~/.localrc` has no `AI_TOOL`; `dot ai tool` overrides. Personal profiles use `claude`; `wsl-work` uses `opencode`.
+`default` — the harness `tav` / `wtc` / `wta` launch. Must be one of the profile's harness items. The `ai-tool` core extra and `dot self update` write it into `~/.localrc` only when `~/.localrc` has no `AI_TOOL`; `dot ai tool` overrides. Personal profiles use `claude`; `wsl-work` uses `topsoil`.
 
 ### `mcp:`
 

@@ -257,5 +257,9 @@ def layout(tool_command: str | None, prompt: Prompt, *, k9s: bool, sandbox: bool
     command = tool_command or tool.current()[0]
     folder = Path.cwd()
     _choose_sandbox(git.toplevel(folder) or folder, sandbox)
-    pane_file = window.write_prompt(prompt.read())
+    text = prompt.read()
+    if text and harness.of_command(command) == "topsoil":
+        ui.warn("Topsoil does not take an initial prompt in the TUI yet; the prompt was not sent")
+        text = None
+    pane_file = window.write_prompt(text)
     window.lay_out(pane, folder, command, pane_file, k9s=k9s)

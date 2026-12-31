@@ -1,7 +1,7 @@
-"""Conversations held in a project's folders with Claude Code, Grok, OpenCode and
-Antigravity, in the terminal or a desktop app: one entry per prompt with everything answered
-to it. Tool calls and their output, subagents and the harnesses' own injected text are left
-out."""
+"""Conversations held in a project's folders with Claude Code, Grok, OpenCode,
+Antigravity and Topsoil, in the terminal or a desktop app: one entry per prompt with
+everything answered to it. Tool calls and their output, subagents and the harnesses' own
+injected text are left out."""
 
 from __future__ import annotations
 
@@ -394,6 +394,58 @@ def _antigravity_talk(brain: Path, typed: list[Json]) -> Talk:
     return Talk("antigravity", brain.name, turns)
 
 
+def _topsoil_text(parts: object) -> str:
+    raw = cast(list[object], parts) if isinstance(parts, list) else []
+    blocks = [cast(Json, p) for p in raw if isinstance(p, dict)]
+    return "\n".join(str(b.get("text") or "") for b in blocks if b.get("type") == "text")
+
+
+def _topsoil_files() -> Iterator[Path]:
+    seen: set[str] = set()
+    for base in history.topsoil_session_bases():
+        for file in [*sorted(base.glob("id/*.json")), *sorted(base.glob("*.json"))]:
+            session = _object(file)
+            sid = str(session.get("id") or file.stem)
+            if sid in seen:
+                continue
+            seen.add(sid)
+            yield file
+
+
+def _topsoil(mine: Mine) -> Iterator[Found]:
+    for file in _topsoil_files():
+        session = _object(file)
+        cwd = session.get("cwd")
+        if isinstance(cwd, str) and mine(cwd):
+            sid = str(session.get("id") or file.stem)
+            yield sid, partial(_topsoil_talk, file)
+
+
+def _topsoil_talk(file: Path) -> Talk | None:
+    session = _object(file)
+    messages = session.get("messages")
+    if not isinstance(messages, list) or not messages:
+        return None
+    stamp = session.get("updatedAt")
+    day = _day_of(stamp) if isinstance(stamp, int | float) else None
+    turns: list[Turn] = []
+    for raw in cast(list[object], messages):
+        if not isinstance(raw, dict):
+            continue
+        item = cast(Json, raw)
+        role = item.get("role")
+        if role not in ("user", "assistant"):
+            continue
+        text = _topsoil_text(item.get("parts"))
+        if text:
+            turns.append((_role(str(role)), text, day))
+    if not turns:
+        return None
+    title = session.get("title")
+    sid = str(session.get("id") or file.stem)
+    return Talk("topsoil", sid, turns, title if isinstance(title, str) else None)
+
+
 def _antigravity_log(file: Path) -> list[Turn]:
     speakers = {"USER_INPUT": "You", "PLANNER_RESPONSE": "Agent"}
     turns: list[Turn] = []
@@ -472,7 +524,7 @@ def held() -> Iterator[Held]:
         places.append(str(folder))
         return False
 
-    for find in (_opencode, _antigravity):
+    for find in (_opencode, _antigravity, _topsoil):
         try:
             for _ in find(note):
                 pass
@@ -506,6 +558,7 @@ def export(source: Source, out: Export) -> None:
         "grok-desktop": partial(_agent_host, "grok-desktop"),
         "opencode": _opencode,
         "antigravity": _antigravity,
+        "topsoil": _topsoil,
     }
     known = {p.name for p in (source.corpus / "talks").glob("*")}
     for harness, find in readers.items():

@@ -2,9 +2,10 @@
 
 An env's AGENTS.md is linked into the user instructions file of every enabled harness
 (~/.claude/CLAUDE.md, ~/.grok/AGENTS.md, ~/.config/opencode/AGENTS.md,
-~/.gemini/config/AGENTS.md), and its skills/ into their skill dirs. It carries
-environment-scoped context, e.g. "this machine is a locked-down VM behind a proxy". An
-optional mcp.json adds hosts and credential commands to the MCP roster (see ai.mcp).
+~/.gemini/config/AGENTS.md, ~/.topsoil/AGENTS.md), and its skills/ into their skill dirs.
+Topsoil gets real skill directories of file links. It carries environment-scoped
+context, e.g. "this machine is a locked-down VM behind a proxy". An optional
+mcp.json adds hosts and credential commands to the MCP roster (see ai.mcp).
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import os
 import shutil
 from pathlib import Path
 
-from dotcli.ai import harness
+from dotcli.ai import harness, links
 from dotcli.ai.target import Target
 from dotcli.core import agentfiles, fs, paths, ui
 from dotcli.core.errors import DotError
@@ -31,7 +32,8 @@ This file is a **per-environment agent overlay** managed by the \\`dot ai env\\`
 \\`~/.dotfiles\\`. It lives in the private \\`agent-files\\` submodule at
 \\`agent-files/env/{name}/AGENTS.md\\` and is symlinked into the user instructions file
 of every AI harness enabled on this machine (\\`~/.grok/AGENTS.md\\`,
-\\`~/.config/opencode/AGENTS.md\\`, \\`~/.claude/CLAUDE.md\\`, \\`~/.gemini/config/AGENTS.md\\`).
+\\`~/.config/opencode/AGENTS.md\\`, \\`~/.claude/CLAUDE.md\\`, \\`~/.gemini/config/AGENTS.md\\`,
+\\`~/.topsoil/AGENTS.md\\`).
 
 Its purpose is to give every AI agent session on this machine persistent, automatic context
 about the environment — constraints, quirks, and capabilities — without having to re-explain
@@ -212,20 +214,117 @@ def _is_skill_link(path: Path) -> bool:
     return path.is_symlink() and agentfiles.under(str(path.readlink()), envs_dir())
 
 
+def _is_env_file_link(path: Path) -> bool:
+    return path.is_symlink() and agentfiles.under(str(path.readlink()), envs_dir())
+
+
+def _is_topsoil_env_skill(path: Path) -> bool:
+    """A real skill directory whose SKILL.md links into agent-files/env/."""
+    return path.is_dir() and not path.is_symlink() and _is_env_file_link(path / "SKILL.md")
+
+
+def _only_env_tree(directory: Path) -> bool:
+    entries = list(directory.iterdir())
+    if not entries:
+        return True
+    for item in entries:
+        if _is_env_file_link(item):
+            continue
+        if item.is_dir() and not item.is_symlink() and _only_env_tree(item):
+            continue
+        return False
+    return True
+
+
+def _remove_env_tree(directory: Path) -> None:
+    for item in list(directory.iterdir()):
+        if item.is_dir() and not item.is_symlink():
+            _remove_env_tree(item)
+        else:
+            item.unlink()
+    directory.rmdir()
+
+
+def _topsoil_skill_matches(dest: Path, src: Path) -> bool:
+    if not dest.is_dir() or dest.is_symlink():
+        return False
+    wanted = {p.name: p for p in links.visible(src)}
+    found = {p.name: p for p in links.visible(dest)}
+    if set(wanted) != set(found):
+        return False
+    for name, item in wanted.items():
+        out = found[name]
+        if item.is_dir() and not item.is_symlink():
+            if not _topsoil_skill_matches(out, item):
+                return False
+        elif item.is_file() and not (out.is_symlink() and str(out.readlink()) == str(item)):
+            return False
+    return True
+
+
+def _mirror_env_skill(target: Target, src: Path, dest: Path, *, skill: bool = True) -> int:
+    """Mirror an env skill as a real directory of file links. Returns links made."""
+    if dest.is_symlink():
+        if _is_skill_link(dest) or not dest.exists():
+            dest.unlink()
+        else:
+            ui.warn(f"Skill already exists, skipping: {dest}")
+            return 0
+    elif dest.exists() and (
+        not dest.is_dir() or (skill and not _is_topsoil_env_skill(dest) and any(dest.iterdir()))
+    ):
+        ui.warn(f"Skill already exists, skipping: {dest}")
+        return 0
+    dest.mkdir(parents=True, exist_ok=True)
+    made = 0
+    wanted: set[str] = set()
+    for item in links.visible(src):
+        wanted.add(item.name)
+        out = dest / item.name
+        if item.is_dir() and not item.is_symlink():
+            made += _mirror_env_skill(target, item, out, skill=False)
+            continue
+        if not item.is_file():
+            continue
+        if out.is_symlink() and str(out.readlink()) == str(item):
+            continue
+        if out.exists() and not out.is_symlink():
+            ui.warn(f"Path already exists, skipping: {out}")
+            continue
+        fs.symlink(item, out)
+        made += 1
+    for item in links.visible(dest):
+        if item.name in wanted:
+            continue
+        if _is_env_file_link(item):
+            item.unlink()
+            target.changes.note(f"removed stale link {target.tilde(item)}")
+        elif item.is_dir() and not item.is_symlink() and _only_env_tree(item):
+            _remove_env_tree(item)
+            target.changes.note(f"removed stale link {target.tilde(item)}")
+    return made
+
+
 def _env_skill_links(home: Path) -> list[Path]:
-    return [
-        link
-        for d in _all_skill_dirs(home)
-        for link in sorted(d.iterdir())
-        if not link.name.startswith(".") and _is_skill_link(link)
-    ]
+    found: list[Path] = []
+    for d in _all_skill_dirs(home):
+        for link in sorted(d.iterdir()):
+            if link.name.startswith("."):
+                continue
+            if _is_skill_link(link) or _is_topsoil_env_skill(link):
+                found.append(link)
+    return found
 
 
 def unlink_skills(home: Path) -> int:
-    links = _env_skill_links(home)
-    for link in links:
+    found = _env_skill_links(home)
+    for link in found:
+        if _is_topsoil_env_skill(link):
+            if _only_env_tree(link):
+                _remove_env_tree(link)
+            continue
         link.unlink()
-    return len(links)
+    return len(found)
 
 
 def link_skills(target: Target, name: str) -> None:
@@ -238,9 +337,25 @@ def link_skills(target: Target, name: str) -> None:
         else []
     )
     dirs = _skill_dirs(target)
+    topsoil_skills = harness.skills_dir("topsoil", target.home)
     wanted = {d / s.name: s for d in dirs for s in skills}
     for link in _env_skill_links(target.home):
-        if wanted.get(link) is None or str(link.readlink()) != str(wanted[link]):
+        src = wanted.get(link)
+        if src is None:
+            if _is_topsoil_env_skill(link) and _only_env_tree(link):
+                _remove_env_tree(link)
+            elif link.is_symlink():
+                link.unlink()
+            else:
+                continue
+            target.changes.note(f"removed env skill {target.tilde(link)}")
+            continue
+        if _is_topsoil_env_skill(link):
+            if not _topsoil_skill_matches(link, src) and _only_env_tree(link):
+                _remove_env_tree(link)
+                target.changes.note(f"removed env skill {target.tilde(link)}")
+            continue
+        if str(link.readlink()) != str(src):
             link.unlink()
             target.changes.note(f"removed env skill {target.tilde(link)}")
 
@@ -248,6 +363,16 @@ def link_skills(target: Target, name: str) -> None:
     for skill in skills:
         for d in dirs:
             dest = d / skill.name
+            if d == topsoil_skills:
+                if _topsoil_skill_matches(dest, skill):
+                    continue
+                d.mkdir(parents=True, exist_ok=True)
+                made = _mirror_env_skill(target, skill, dest)
+                if made:
+                    target.changes.note(f"linked env skill {target.tilde(dest)}")
+                    if skill.name not in linked:
+                        linked.append(skill.name)
+                continue
             if dest.is_symlink() and str(dest.readlink()) == str(skill):
                 continue
             if dest.exists() or dest.is_symlink():
@@ -414,6 +539,13 @@ def status(target: Target) -> list[str]:
         else:
             lines.append(f"    - {cursor_rule} (absent){note}")
     for link in _env_skill_links(target.home):
+        if _is_topsoil_env_skill(link):
+            skill = link / "SKILL.md"
+            if skill.exists():
+                lines.append(f"    ✓ {link} → {skill.readlink()!s}")
+            else:
+                lines.append(f"    ! {link} → {skill.readlink()!s} (dangling)")
+            continue
         if link.exists():
             lines.append(f"    ✓ {link} → {link.readlink()!s}")
         else:

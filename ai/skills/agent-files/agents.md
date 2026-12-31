@@ -18,6 +18,7 @@ ai/agents/<name>.md     # single-file format
 | OpenCode | `~/.config/opencode/opencode.json` `agent.<name>` | JSON, generated from the markdown by `install_ai_opencode` (`cli/src/dotcli/ai/opencode.py`) |
 | Claude Code | `~/.claude/agents/<name>.md` | Markdown + YAML frontmatter (symlink; rendered file when it sets `job:`) |
 | Antigravity | `~/.gemini/config/agents/<name>.md` | Markdown + YAML frontmatter; rendered without `tools:` and `hooks:` (which make `agy` skip the agent), with `mode: subagent` translated to `mainAgent: false`. `model` is a tier (`pro`, `flash`, `flash_lite`, `inherit`) |
+| Topsoil | not installed | User-level `~/.topsoil/agents/` is not loaded yet; leave `ai/agents/` alone |
 
 OpenCode also supports markdown agents natively at `~/.config/opencode/agents/` or `.opencode/agents/`. This repo generates JSON instead so a single markdown file feeds every harness. Don't author a second harness-only copy.
 
@@ -132,7 +133,7 @@ Keys: `read`, `edit`, `glob`, `grep`, `list`, `bash`, `task`, `external_director
 
 ## Portability — system prompts must be tool-agnostic
 
-The markdown body becomes the system prompt in all four harnesses (OpenCode via the generator). Write it for "the agent":
+The markdown body becomes the system prompt in every harness that loads user agents (OpenCode via the generator). Write it for "the agent":
 
 | Do this | Not this |
 |---|---|

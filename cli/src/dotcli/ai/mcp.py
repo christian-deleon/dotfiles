@@ -366,6 +366,34 @@ def write_antigravity(target: Target, resolved: Json, written: Path, roster: set
     )
 
 
+def write_topsoil(target: Target, resolved: Json, written: Path, roster: set[str]) -> bool:
+    """Merge into ~/.topsoil/mcp.json. Topsoil reads Claude's stdio/http/sse shape."""
+    cfg = target.home / ".topsoil/mcp.json"
+    try:
+        current = jsonfile.load_object(cfg, empty={})
+    except ValueError:
+        ui.warn("Could not parse ~/.topsoil/mcp.json — leaving Topsoil MCP unchanged")
+        return False
+    present = current is not None and cfg.stat().st_size > 0
+    current = current or {}
+    managed = roster | set(_previous(written))
+    servers = _managed(
+        cast(Json, current.get("mcpServers") or {}),
+        managed,
+        {n: _claude_server(cast(Json, s)) for n, s in resolved.items()},
+    )
+    new = {**current, "mcpServers": servers}
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    _record(written, resolved)
+    if present and current == new:
+        cfg.chmod(0o600)
+        return True
+    fs.atomic_write(cfg, jsonfile.pretty(new), mode=0o600)
+    target.changes.note("updated Topsoil MCP servers")
+    ui.info("Updated Topsoil MCP servers in ~/.topsoil/mcp.json")
+    return True
+
+
 type Writer = Callable[[Target, Json, Path, set[str]], bool]
 
 WRITERS: dict[str, Writer] = {
@@ -373,6 +401,7 @@ WRITERS: dict[str, Writer] = {
     "grok": write_grok,
     "opencode": write_opencode,
     "antigravity": write_antigravity,
+    "topsoil": write_topsoil,
 }
 
 
@@ -394,6 +423,7 @@ def _still_written(target: Target, harness: str, written: Path) -> bool:
         "claude": target.home / ".claude.json",
         "opencode": opencode.config_dir(target) / "opencode.json",
         "antigravity": target.home / ".gemini/config/mcp_config.json",
+        "topsoil": target.home / ".topsoil/mcp.json",
         "grok-desktop": target.home / ".cursor/mcp.json",
     }[harness]
     try:

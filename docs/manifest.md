@@ -111,11 +111,11 @@ Only two:
 
 - **`stow`** — auto-stows from `<package>/.config/<package>/` (directory) or `<package>/.config/<package>.<ext>` (single file). Optional `package:` override lets the stow directory differ from the item name. Used for `btop`, `alacritty`, `tmux`, etc. Not used for `hypr` or `omarchy`.
 
-- **`handler`** — calls a named handler: a Python one registered in `cli/src/dotcli/engine/handlers.py`, or a bash function in `scripts/handlers/*.sh`. Used for items that need imperative setup beyond stow: `grok`, `claude`, and `antigravity` (AI harness installers), `cargo` (`~/.cargo/config.toml` outside XDG), `cargo-sweep` and `recall` (systemd user units), `netbird` (system service), `ollama` (system service drop-in), `windows-terminal` (Windows-side settings.json), `hypr` / `omarchy` (overlays into Omarchy-owned dirs).
+- **`handler`** — calls a named handler: a Python one registered in `cli/src/dotcli/engine/handlers.py`, or a bash function in `scripts/handlers/*.sh`. Used for items that need imperative setup beyond stow: `grok`, `claude`, `antigravity`, and `topsoil` (AI harness installers), `cargo` (`~/.cargo/config.toml` outside XDG), `cargo-sweep` and `recall` (systemd user units), `netbird` (system service), `ollama` (system service drop-in), `windows-terminal` (Windows-side settings.json), `hypr` / `omarchy` (overlays into Omarchy-owned dirs).
 
 Note: `opencode` and `tmux` are **`type: stow`** (with `post_install` hooks for OpenCode AI linking / MCP). They are not handlers.
 
-The AI handlers are Python (`PYTHON_HANDLERS` in `engine/handlers.py`, code in `cli/src/dotcli/ai/`): `install_ai_grok`, `install_ai_opencode`, `install_ai_claude`, `install_ai_antigravity`, `generate_mcp_configs`. The rest are bash functions in `scripts/handlers/*.sh`, run one at a time through `scripts/handler-run.sh`:
+The AI handlers are Python (`PYTHON_HANDLERS` in `engine/handlers.py`, code in `cli/src/dotcli/ai/`): `install_ai_grok`, `install_ai_opencode`, `install_ai_claude`, `install_ai_antigravity`, `install_ai_topsoil`, `generate_mcp_configs`. The rest are bash functions in `scripts/handlers/*.sh`, run one at a time through `scripts/handler-run.sh`:
 
 | File | Functions |
 |---|---|

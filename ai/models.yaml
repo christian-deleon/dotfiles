@@ -11,6 +11,10 @@
 #
 # A profile's `models:` block takes the same shape and replaces an entry for
 # one job and harness on that machine. Run `dot self update` after editing.
+#
+# topsoil is omitted here so a personal session keeps ~/.topsoil/config.json's
+# modelId. Commercial Bedrock ARNs are account-specific and stay out of this
+# public repo; wsl-work sets the GovCloud Grok id in its own profile.
 
 plan:
   claude: { model: opus, effort: xhigh }

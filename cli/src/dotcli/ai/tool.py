@@ -10,7 +10,7 @@ from dotcli.core import fs, localrc, paths, proc, ui
 from dotcli.core.errors import USAGE, DotError
 from dotcli.engine.model import HARNESSES
 
-_NAMES = "cca|gra|oca|aga"
+_NAMES = "cca|gra|oca|aga|toa"
 
 
 def current() -> tuple[str, str]:
@@ -70,7 +70,7 @@ def choose(target: Target, name: str | None) -> None:
     if name:
         chosen = harness.normalize(name)
         if chosen is None:
-            raise DotError(f"Unknown AI tool: {name} (choose: cca, gra, oca, aga)", USAGE)
+            raise DotError(f"Unknown AI tool: {name} (choose: cca, gra, oca, aga, toa)", USAGE)
         if not harness.allowed(chosen, target.profile):
             profile = target.profile.name if target.profile else ""
             raise DotError(f"{chosen} is not in profiles/{profile}.yaml")

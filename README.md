@@ -146,12 +146,13 @@ Stale `~/.config/<pkg>` symlinks from packages that have since been dropped are 
 
 ## AI Config
 
-Skills, agents, rules, hooks, and the MCP roster live once in `ai/` and feed four peer AI harnesses: **Claude Code**, **Grok Build**, **OpenCode**, and **Antigravity CLI**. Each machine's profile lists the harnesses it gets (the personal profiles have all four; the work profile has Grok and OpenCode), which MCP servers are on, and the default harness that `tav`, `wtc` and `wta` launch.
+Skills, agents, rules, hooks, and the MCP roster live once in `ai/` and feed five peer AI harnesses: **Claude Code**, **Grok Build**, **OpenCode**, **Antigravity CLI**, and **Topsoil**. Each machine's profile lists the harnesses it gets (`omarchy-personal` has all five; the other personal profiles have the original four; the work profile has Grok, OpenCode and Topsoil), which MCP servers are on, and the default harness that `tav`, `wtc` and `wta` launch.
 
 - **Claude Code** — skills, agents, and flattened rules symlink into `~/.claude/`; notify, session-state, and issue close-out hooks merge into `settings.json`; MCP servers merge into `~/.claude.json`. Aliases: `cl`, `cca`.
 - **Grok Build** — skills, agents, hooks, and flattened rules symlink into `~/.grok/`; `config.toml` seeded if missing, with `grok/.grok/base.toml` and an optional per-profile overlay merged in; MCP written as `[mcp_servers.*]`. Aliases: `gr`, `gra`. When the Grok Build desktop app is present (`~/.cursor`), it also gets skills, rendered subagents (`readonly: true`, unquoted models), `alwaysApply: true` `.mdc` rules, `hooks.json`, and `mcp.json` there.
 - **OpenCode** — skills symlink into `~/.config/opencode/skills/`; agents, rules, and MCP are generated into `opencode.json`. Personal Bedrock ARNs use `{env:BEDROCK_AWS_ACCOUNT_ID}`; work GovCloud uses `WORK_BEDROCK_API_KEY` (not the personal `/connect` key). Aliases: `oc`, `oca`.
 - **Antigravity CLI** (`agy`) — installed to `~/.local/bin` without touching shell rc files; skills and agents land in `~/.gemini/config/`, rules are written there with an `always_on` trigger, hooks merge into `hooks.json`, MCP into `mcp_config.json`. Aliases: `ag`, `aga`.
+- **Topsoil** — installed to `~/.local/bin` from a GitHub release; skills are real directories of file links under `~/.topsoil/skills/`, rules and the env `AGENTS.md` are included from `TOPSOIL.md`, hooks merge into `settings.json`, MCP into `mcp.json`. Aliases: `to`, `toa`.
 - **Models per job** — `ai/models.yaml` picks each harness's model and effort for planning, implementing, reviewing, small changes, and monitoring. The planner, implementer, reviewer and monitor subagents and `wtc` sessions use it; a profile can override it for one machine.
 - **MCP servers** — defined once in `ai/mcp-servers.json.tpl`, switched on per machine by the profile's `mcp:` block. A linked env may add `agent-files/env/<name>/mcp.json` for hosts and credential commands that stay out of this repo. 1Password secrets are injected only for enabled servers. `dot ai mcp` rewrites every harness.
 
@@ -171,7 +172,7 @@ Every item the repo knows about — tools, configs, bundles, handlers — is dec
 - [Profiles](docs/profiles.md) — curated per-machine install sets
 - [Tombstones](docs/tombstones.md) — desired-state absences for retired tools
 - [Recall](docs/recall.md) — searching a project's history by words and meaning
-- [AI config](docs/ai.md) — skills, agents, rules, MCP for Claude Code, Grok, OpenCode, and Antigravity
+- [AI config](docs/ai.md) — skills, agents, rules, MCP for Claude Code, Grok, OpenCode, Antigravity, and Topsoil
 - [Agent-file overlays](docs/dot-agent.md) — per-project and per-env AGENTS.md via `dot project` and `dot ai env`
 - [Functions reference](docs/functions.md)
 - [Aliases reference](docs/aliases.md)

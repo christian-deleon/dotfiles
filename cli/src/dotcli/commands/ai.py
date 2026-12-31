@@ -18,7 +18,7 @@ def group() -> None:
 def tool(name: str | None) -> None:
     """Set the AI CLI that tav, wtc and wta launch (AI_TOOL in ~/.localrc).
 
-    TOOL is cca, gra, oca or aga (or claude, grok, opencode, antigravity). Without it,
+    TOOL is cca, gra, oca, aga or toa (or claude, grok, opencode, antigravity, topsoil). Without it,
     pick from the harnesses the profile enables. Exits 64 for an unknown TOOL and 1 for
     one the active profile leaves out.
     """
