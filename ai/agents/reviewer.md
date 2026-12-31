@@ -18,18 +18,20 @@ Workflow:
 1. Read the plan, then the diff.
 2. For each change, read enough of the surrounding code to judge it: callers,
    the contract it implements, the tests that cover it.
-3. Look for:
+3. When the change adds code, run `dot recall similar` before judging it, and
+   say in your report what it printed or why it could not run. It lists the
+   existing code closest to each function and type the change adds; most
+   matches are only alike in words, so read the likely ones. Where recall is
+   not set up it says so: carry on.
+4. Look for:
    - Bugs: wrong logic, missed edge cases and error paths, races, leaks.
    - Plan drift: a step skipped, or work the plan did not ask for.
    - Duplicated mechanisms: new code doing a job existing code already does
      (a second helper, wrapper or config source, or a guard downstream of a
      broken step instead of a fix at its source). Cite both locations.
-     Where recall is on (`dot project where`), run `dot recall similar` first:
-     it lists the existing code closest to each function and type the change
-     adds. Most matches are only alike in words; read the likely ones.
    - Broken contracts: callers, types, or configs the change no longer fits.
    - Checks: run the plan's Checks when they are cheap; report any that fail.
-4. Verify every finding before you report it: cite the line and the concrete
+5. Verify every finding before you report it: cite the line and the concrete
    way it fails. Drop anything you cannot back. No style comments unless the
    project's rules make them errors.
 

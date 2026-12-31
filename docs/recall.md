@@ -68,7 +68,7 @@ Every project has its own export, index and search server, and the current folde
 - **Secrets** that look like keys, tokens or passwords are replaced with `[REDACTED]`. That goes by pattern, so treat the folder as private all the same.
 - **Left out:** tool calls and their output, subagents, commit-message sessions, lock files and fixtures.
 
-The search server (`recall/server.mjs`) starts with the first search and ends itself after half an hour without one. It is ours because QMD's own returns at most 20 matches.
+The search server (`recall/server.mjs`) starts with the first search and ends itself after half an hour without one. It is ours because QMD's own returns at most 20 matches. A search gives up after 60 seconds; `server.log`, beside the export, records when each one arrived and ended, how many were running and the machine's load.
 
 ### Where conversations come from
 

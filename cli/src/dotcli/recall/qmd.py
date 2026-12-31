@@ -40,6 +40,8 @@ _EMBEDDED = re.compile(r"Done!|already have embeddings")
 GRACE = 5.0
 """Seconds QMD gets to exit once it says it is done; sometimes it never does."""
 _START = 15.0
+_LOG_LIMIT = 1_000_000
+"""Bytes of ``server.log`` kept; it outlives servers so a timeout can be looked up later."""
 
 
 def require() -> str:
@@ -150,7 +152,8 @@ def serve(source: Source) -> None:
         if answers(source):
             return
         log = source.data / "server.log"
-        with log.open("w") as out:
+        grown = log.exists() and log.stat().st_size > _LOG_LIMIT
+        with log.open("w" if grown else "a") as out:
             job = subprocess.Popen(
                 [
                     "node",
