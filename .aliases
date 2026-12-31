@@ -135,6 +135,10 @@ alias gra='grok --always-approve --trust' # Grok TUI, auto-approve + auto-trust 
 alias ag='agy'                                        # Antigravity CLI
 alias aga='agy --dangerously-skip-permissions'        # Antigravity CLI, skip permission prompts
 
+# Topsoil
+alias to='topsoil'                                    # Topsoil CLI
+alias toa='topsoil --permission-mode bypass'          # Topsoil CLI, skip permission prompts
+
 # Ollama
 alias ol='ollama'                        # Ollama CLI
 alias ols='ollama list'                  # List installed Ollama models

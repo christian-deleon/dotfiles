@@ -32,28 +32,34 @@ items:
   - ripgrep
   - starship
   - tmux
+  - topsoil
   - windows-terminal
   - yq
 
 ai:
-  default: opencode   # tav/wta/wtc and commit messages; ~/.localrc AI_TOOL wins
+  default: topsoil   # tav/wta/wtc and commit messages; ~/.localrc AI_TOOL wins
 
 models:
   plan:
     grok: { model: us-gov.xai.grok-4.7 }
     opencode: { model: amazon-bedrock-gov/work-grok-4.7, effort: xhigh }
+    topsoil: { model: us-gov.xai.grok-4.7, effort: high }
   implement:
     grok: { model: us-gov.xai.grok-4.7 }
     opencode: { model: amazon-bedrock-gov/work-grok-4.7, effort: high }
+    topsoil: { model: us-gov.xai.grok-4.7, effort: high }
   review:
     grok: { model: us-gov.xai.grok-4.7 }
     opencode: { model: amazon-bedrock-gov/work-grok-4.7, effort: high }
+    topsoil: { model: us-gov.xai.grok-4.7, effort: high }
   small:
     grok: { model: us-gov.xai.grok-4.7 }
     opencode: { model: amazon-bedrock-gov/work-grok-4.7, effort: medium }
+    topsoil: { model: us-gov.xai.grok-4.7, effort: medium }
   monitor:
     grok: { model: us-gov.xai.grok-4.7 }
     opencode: { model: amazon-bedrock-gov/work-grok-4.7, effort: low }
+    topsoil: { model: us-gov.xai.grok-4.7, effort: low }
 
 mcp:
   # atlassian site URLs and tokens are not in this file. The linked env's

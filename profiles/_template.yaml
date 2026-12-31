@@ -46,7 +46,7 @@ items: []
 #   - 1password-cli
 #   - bat
 #   - grok
-#   - claude          # AI harnesses (claude, grok, opencode, antigravity): only those listed are set up
+#   - claude          # AI harnesses (claude, grok, opencode, antigravity, topsoil): only those listed are set up
 #   - delta
 #   - fd
 #   - fzf
@@ -64,7 +64,7 @@ items: []
 #   - yq
 
 # Default AI harness for tav/wta/wtc and commit messages (claude, grok,
-# opencode, or antigravity; must be in items). An AI_TOOL already in ~/.localrc wins.
+# opencode, antigravity, or topsoil; must be in items). An AI_TOOL already in ~/.localrc wins.
 # ai:
 #   default: claude
 
