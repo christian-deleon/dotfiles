@@ -27,14 +27,14 @@ def folder(cfg: config.Config, cwd: Path | None = None) -> Path:
 
 
 def default_harness(where: Path) -> str:
-    """The worktree's saved harness, else AI_TOOL's."""
+    """The worktree's saved harness, else the project's, else AI_TOOL's."""
     from dotcli.ai import tool
     from dotcli.wt import launch
 
     saved = launch.read(where)
     if saved and saved.harness:
         return saved.harness
-    found = harness.of_command(tool.current()[0])
+    found = harness.of_command(tool.current_for(where)[0])
     if found is None:
         raise DotError("cannot tell which harness AI_TOOL runs; name one", USAGE)
     return found

@@ -10,7 +10,7 @@ from pathlib import Path
 import click
 
 from dotcli.core import proc, ui
-from dotcli.core.errors import FAILURE, DotError, Exit
+from dotcli.core.errors import FAILURE, USAGE, DotError, Exit
 from dotcli.main import DotGroup
 
 
@@ -20,7 +20,7 @@ def group() -> None:
 
     The project is the folder holding the shared git dir (a bare project's root) or a
     clone's top folder; its name keys agent-files/projects/<name>/, the private home
-    (AGENTS.md, profile.md, sandbox/). DOT_AGENT_FILES moves agent-files. Outside a git
+    (AGENTS.md, profile.md, harness, sandbox/). DOT_AGENT_FILES moves agent-files. Outside a git
     repository, the commands about this project exit 1 (status reports and exits 0).
     """
 
@@ -145,6 +145,37 @@ def pull() -> None:
     from dotcli.projects import overlay
 
     overlay.pull()
+
+
+@group.command("harness")
+@click.argument("name", metavar="[TOOL]", required=False)
+@click.option(
+    "--clear", is_flag=True, help="Drop the project's harness and use the machine default."
+)
+def harness_cmd(name: str | None, clear: bool) -> None:
+    """Show or set the harness tav, wtc and wta launch in this project.
+
+    Without TOOL, print the project's harness, or ``none`` when launches use AI_TOOL.
+    TOOL is cca, gra, oca, aga or toa (or claude, grok, opencode, antigravity, topsoil).
+    The setting lives in the private home and is committed in agent-files. A worktree
+    that already saved a harness keeps that harness. Exits 64 for an unknown TOOL, for
+    --clear with a TOOL, and 1 for a harness the active profile leaves out.
+    """
+    from dotcli.projects import harness as project_harness
+    from dotcli.projects.project import Project
+
+    if clear and name:
+        raise DotError("harness: --clear takes no TOOL", USAGE)
+    project = Project.detect()
+    if clear:
+        project_harness.clear(project)
+        ui.info(f"{project.name}: harness cleared; launches use AI_TOOL")
+        return
+    if name:
+        project_harness.set_(project, name)
+        ui.info(f"{project.name}: harness {project_harness.read(project)}")
+        return
+    ui.out(project_harness.read(project) or "none")
 
 
 @group.command()

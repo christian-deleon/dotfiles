@@ -246,7 +246,7 @@ The code is `cli/src/dotcli/ai/`. Everything renders into a `Target` (checkout, 
 
 **`dot self update`:** after `reconcile_profile`, runs `install_ai_<h>` for each enabled harness the reconcile did not already install, then `env.refresh` (re-links the current env's targets and skills, drops legacy hops) and `tool.apply_default`.
 
-**Default harness:** profile `ai.default` picks the harness for `tav`/`wtc`/`wta`. The `ai-tool` core extra and `dot self update` write `AI_TOOL` / `AI_TOOL_RESUME` into `~/.localrc` from it only when `~/.localrc` has no `AI_TOOL`. `dot ai tool [TOOL]` overrides; its picker lists only enabled harnesses.
+**Default harness:** profile `ai.default` picks the harness for `tav`/`wtc`/`wta`. The `ai-tool` core extra and `dot self update` write `AI_TOOL` / `AI_TOOL_RESUME` into `~/.localrc` from it only when `~/.localrc` has no `AI_TOOL`. `dot ai tool [TOOL]` overrides; its picker lists only enabled harnesses. A project can set its own with `dot project harness`; that wins over `AI_TOOL` unless the worktree already saved a harness.
 
 **Idempotency:** skill, agent and rule links that already point at the right `ai/` entry are kept, so running sessions never see one vanish; only missing or wrong links are made. `links.clean_ai_symlinks` then removes the other links in the target directory that point into `~/.dotfiles/ai/` (or legacy `ecc/`). Agents with a `job:` are rendered files, rewritten only when their content changes and kept as they are when `ai/models.yaml` cannot be resolved.
 
