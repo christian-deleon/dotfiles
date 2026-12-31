@@ -27,6 +27,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 with open(f"{folder}/pids", "a") as pids: pids.write(f"{os.getpid()}\\n")
 if os.path.exists(socket): os.unlink(socket)
+print(f"serving {os.getpid()}", flush=True)
 socketserver.UnixStreamServer(socket, Handler).serve_forever()
 """
 

@@ -9,6 +9,7 @@
 import { rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { connect } from "node:net";
+import { loadavg } from "node:os";
 import { join } from "node:path";
 import { text as read } from "node:stream/consumers";
 import { pathToFileURL } from "node:url";
@@ -48,16 +49,35 @@ async function search(query) {
 
 const idle = setTimeout(() => process.exit(0), IDLE_MS);
 
+// One line when a search arrives and one when it ends, so a search the client gave up on shows
+// whether it was slow, waiting behind others or never finished. The words searched for stay out.
+let asked = 0;
+let running = 0;
+function note(id, said) {
+  const load = loadavg()[0].toFixed(1);
+  console.log(`${new Date().toISOString()} ${process.pid}#${id} ${said} load=${load}`);
+}
+
 const server = createServer(async (request, response) => {
   idle.refresh();
+  const id = ++asked;
+  const began = Date.now();
   let status = 200;
   let answer;
   try {
-    answer = { results: await search(JSON.parse(await read(request))) };
+    const query = JSON.parse(await read(request));
+    const { by, limit, collections } = query;
+    note(id, `start by=${by} limit=${limit} in=${collections} running=${++running}`);
+    try {
+      answer = { results: await search(query) };
+    } finally {
+      running--;
+    }
   } catch (error) {
     status = 500;
     answer = { error: String(error?.message ?? error) };
   }
+  note(id, `end status=${status} ms=${Date.now() - began}`);
   response.writeHead(status, { "Content-Type": "application/json" });
   response.end(JSON.stringify(answer));
 });

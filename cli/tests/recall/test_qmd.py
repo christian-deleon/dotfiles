@@ -123,6 +123,24 @@ def test_a_server_that_died_is_replaced(configure: Configure, folder: Path) -> N
     assert len(started(folder)) == 2
 
 
+def test_a_new_server_keeps_the_log_of_the_last_one(configure: Configure, folder: Path) -> None:
+    source = indexed(configure)
+    qmd.ask(source, ANY)
+    os.kill(started(folder)[0], signal.SIGKILL)
+    wait_until(lambda: not qmd.answers(source))
+    qmd.ask(source, ANY)
+    log = (source.data / "server.log").read_text()
+    assert log.split() == [w for pid in started(folder) for w in ("serving", str(pid))]
+
+
+def test_a_log_grown_large_starts_over(configure: Configure, folder: Path) -> None:
+    source = indexed(configure)
+    source.data.mkdir(parents=True, exist_ok=True)
+    (source.data / "server.log").write_text("old\n" * 300_000)
+    qmd.ask(source, ANY)
+    assert (source.data / "server.log").read_text().split() == ["serving", str(started(folder)[0])]
+
+
 def test_a_search_cut_off_while_the_server_starts_leaves_it_to_the_next_one(
     configure: Configure, folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
