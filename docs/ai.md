@@ -1,6 +1,6 @@
 # AI Config (`ai/`)
 
-Shared AI agent configuration for four peer harnesses: **Claude Code**, **Grok Build**, **OpenCode**, and **Antigravity CLI**. One source in `~/.dotfiles/ai/` (skills, agents, rules, hooks, MCP roster); each harness has its own installer that links or generates from it into the harness's own tree. No harness reads another's files.
+Shared AI agent configuration for five peer harnesses: **Claude Code**, **Grok Build**, **OpenCode**, **Antigravity CLI**, and **Topsoil**. One source in `~/.dotfiles/ai/` (skills, agents, rules, hooks, MCP roster); each harness has its own installer that links or generates from it into the harness's own tree. No harness reads another's files.
 
 ## Directory Structure
 
@@ -25,12 +25,13 @@ Authoring details live in the **`agent-files` skill** at `ai/skills/agent-files/
 
 ## Which harnesses a machine gets
 
-Harnesses are manifest items (`claude`, `grok`, `opencode`, `antigravity`). With an active profile, the profile's `items:` decide: only listed harnesses are configured, refreshed on `dot self update`, and fed MCP, and `dot self install <harness>` refuses one the profile leaves out. Without a profile, whatever is installed is configured. The registry lives in `cli/src/dotcli/ai/harness.py`.
+Harnesses are manifest items (`claude`, `grok`, `opencode`, `antigravity`, `topsoil`). With an active profile, the profile's `items:` decide: only listed harnesses are configured, refreshed on `dot self update`, and fed MCP, and `dot self install <harness>` refuses one the profile leaves out. Without a profile, whatever is installed is configured. The registry lives in `cli/src/dotcli/ai/harness.py`.
 
 | Profile | Harnesses | `ai.default` |
 |---|---|---|
-| omarchy-personal, wsl-personal, macos-personal, dev-server | claude, grok, opencode, antigravity | claude |
-| wsl-work | grok, opencode (Claude Code is not allowed there) | opencode |
+| omarchy-personal | claude, grok, opencode, antigravity, topsoil | claude |
+| wsl-personal, macos-personal, dev-server | claude, grok, opencode, antigravity | claude |
+| wsl-work | grok, opencode, topsoil (Claude Code is not allowed there) | topsoil |
 
 `ai.default` is written to `~/.localrc` as `AI_TOOL` / `AI_TOOL_RESUME` (used by `tav`, `wtc` and `wta`) only when `~/.localrc` has no `AI_TOOL` yet. `dot ai tool [TOOL]` overrides it; its picker lists only enabled harnesses.
 
@@ -123,6 +124,21 @@ Antigravity has no prompt-submit, notification, or session-end hook events. `Pre
 
 `ag` is `agy`. `aga` is `agy --dangerously-skip-permissions`.
 
+### Topsoil
+
+`dot self install topsoil` runs `scripts/tools/install-topsoil.sh`: `gh release download` from the repo named by `TOPSOIL_RELEASE_REPO` (environment or untracked `~/.localrc`), SHA-256 check against `SHA256SUMS`, install to `~/.local/bin/topsoil`. The release repo is not named in this public tree. It skips when `topsoil` is already present so `topsoil upgrade` owns later updates. Then `install_ai_topsoil`:
+
+| Source | Target |
+|--------|--------|
+| `ai/skills/<name>/` | `~/.topsoil/skills/<name>/` as a real directory whose files are symlinks |
+| `ai/rules/**/*.md` | `@~/…` includes in `~/.topsoil/TOPSOIL.md` |
+| env `AGENTS.md` | `~/.topsoil/AGENTS.md`, included from `TOPSOIL.md` as `@~/.topsoil/AGENTS.md` |
+| `ai/hooks/*.sh` | merged into `~/.topsoil/settings.json`, plus `Read` denies for `~/.ssh`, `~/.aws` and `~/.config/op` |
+| attribution | blank `commit` / `pr` in `~/.topsoil/config.json`; region, profile and model stay as they are |
+| MCP | `~/.topsoil/mcp.json` `mcpServers` |
+
+Topsoil does not load user-level agents yet, so `ai/agents/` is left alone. Interactive TUI mode does not take an initial prompt: `tav "…"` and `wtc <branch> "…"` warn and open the session without it. `to` is `topsoil`. `toa` is `topsoil --permission-mode bypass`.
+
 ## Models per job
 
 `ai/models.yaml` names a model and effort for each job (`plan`, `implement`, `review`, `small`, `monitor`), once per harness. Nothing else in `ai/` names a model:
@@ -137,7 +153,7 @@ The planner, implementer, reviewer, scout, and monitor agents carry the `plan`, 
 
 ## Per-env instructions
 
-`dot ai env link <name>` links `agent-files/env/<name>/AGENTS.md` straight into each enabled harness's user instructions file (`~/.claude/CLAUDE.md`, `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.gemini/config/AGENTS.md`) and env skills into each skills dir. See [dot-agent.md](dot-agent.md).
+`dot ai env link <name>` links `agent-files/env/<name>/AGENTS.md` straight into each enabled harness's user instructions file (`~/.claude/CLAUDE.md`, `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.gemini/config/AGENTS.md`, `~/.topsoil/AGENTS.md`) and env skills into each skills dir. Topsoil env skills are real directories of file links, same as `ai/skills`. See [dot-agent.md](dot-agent.md).
 
 ## Worktree sessions
 
@@ -176,6 +192,7 @@ Without a profile (or a profile without `mcp:`), the roster entries marked `"def
 - `~/.grok/config.toml` `[mcp_servers.*]`, for the Grok Build CLI (enabled names are also taken out of `[tools] disabled_mcp_servers`)
 - `~/.config/opencode/opencode.json` `mcp.servers`
 - `~/.gemini/config/mcp_config.json` `mcpServers` (`url` / `headers` for remote servers; servers you added by hand stay)
+- `~/.topsoil/mcp.json` `mcpServers` (Claude's stdio/http/sse shape; hand-added and built-in connectors stay)
 - `~/.cursor/mcp.json` `mcpServers`, for the Grok Build desktop app, whose agent host is Cursor's and ignores `~/.grok/config.toml`; written with the `grok` harness, only when `~/.cursor` exists (the app creates it), same merge as Antigravity
 
 A server switched on in a harness's own UI is reset on the next regen. Regen is skipped while the roster, the profile's `mcp:` block, and the harness list are unchanged and every harness still has what it was last given; `dot ai mcp` forces it. Unresolved `op://` refs are dropped when `op` is missing.
@@ -188,11 +205,11 @@ The `gitea` entry reads host and token from one 1Password item and is for the pe
 
 **Agent** — `ai/agents/<name>.md` with frontmatter `name`, `description`, optional `job` / `tools` / `disallowedTools`. Pin a model through `job:`, not `model:`.
 
-**Skill** — `ai/skills/<name>/SKILL.md`. Slash commands are skills in all four harnesses.
+**Skill** — `ai/skills/<name>/SKILL.md`. Slash commands are skills in every harness that has them.
 
 **Rule** — `ai/rules/<category>/<name>.md` (always-on). Basenames must be unique: rules are flattened.
 
-**Hook** — `ai/hooks/<event>_<name>.sh`. Grok needs an entry in `ai/hooks/dotfiles.json`; Claude needs an entry in `_HOOKS` in `cli/src/dotcli/ai/claude.py`; Antigravity needs one in `ensure_hooks` in `cli/src/dotcli/ai/antigravity.py`; OpenCode needs a plugin.
+**Hook** — `ai/hooks/<event>_<name>.sh`. Grok needs an entry in `ai/hooks/dotfiles.json`; Claude needs an entry in `_HOOKS` in `cli/src/dotcli/ai/claude.py`; Antigravity needs one in `ensure_hooks` in `cli/src/dotcli/ai/antigravity.py`; Topsoil needs one in `_HOOKS` in `cli/src/dotcli/ai/topsoil.py`; OpenCode needs a plugin.
 
 ## Applying Changes
 

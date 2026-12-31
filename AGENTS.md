@@ -9,7 +9,7 @@ Guidelines for AI coding agents working in this personal dotfiles repo. Manages 
 **Key components:**
 - Shell configs: `.commonrc` (cross-platform Bash 5+ with `lumos`), `.bashrc` (reference only — never symlinked). Whenever a conversation touches `lumos` (even for design discussion), locate the local `christian-deleon/lumos` checkout, **read its `AGENTS.md` first** before answering or planning, and work directly there (running `just check && just install-local`) rather than asking the user to open a separate session.
 - Omarchy desktop: personal Hypr/Omarchy overlays via handlers; other app configs via GNU Stow + omadot (alacritty, btop, lazygit, nvim, tmux, starship, …)
-- AI config: `ai/` (skills, agents, hooks, rules); MCP roster at `ai/mcp-servers.json.tpl`. Claude Code, Grok, OpenCode and Antigravity CLI (`agy`) are peers, each installed straight from `ai/` (`cli/src/dotcli/ai/`); never make one harness read another's tree. The profile's `items` pick the harnesses (Claude Code must never be on `wsl-work`), its `mcp:` block is the only source of enabled MCP servers, and `ai.default` sets `AI_TOOL`. Models live only in `ai/models.yaml` (per job, per harness; profile `models:` overrides): agents set `job:` and skills name jobs, never a model. See [docs/ai.md](docs/ai.md).
+- AI config: `ai/` (skills, agents, hooks, rules); MCP roster at `ai/mcp-servers.json.tpl`. Claude Code, Grok, OpenCode, Antigravity CLI (`agy`) and Topsoil are peers, each installed straight from `ai/` (`cli/src/dotcli/ai/`); never make one harness read another's tree. The profile's `items` pick the harnesses (Claude Code must never be on `wsl-work`), its `mcp:` block is the only source of enabled MCP servers, and `ai.default` sets `AI_TOOL`. Models live only in `ai/models.yaml` (per job, per harness; profile `models:` overrides): agents set `job:` and skills name jobs, never a model. See [docs/ai.md](docs/ai.md).
 - Package + config management: `manifest.yaml` + `profiles/*.yaml` + the `dotcli` engine in `cli/` (run through `bin/dot`; layout in [docs/architecture.md](docs/architecture.md)) + the bash handlers in `scripts/handlers/*.sh`. `install.sh` is only the bootstrap; `dot.sh` is a temporary shim mapping old command names to `bin/dot`.
 - Desired absences for retired tools: `tombstones.yaml` (applied by `apply_tombstones` on `dot self update` / install)
 - Windows bootstrap: `windows/bootstrap.ps1`
@@ -29,7 +29,7 @@ Guidelines for AI coding agents working in this personal dotfiles repo. Manages 
 
 ## Agent context (`ai/`): what goes where
 
-`ai/` was rebuilt from the record of how the user actually works with agents across all four harnesses. Keep every change in this shape so it doesn't drift back.
+`ai/` was rebuilt from the record of how the user actually works with agents across the harnesses. Keep every change in this shape so it doesn't drift back.
 
 | Kind of guidance | Home | Why |
 |---|---|---|
@@ -48,7 +48,7 @@ Guidelines for AI coding agents working in this personal dotfiles repo. Manages 
 - **The same intent on every harness.** Write it once in the shared files (`ai/rules`, `ai/skills`, `ai/agents`). Harness-specific wiring (frontmatter keys, hooks, plugins) is added only where the shared text measurably fails in that harness, and is never the only home of an instruction.
 - **A correction that repeats is a missing default, but fix it without adding.** Work down this list and stop at the first step that fixes it: (1) find the line that should have caught it and say why it didn't; (2) remove whatever teaches the wrong behavior; (3) reword that existing line; (4) hand it to a tool that fails loudly (a linter, `check.sh`); (5) add a line, naming what is cut to pay for it. Fix the rule it belongs to rather than adding a skill. A skill the user keeps asking for in plain words should be loadable by the agent.
 - **Skills hold choices, not snapshots.** A technology skill carries the user's choices among valid options and the checks to run before calling the work done. No version numbers, tutorials or syntax reference: the registry, the docs and the linter stay current and a skill doesn't. `ansible` and `terraform` have this shape; the other technology skills are not converted yet.
-- **Measure, don't guess.** `python3 -I ai/scripts/agent_context_usage.py --help` reads the local session stores of all four harnesses and reports how often each skill was in context when its files were edited. Run it before and after a change that is meant to alter behavior. `/agent-audit` runs the full audit (every instruction and correction since the last one, tagged by subagents) and proposes changes; run it every few weeks.
+- **Measure, don't guess.** `python3 -I ai/scripts/agent_context_usage.py --help` reads the local session stores of the harnesses it knows and reports how often each skill was in context when its files were edited. Run it before and after a change that is meant to alter behavior. `/agent-audit` runs the full audit (every instruction and correction since the last one, tagged by subagents) and proposes changes; run it every few weeks.
 
 ## Files symlinked to $HOME
 

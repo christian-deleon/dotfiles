@@ -6,23 +6,25 @@ The two common failure modes are opposite: a technology procedure pasted into a 
 
 ## How the harnesses load instructions
 
-| Source path | Grok | OpenCode | Claude Code | Antigravity |
-|---|---|---|---|---|
-| `~/.grok/AGENTS.md` | yes (`dot ai env`) | no | no | no |
-| `~/.grok/rules/*.md` | yes (flattened from `ai/rules/**`) | no | no | no |
-| `~/.config/opencode/AGENTS.md` | no | yes (`dot ai env`) | no | no |
-| `opencode.json` `instructions: [...]` | no | yes (installer writes `ai/rules/**/*.md` paths) | no | no |
-| `~/.claude/CLAUDE.md` | no | no | yes (`dot ai env`) | no |
-| `~/.claude/rules/*.md` | no (compat off) | no | yes (flattened from `ai/rules/**`) | no |
-| `~/.gemini/config/AGENTS.md` | no | no | no | yes (`dot ai env`) |
-| `~/.gemini/config/rules/*.md` | no | no | no | yes (`always_on` `@`-include stubs) |
-| Project `AGENTS.md` | yes (documents root → start dir) | yes (start dir upward + nested on read/list) | yes (start dir upward + nested on read) | yes (workspace root upward; no subfolders below) |
+| Source path | Grok | OpenCode | Claude Code | Antigravity | Topsoil |
+|---|---|---|---|---|---|
+| `~/.grok/AGENTS.md` | yes (`dot ai env`) | no | no | no | no |
+| `~/.grok/rules/*.md` | yes (flattened from `ai/rules/**`) | no | no | no | no |
+| `~/.config/opencode/AGENTS.md` | no | yes (`dot ai env`) | no | no | no |
+| `opencode.json` `instructions: [...]` | no | yes (installer writes `ai/rules/**/*.md` paths) | no | no | no |
+| `~/.claude/CLAUDE.md` | no | no | yes (`dot ai env`) | no | no |
+| `~/.claude/rules/*.md` | no (compat off) | no | yes (flattened from `ai/rules/**`) | no | no |
+| `~/.gemini/config/AGENTS.md` | no | no | no | yes (`dot ai env`) | no |
+| `~/.gemini/config/rules/*.md` | no | no | no | yes (`always_on` `@`-include stubs) | no |
+| `~/.topsoil/TOPSOIL.md` | no | no | no | no | yes (`@~/…` includes of `ai/rules/**` and `~/.topsoil/AGENTS.md`) |
+| `~/.topsoil/AGENTS.md` | no | no | no | no | yes (`dot ai env`, included from `TOPSOIL.md`) |
+| Project `AGENTS.md` | yes (documents root → start dir) | yes (start dir upward + nested on read/list) | yes (start dir upward + nested on read) | yes (workspace root upward; no subfolders below) | yes |
 
 Claude loads `~/.claude/rules/` files with no `paths:` frontmatter in every session. **Don't author a project `CLAUDE.md`.** If one sits beside `AGENTS.md`, Claude Code reads only the `CLAUDE.md`. Foreign repos may still have them — migrate to `AGENTS.md` (`dot project` already does this).
 
 ## What this repo does
 
-`install_ai_grok` and `install_ai_claude` flatten `ai/rules/**/*.md` into `~/.grok/rules/<basename>.md` and `~/.claude/rules/<basename>.md` (Grok scans one level, not `rules/common/`). When `~/.cursor` exists, `install_ai_grok` also renders `alwaysApply: true` `.mdc` files into `~/.cursor/rules/<stem>.mdc` for the Grok Build desktop app (whose Cursor agent host walks ancestor `.cursor/rules/` folders up to `$HOME/.cursor/rules/`). Basenames must be unique. `install_ai_opencode` lists the same files in `opencode.json` `instructions: [...]`. `install_ai_antigravity` writes `trigger: always_on` stubs in `~/.gemini/config/rules/<basename>.md` that `@[label](path)`-include the canonical files in `ai/rules/` (Antigravity skips a rule without a trigger).
+`install_ai_grok` and `install_ai_claude` flatten `ai/rules/**/*.md` into `~/.grok/rules/<basename>.md` and `~/.claude/rules/<basename>.md` (Grok scans one level, not `rules/common/`). When `~/.cursor` exists, `install_ai_grok` also renders `alwaysApply: true` `.mdc` files into `~/.cursor/rules/<stem>.mdc` for the Grok Build desktop app (whose Cursor agent host walks ancestor `.cursor/rules/` folders up to `$HOME/.cursor/rules/`). Basenames must be unique. `install_ai_opencode` lists the same files in `opencode.json` `instructions: [...]`. `install_ai_antigravity` writes `trigger: always_on` stubs in `~/.gemini/config/rules/<basename>.md` that `@[label](path)`-include the canonical files in `ai/rules/` (Antigravity skips a rule without a trigger). `install_ai_topsoil` writes `~/.topsoil/TOPSOIL.md` as `@~/…` includes of the same files plus `@~/.topsoil/AGENTS.md`. The marker comment has no `@`, because Topsoil treats `@path` in ordinary text as an include.
 
 ```
 ai/rules/
@@ -71,7 +73,7 @@ The full table and the rules for changing the set are in the repo's `AGENTS.md`.
 
 ## Project-level rules
 
-For one repo (not in dotfiles), write **`AGENTS.md`** at the project root. All four harnesses auto-load it. Nested `AGENTS.md` files should only add rules for their directory and never contradict the parent (only Grok documents deeper-wins; Claude Code, OpenCode, and Antigravity combine files cumulatively without conflict resolution), and nothing essential should live only in a nested file (Antigravity does not load subfolders below the workspace folder, and Grok documents only root → start folder).
+For one repo (not in dotfiles), write **`AGENTS.md`** at the project root. Every harness auto-loads it. Nested `AGENTS.md` files should only add rules for their directory and never contradict the parent (only Grok documents deeper-wins; Claude Code, OpenCode, Antigravity, and Topsoil combine files cumulatively without conflict resolution), and nothing essential should live only in a nested file (Antigravity does not load subfolders below the workspace folder, and Grok documents only root → start folder).
 
 Don't add a `CLAUDE.md` that `@AGENTS.md`. If a foreign project already has `CLAUDE.md` and no `AGENTS.md`, leave it — Grok still recognizes the filename even with Claude *compat dirs* off (generic top-level `CLAUDE.md` stays recognized). Prefer `AGENTS.md` for anything new.
 
@@ -106,6 +108,10 @@ Globs and remote URLs (5s timeout) work. The installer already injects `ai/rules
 ### Antigravity
 - Home rules: `~/.gemini/config/rules/*.md` (`always_on` `@`-include stubs) and `~/.gemini/config/AGENTS.md`.
 - Project `AGENTS.md` loads from the workspace folder upward; does not load subfolders below the workspace folder.
+
+### Topsoil
+- Home rules: `~/.topsoil/TOPSOIL.md` includes `ai/rules/**/*.md` and `~/.topsoil/AGENTS.md`. There is no user rules folder.
+- Project `AGENTS.md`, `CLAUDE.md`, and `TOPSOIL.md` load from the repo root.
 
 ## Editing rules
 
