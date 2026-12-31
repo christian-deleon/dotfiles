@@ -104,7 +104,7 @@ def build(tool: str, folder: Path, *, prompt: bool) -> str:
         name = session_name(folder)
         if name:
             command += f" --name {shlex.quote(name)}"
-    saved = read(folder) if binary in ("claude", "grok", "agy") else None
+    saved = read(folder) if binary in ("claude", "grok", "agy", "topsoil") else None
     if saved:
         model, effort = saved.model, saved.effort
         if (saved.harness and saved.harness != current) or (
@@ -113,7 +113,9 @@ def build(tool: str, folder: Path, *, prompt: bool) -> str:
             model = effort = None
         for word in harness.model_args(binary, model, effort, words):
             command += f" {shlex.quote(word)}"
-    if prompt:
+    # Topsoil treats a positional argument as a one-shot prompt and exits, so an
+    # interactive launch must not receive one. Callers warn and drop the prompt.
+    if prompt and binary != "topsoil":
         command += f" {harness.prompt_arg(binary, PROMPT_VAR)}"
     return command
 

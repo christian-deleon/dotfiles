@@ -89,6 +89,17 @@ def test_build_grok_and_others(root: Path) -> None:
     assert launch.build("vim", wt, prompt=False) == "vim"
 
 
+def test_build_topsoil_keeps_model_and_drops_the_initial_prompt(root: Path) -> None:
+    wt = root / "amber"
+    launch.save(wt, "topsoil", "us-gov.xai.grok-4.7", "high")
+    assert launch.build("to", wt, prompt=True) == (
+        "topsoil --permission-mode bypass --model us-gov.xai.grok-4.7 --effort high"
+    )
+    assert launch.build("topsoil --model other", wt, prompt=False) == (
+        "topsoil --permission-mode bypass --model other --effort high"
+    )
+
+
 def test_build_skips_settings_of_another_harness(root: Path) -> None:
     wt = root / "amber"
     launch.save(wt, "grok", "grok-4", "low")

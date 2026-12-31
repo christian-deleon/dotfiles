@@ -16,26 +16,36 @@ _ALIASES = {
     "grok": ("gr", "gra", "grok"),
     "opencode": ("oc", "oca", "opencode"),
     "antigravity": ("ag", "aga", "agy", "antigravity"),
+    "topsoil": ("to", "toa", "topsoil"),
 }
 _NAMES = {
     "claude": "Claude Code",
     "grok": "Grok",
     "opencode": "OpenCode",
     "antigravity": "Antigravity",
+    "topsoil": "Topsoil",
 }
 _CONFIG_DIRS = {
     "claude": ".claude",
     "grok": ".grok",
     "opencode": ".config/opencode",
     "antigravity": ".gemini/config",
+    "topsoil": ".topsoil",
 }
 _INSTRUCTIONS = {
     "claude": "CLAUDE.md",
     "grok": "AGENTS.md",
     "opencode": "AGENTS.md",
     "antigravity": "AGENTS.md",
+    "topsoil": "AGENTS.md",
 }
-_BINARIES = {"claude": "claude", "grok": "grok", "opencode": "opencode", "antigravity": "agy"}
+_BINARIES = {
+    "claude": "claude",
+    "grok": "grok",
+    "opencode": "opencode",
+    "antigravity": "agy",
+    "topsoil": "topsoil",
+}
 _SHORTCUTS = {
     "cl": "claude",
     "cca": "claude --permission-mode bypassPermissions",
@@ -45,6 +55,8 @@ _SHORTCUTS = {
     "oca": "opencode --auto",
     "ag": "agy",
     "aga": "agy --dangerously-skip-permissions",
+    "to": "topsoil",
+    "toa": "topsoil --permission-mode bypass",
 }
 """What the shortcuts in .aliases run. Launches run outside an interactive shell, where
 aliases do not expand."""
@@ -52,6 +64,7 @@ _MODEL_FLAGS = {
     "claude": (("--model",), "--model", ("--effort",), "--effort"),
     "agy": (("--model",), "--model", ("--effort",), "--effort"),
     "grok": (("--model", "-m"), "-m", ("--reasoning-effort", "--effort"), "--reasoning-effort"),
+    "topsoil": (("--model", "-m"), "--model", ("--effort",), "--effort"),
 }
 """Per binary: the words that already set a model, the flag to add, the same for effort.
 OpenCode takes no per-session model or effort."""
@@ -59,11 +72,13 @@ _RESUME = {"grok": "-r", "opencode": "-s"}
 _MODEL_HOMES = {"opus": "claude", "sonnet": "claude", "haiku": "claude"}
 
 
-_PROCESS = re.compile(r"(claude|grok|opencode|agy)(\.exe)?")
+_PROCESS = re.compile(r"(claude|grok|opencode|agy|topsoil)(\.exe)?")
 """Process names of running harnesses; OpenCode's npm build runs as opencode.exe on Linux too."""
 _AUTO_APPROVE = re.compile(
     r"bypassPermissions|--dangerously-skip-permissions|--always-approve|--auto(\s|$)"
     r"|--mode(=|\s+)auto(\s|$)"
+    r"|--permission-mode(=|\s+)bypass(\s|$)"
+    r"|--yes(\s|$)"
 )
 
 
@@ -186,7 +201,7 @@ def installed(harness: str, home: Path) -> bool:
         return True
     if harness == "opencode":
         return config_dir(harness, home).is_dir()
-    if harness in ("claude", "antigravity"):
+    if harness in ("claude", "antigravity", "topsoil"):
         return os.access(home / ".local/bin" / binary, os.X_OK)
     return False
 

@@ -25,6 +25,9 @@ from tests.fixture_repo import make_repo
         ("aga", "antigravity"),
         ("agy", "antigravity"),
         ("antigravity", "antigravity"),
+        ("to", "topsoil"),
+        ("toa", "topsoil"),
+        ("topsoil", "topsoil"),
         ("codex", None),
         ("", None),
     ],
@@ -36,7 +39,9 @@ def test_normalize(name: str, expected: str | None) -> None:
 def test_labels_and_cli() -> None:
     assert harness.label("claude") == "Claude Code — cca, resume: cca -c"
     assert harness.label("antigravity") == "Antigravity — aga, resume: aga -c"
+    assert harness.label("topsoil") == "Topsoil — toa, resume: toa -c"
     assert harness.cli("opencode") == ("oca", "oca -c")
+    assert harness.cli("topsoil") == ("toa", "toa -c")
 
 
 def test_paths(tmp_path: Path) -> None:
@@ -45,6 +50,9 @@ def test_paths(tmp_path: Path) -> None:
     assert harness.skills_dir("antigravity", tmp_path) == tmp_path / ".gemini/config/skills"
     assert harness.instructions("claude", tmp_path) == tmp_path / ".claude/CLAUDE.md"
     assert harness.instructions("grok", tmp_path) == tmp_path / ".grok/AGENTS.md"
+    assert harness.config_dir("topsoil", tmp_path) == tmp_path / ".topsoil"
+    assert harness.skills_dir("topsoil", tmp_path) == tmp_path / ".topsoil/skills"
+    assert harness.instructions("topsoil", tmp_path) == tmp_path / ".topsoil/AGENTS.md"
 
 
 def test_enabled_follows_the_profile(tmp_path: Path) -> None:
@@ -69,7 +77,15 @@ def test_without_a_profile_installed_harnesses_are_enabled(
     agy = home / ".local/bin/agy"
     agy.write_text("#!/bin/sh\n")
     agy.chmod(0o755)
-    assert harness.enabled_list(None, home) == ("grok", "opencode", "antigravity")
+    topsoil = home / ".local/bin/topsoil"
+    topsoil.write_text("#!/bin/sh\n")
+    topsoil.chmod(0o755)
+    assert harness.enabled_list(None, home) == (
+        "grok",
+        "opencode",
+        "antigravity",
+        "topsoil",
+    )
 
 
 def test_host_target_reads_the_active_profile(
@@ -113,6 +129,8 @@ def test_xdg_paths_follow_the_environment_only_for_the_live_home(
         ("opencode", "opencode"),
         ("opencode.exe", "opencode"),
         ("agy", "agy"),
+        ("topsoil", "topsoil"),
+        ("/home/me/.local/bin/topsoil", "topsoil"),
         ("antigravity", None),
         ("claude-code", None),
         ("node", None),
@@ -125,7 +143,14 @@ def test_process_names_a_running_harness(comm: str, expected: str | None) -> Non
 
 @pytest.mark.parametrize(
     ("word", "expected"),
-    [("claude", "claude"), ("agy", "agy"), ("antigravity", "agy"), ("oca", "opencode")],
+    [
+        ("claude", "claude"),
+        ("agy", "agy"),
+        ("antigravity", "agy"),
+        ("oca", "opencode"),
+        ("toa", "topsoil"),
+        ("topsoil", "topsoil"),
+    ],
 )
 def test_binary_of_a_name(word: str, expected: str) -> None:
     assert harness.binary(harness.normalize(word) or "") == expected
@@ -145,6 +170,12 @@ def test_binary_of_a_name(word: str, expected: str) -> None:
         ("x --mode   auto y", True),
         ("x --mode autopilot", False),
         ("claude", False),
+        ("topsoil --permission-mode bypass", True),
+        ("topsoil --permission-mode=bypass", True),
+        ("topsoil --yes", True),
+        ("topsoil -y", False),
+        ("topsoil", False),
+        ("topsoil --permission-mode default", False),
     ],
 )
 def test_auto_approve_reads_the_command_line(args: str, expected: bool) -> None:
@@ -160,6 +191,8 @@ def test_auto_approve_reads_the_command_line(args: str, expected: bool) -> None:
         ("gra -r x", "grok --always-approve --trust -r x"),
         ("oca", "opencode --auto"),
         ("aga", "agy --dangerously-skip-permissions"),
+        ("to", "topsoil"),
+        ("toa -c", "topsoil --permission-mode bypass -c"),
         ("claude --x", "claude --x"),
         ("vim .", "vim ."),
     ],
@@ -177,6 +210,8 @@ def test_expand_spells_out_the_shortcuts(tool: str, expected: str) -> None:
         ("opencode -s x", "oca -s x"),
         ("gr -c", "gra -c"),
         ("agy", "aga"),
+        ("to", "toa"),
+        ("topsoil -c", "toa -c"),
         ("cca", "cca"),
         ("/usr/bin/claude", "/usr/bin/claude"),
         ("vim", "vim"),
@@ -193,6 +228,8 @@ def test_auto_swaps_in_the_auto_approve_alias(tool: str, expected: str) -> None:
         ("/usr/lib/node_modules/bin/opencode.exe -s x", "opencode"),
         ("claude --model opus", "claude"),
         ("agy", "antigravity"),
+        ("toa -c", "topsoil"),
+        ("topsoil --model x", "topsoil"),
         ("claude.exe", None),
         ("vim", None),
     ],
@@ -210,6 +247,9 @@ def test_of_command_names_the_harness(command: str, expected: str | None) -> Non
         ("grok", "grok --trust", ["-m", "opus", "--reasoning-effort", "high"]),
         ("grok", "grok -m x --effort y", []),
         ("opencode", "opencode", []),
+        ("topsoil", "topsoil", ["--model", "opus", "--effort", "high"]),
+        ("topsoil", "topsoil --model x", ["--effort", "high"]),
+        ("topsoil", "topsoil -m x --effort y", []),
     ],
 )
 def test_model_args_per_harness(binary: str, command: str, expected: list[str]) -> None:

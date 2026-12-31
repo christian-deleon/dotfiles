@@ -244,7 +244,7 @@ def up(yes: bool) -> None:
 def agent(tool: str | None, name: str | None, args: tuple[str, ...]) -> None:
     """Run an agent harness in the sandbox, in this folder.
 
-    NAME is claude, grok, opencode or antigravity (or a shortcut such as cca); without
+    NAME is claude, grok, opencode, antigravity or topsoil (or a shortcut such as cca); without
     it, the worktree's saved harness, else AI_TOOL's. ARGS after -- go to the harness.
     The folder's last conversation in the sandbox continues when there is one.
     """

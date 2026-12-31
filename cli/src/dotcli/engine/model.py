@@ -17,7 +17,7 @@ from typing import Literal, cast
 from dotcli.core import paths
 from dotcli.core.errors import DotError
 
-HARNESSES = ("claude", "grok", "opencode", "antigravity")
+HARNESSES = ("claude", "grok", "opencode", "antigravity", "topsoil")
 PKG_MANAGERS = ("arch", "apt", "brew", "dnf")
 PREDICATES = (
     "linux",
