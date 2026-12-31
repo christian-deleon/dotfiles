@@ -6,6 +6,7 @@ worktree never takes a folder name a past conversation used.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -124,6 +125,74 @@ def opencode_dirs() -> set[str]:
     return {str(s["directory"]) for s in _opencode_sessions(limit=500) if s.get("directory")}
 
 
+_TOPSOIL_NAME = re.compile(r"[^a-zA-Z0-9]+")
+
+
+def topsoil_home() -> Path:
+    """``$TOPSOIL_HOME/.topsoil`` when that env var is an absolute path, else ``~/.topsoil``."""
+    raw = os.environ.get("TOPSOIL_HOME") or ""
+    if raw and Path(raw).is_absolute():
+        return Path(raw) / ".topsoil"
+    return Path.home() / ".topsoil"
+
+
+def topsoil_encode_cwd(cwd: str) -> str:
+    """Topsoil's session file stem: a sanitized cwd plus a short SHA-1 of the same string."""
+    digest = hashlib.sha1(cwd.encode()).hexdigest()[:12]
+    sanitized = _TOPSOIL_NAME.sub("-", cwd).strip("-")[:120]
+    return f"{sanitized}-{digest}" if sanitized else digest
+
+
+def topsoil_session_bases() -> list[Path]:
+    """Legacy ``sessions/`` and each scoped ``scopes/<user>/sessions/`` that exists."""
+    home = topsoil_home()
+    found: list[Path] = []
+    legacy = home / "sessions"
+    if legacy.is_dir():
+        found.append(legacy)
+    scopes = home / "scopes"
+    if scopes.is_dir():
+        found.extend(sorted(p for p in scopes.glob("*/sessions") if p.is_dir()))
+    return found
+
+
+def _topsoil_session(path: Path) -> dict[str, Any] | None:
+    try:
+        data: object = json.loads(path.read_text())
+    except OSError, ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    session = cast(dict[str, Any], data)
+    messages = session.get("messages")
+    if not isinstance(messages, list) or not messages:
+        return None
+    return session
+
+
+def topsoil_has_session(path: Path) -> bool:
+    """A saved session for this folder, under the path as given or resolved."""
+    names = {topsoil_encode_cwd(str(path)), topsoil_encode_cwd(_real(path))}
+    for base in topsoil_session_bases():
+        for name in names:
+            if _topsoil_session(base / f"{name}.json") is not None:
+                return True
+    return False
+
+
+def topsoil_dirs() -> set[str]:
+    """Every folder a saved Topsoil session names."""
+    found: set[str] = set()
+    for base in topsoil_session_bases():
+        files = [*base.glob("*.json"), *base.glob("id/*.json")]
+        for file in files:
+            session = _topsoil_session(file)
+            cwd = session.get("cwd") if session else None
+            if isinstance(cwd, str) and cwd:
+                found.add(cwd)
+    return found
+
+
 def has_history(harness: str, path: Path) -> bool:
     """Whether ``harness`` has a conversation to continue in the folder."""
     match harness:
@@ -135,5 +204,7 @@ def has_history(harness: str, path: Path) -> bool:
             return grok_resume_id(path) is not None
         case "opencode":
             return opencode_resume_id(path) is not None
+        case "topsoil":
+            return topsoil_has_session(path)
         case _:
             return False

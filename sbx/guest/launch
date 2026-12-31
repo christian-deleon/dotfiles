@@ -74,7 +74,7 @@ place_dir() {
 if [ -d "$rendered" ]; then
     # Without the dotfiles kit's clone, ~/.dotfiles is the export's copy.
     [ -d "$HOME/.dotfiles/.git" ] || ln -sfn "$dotfiles" "$HOME/.dotfiles"
-    for dir in .claude .grok .config/opencode .gemini/config .gemini/antigravity-cli; do
+    for dir in .claude .grok .config/opencode .gemini/config .gemini/antigravity-cli .topsoil; do
         place_dir "$dir"
     done
 else
@@ -166,6 +166,17 @@ has_history() {
             ;;
         antigravity)
             grep -qF "\"$here\"" "$HOME/.gemini/antigravity-cli/cache/last_conversations.json" 2>/dev/null
+            ;;
+        topsoil)
+            for base in "$HOME/.topsoil/sessions" "$HOME/.topsoil/scopes"/*/sessions; do
+                [ -d "$base" ] || continue
+                for file in "$base"/*.json "$base"/id/*.json; do
+                    [ -f "$file" ] || continue
+                    grep -qF "\"cwd\": \"$here\"" "$file" && return 0
+                    grep -qF "\"cwd\":\"$here\"" "$file" && return 0
+                done
+            done
+            false
             ;;
         *) false ;;
     esac

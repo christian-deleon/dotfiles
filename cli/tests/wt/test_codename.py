@@ -34,7 +34,9 @@ def test_reserving_creates_the_folder(root: Path) -> None:
     assert (root / "calm-otter").is_dir()
 
 
-@pytest.mark.parametrize("taken_by", ["folder", "branch", "claude", "grok", "antigravity"])
+@pytest.mark.parametrize(
+    "taken_by", ["folder", "branch", "claude", "grok", "antigravity", "topsoil"]
+)
 def test_a_taken_name_gets_a_suffix(root: Path, taken_by: str) -> None:
     path = root / "calm-otter"
     match taken_by:
@@ -46,6 +48,19 @@ def test_a_taken_name_gets_a_suffix(root: Path, taken_by: str) -> None:
             history.claude_project_dir(path).mkdir(parents=True)
         case "grok":
             history.grok_sessions_dir(path).mkdir(parents=True)
+        case "topsoil":
+            sessions = Path.home() / ".topsoil/sessions"
+            sessions.mkdir(parents=True)
+            encoded = history.topsoil_encode_cwd(str(path))
+            (sessions / f"{encoded}.json").write_text(
+                json.dumps(
+                    {
+                        "id": "t1",
+                        "cwd": str(path),
+                        "messages": [{"role": "user", "parts": [{"type": "text", "text": "hi"}]}],
+                    }
+                )
+            )
         case _:
             cache = Path.home() / ".gemini/antigravity-cli/cache/last_conversations.json"
             cache.parent.mkdir(parents=True)

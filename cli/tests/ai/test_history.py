@@ -120,3 +120,49 @@ def test_opencode_without_the_binary_or_with_bad_output(
     monkeypatch.setattr(history.proc, "which", which)
     assert history.opencode_resume_id(tmp_path) is None
     assert not history.has_history("opencode", tmp_path)
+
+
+def _topsoil_session(path: Path, cwd: Path, *, sid: str, messages: int = 1) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    body = {
+        "id": sid,
+        "cwd": str(cwd),
+        "updatedAt": 1,
+        "messages": [{"role": "user", "parts": [{"type": "text", "text": "hi"}]}] * messages,
+    }
+    path.write_text(json.dumps(body))
+
+
+def test_topsoil_encodes_the_cwd_the_way_the_cli_does() -> None:
+    assert history.topsoil_encode_cwd("/tmp/p.q/amber-bison") == "tmp-p-q-amber-bison-45e6c891e40a"
+    assert history.topsoil_encode_cwd("/") == "42099b4af021"
+
+
+def test_topsoil_finds_legacy_and_scoped_sessions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    wt = tmp_path / "p.q" / "amber-bison"
+    wt.mkdir(parents=True)
+    encoded = history.topsoil_encode_cwd(str(wt))
+    assert not history.has_history("topsoil", wt)
+
+    legacy = Path.home() / ".topsoil/sessions" / f"{encoded}.json"
+    _topsoil_session(legacy, wt, sid="legacy1")
+    assert history.has_history("topsoil", wt)
+    assert str(wt) in history.topsoil_dirs()
+
+    legacy.unlink()
+    scoped = Path.home() / ".topsoil/scopes/user-a/sessions" / f"{encoded}.json"
+    _topsoil_session(scoped, wt, sid="scoped1")
+    assert history.has_history("topsoil", wt)
+    assert str(wt) in history.topsoil_dirs()
+
+    scoped.write_text(json.dumps({"id": "empty", "cwd": str(wt), "messages": []}))
+    assert not history.has_history("topsoil", wt)
+
+    other = tmp_path / "topsoil-home"
+    monkeypatch.setenv("TOPSOIL_HOME", str(other))
+    assert history.topsoil_home() == other / ".topsoil"
+    assert not history.has_history("topsoil", wt)
+    monkeypatch.setenv("TOPSOIL_HOME", "relative")
+    assert history.topsoil_home() == Path.home() / ".topsoil"
