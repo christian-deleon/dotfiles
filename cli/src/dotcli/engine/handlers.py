@@ -31,6 +31,7 @@ PYTHON_HANDLERS: dict[str, Callable[[], object]] = {
     "install_ai_grok": _python("dotcli.ai.install", "install_grok"),
     "install_ai_opencode": _python("dotcli.ai.install", "install_opencode"),
     "install_ai_antigravity": _python("dotcli.ai.install", "install_antigravity"),
+    "install_ai_topsoil": _python("dotcli.ai.install", "install_topsoil"),
     "generate_mcp_configs": _python("dotcli.ai.install", "generate_mcp_configs"),
     "install_sbx_config": _python("dotcli.sb.service", "install"),
 }

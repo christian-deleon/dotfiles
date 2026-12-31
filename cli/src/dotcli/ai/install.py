@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-from dotcli.ai import antigravity, claude, grok, opencode
+from dotcli.ai import antigravity, claude, grok, opencode, topsoil
 from dotcli.ai.mcp import generate as generate_mcp
 from dotcli.ai.target import Target
 from dotcli.core import paths, ui
@@ -17,6 +17,7 @@ INSTALLERS: dict[str, Callable[[Target], None]] = {
     "grok": grok.install,
     "opencode": opencode.install,
     "antigravity": antigravity.install,
+    "topsoil": topsoil.install,
 }
 
 
@@ -70,6 +71,10 @@ def install_opencode() -> None:
 
 def install_antigravity() -> None:
     install(Target.host(), "antigravity")
+
+
+def install_topsoil() -> None:
+    install(Target.host(), "topsoil")
 
 
 def generate_mcp_configs() -> None:

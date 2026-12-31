@@ -147,6 +147,29 @@ def test_unlink_removes_managed_links_and_env_skills(
     assert env.unlink(target) == 0
 
 
+def test_topsoil_env_links_agents_and_real_skill_dirs(
+    agent_files: Path, home: Path, make_target: MakeTarget
+) -> None:
+    write(agent_files / "env/work/skills/wskill/notes.md", "n\n")
+    target = make_target("topsoil")
+    env.link(target, "work")
+    src = agent_files / "env/work/AGENTS.md"
+    assert str((home / ".topsoil/AGENTS.md").readlink()) == str(src)
+    skill = home / ".topsoil/skills/wskill"
+    assert skill.is_dir() and not skill.is_symlink()
+    assert (skill / "SKILL.md").is_symlink()
+    assert str((skill / "SKILL.md").readlink()) == str(
+        agent_files / "env/work/skills/wskill/SKILL.md"
+    )
+    assert (skill / "notes.md").is_symlink()
+    before = list(target.changes.entries)
+    env.refresh(target)
+    assert target.changes.entries == before
+    env.unlink(target)
+    assert not (home / ".topsoil/AGENTS.md").exists()
+    assert not skill.exists()
+
+
 def test_status_lines(agent_files: Path, home: Path, make_target: MakeTarget) -> None:
     target = make_target("claude")
     env.link(target, "work")

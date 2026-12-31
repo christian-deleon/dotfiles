@@ -16,6 +16,7 @@ def test_ai_handlers_are_registered_under_their_manifest_names() -> None:
         "install_ai_grok",
         "install_ai_opencode",
         "install_ai_antigravity",
+        "install_ai_topsoil",
         "generate_mcp_configs",
     } <= set(handlers.PYTHON_HANDLERS)
     assert handlers.defined("generate_mcp_configs", set())
