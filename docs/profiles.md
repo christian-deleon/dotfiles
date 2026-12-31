@@ -67,7 +67,7 @@ The AI harness items (`claude`, `grok`, `opencode`, `antigravity`, `topsoil`) al
 
 ### `ai:`
 
-`default` — the harness `tav` / `wtc` / `wta` launch. Must be one of the profile's harness items. The `ai-tool` core extra and `dot self update` write it into `~/.localrc` only when `~/.localrc` has no `AI_TOOL`; `dot ai tool` overrides. Personal profiles use `claude`; `wsl-work` uses `topsoil`.
+`default` — the machine harness `tav` / `wtc` / `wta` launch when the project has none of its own. Must be one of the profile's harness items. The `ai-tool` core extra and `dot self update` write it into `~/.localrc` only when `~/.localrc` has no `AI_TOOL`; `dot ai tool` overrides. `dot project harness` sets a project's own. Personal profiles use `claude`; `wsl-work` uses `topsoil`.
 
 ### `mcp:`
 

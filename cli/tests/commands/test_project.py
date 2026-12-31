@@ -32,7 +32,7 @@ def test_the_group_prints_its_menu(capsys: pytest.CaptureFixture[str]) -> None:
     out = capsys.readouterr().out
     for name in ("show", "edit", "init", "link", "unlink", "status", "list", "pull"):
         assert name in out
-    for name in ("profile", "default", "dir", "where"):
+    for name in ("profile", "default", "dir", "where", "harness"):
         assert name in out
 
 

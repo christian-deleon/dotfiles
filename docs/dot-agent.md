@@ -12,6 +12,7 @@ Usage and exit codes are in `dot project --help` and `dot ai env --help`. This p
 agent-files/
   projects/<project>/AGENTS.md    # per-project, linked into every worktree
   projects/<project>/profile.md   # the project profile /onboard writes for an overlay or work project
+  projects/<project>/harness      # the harness tav, wtc and wta launch in this project
   projects/<project>/sandbox/     # the project's sandbox config
   env/<env>/AGENTS.md             # per-env, linked into each enabled harness
   env/<env>/skills/<skill>/       # per-env skills, linked into the skill dirs
@@ -25,6 +26,10 @@ agent-files/
 Edits you make to the overlay files yourself are not committed for you. Once you commit them and bump the pointer by hand, `git push` in `~/.dotfiles` pushes the submodule commits first (`push.recurseSubmodules=on-demand`, set repo-locally by the installer and `dot self update`). If the parent still reaches origin ahead of the submodule, `dot self update` elsewhere warns "recorded commit … is not on origin/main" instead of silently missing the overlay.
 
 **Lazy init.** Neither the installer nor `dot self update` clones `agent-files`; the first command that needs it does, and `dot self update` refreshes it only once it exists. Locked-down machines without SSH access to the private repo keep working. The implicit `dot project link` that `dot wt new` runs clones with `GIT_TERMINAL_PROMPT=0` and SSH in batch mode, so it never prompts.
+
+## Per-project harness
+
+`dot project harness [TOOL]` stores the harness `tav`, `wtc` and `wta` launch in this project. The file is one harness name (`topsoil`, `grok`, …). Without a file, launches use `AI_TOOL`. A worktree that already saved a harness in `ai-launch` keeps that harness. See [ai.md](ai.md).
 
 ## Per-project links
 

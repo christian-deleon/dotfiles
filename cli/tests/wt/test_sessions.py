@@ -201,6 +201,27 @@ def test_new_on_a_branch_checked_out_elsewhere_saves_the_job_there(
     assert harness_args(launcher, agent, "claude").endswith("--model sonnet --effort low")
 
 
+def test_new_saves_the_project_harness(
+    proj: Path,
+    tmux_absent: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    (Path.home() / ".localrc").write_text(LOCALRC)
+    home = tmp_path / "agent-files/projects/proj"
+    home.mkdir(parents=True)
+    (home / "harness").write_text("grok\n")
+    monkeypatch.setenv("DOT_AGENT_FILES", str(tmp_path / "agent-files"))
+    monkeypatch.chdir(proj)
+    assert run(cli, ["wt", "new", "--no-window", "b"]) == 0
+    wt = new_folder(proj, {"main", "amber"})
+    assert capsys.readouterr().out == f"{wt}\n"
+    assert (proj / f".git/worktrees/{wt.name}/ai-launch").read_text() == (
+        "harness=grok\nmodel=\neffort=\n"
+    )
+
+
 def test_new_without_a_window_needs_no_tmux(
     proj: Path,
     tmux_absent: Path,
@@ -285,6 +306,37 @@ def test_new_and_open_accept_the_old_no_switch_flag(
     assert run(cli, ["wt", "open", "--switch", "--no-switch", "feat"]) == 0
     assert run(cli, ["wt", "new", "-n", "--no-window", "b"]) == 0
     assert "staying put" in capsys.readouterr().out
+
+
+def test_open_keeps_the_saved_harness_over_the_project_harness(
+    proj: Path,
+    launcher: TmuxServer,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    home = tmp_path / "agent-files/projects/proj"
+    home.mkdir(parents=True)
+    (home / "harness").write_text("topsoil\n")
+    (proj / ".git/worktrees/amber/ai-launch").write_text("harness=grok\nmodel=\neffort=\n")
+    monkeypatch.chdir(proj)
+    assert run(cli, ["wt", "open", "feat"]) == 0
+    assert "  create  proj:feat  (gra)" in capsys.readouterr().out
+
+
+def test_layout_uses_the_project_harness_unless_overridden(
+    proj: Path, launcher: TmuxServer, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    home = tmp_path / "agent-files/projects/proj"
+    home.mkdir(parents=True)
+    (home / "harness").write_text("topsoil\n")
+    pane = launcher.pane("sleep 600", proj / "amber")
+    socket = launcher("display-message", "-p", "#{socket_path}")
+    monkeypatch.setenv("TMUX", f"{socket},1,0")
+    monkeypatch.setenv("TMUX_PANE", pane)
+    monkeypatch.chdir(proj / "amber")
+    assert run(cli, ["wt", "layout"]) == 0
+    assert launcher("show-options", "-pqv", "-t", pane, "@ai_tool") == "topsoil"
 
 
 def test_open_all_opens_every_worktree_and_resumes_with_the_saved_harness(

@@ -137,7 +137,7 @@ def new(
     default branch."""
     if with_window:
         window.require()
-    ai_tool = tool.current()
+    ai_tool = tool.current_for()
     name = harness.of_command(ai_tool[0])
     if job:
         if name is None:
@@ -200,7 +200,7 @@ def open_(
     window.require()
     if all_ and (name or prompt.text or prompt.file):
         raise DotError("open: --all takes no name or prompt", USAGE)
-    ai_tool = tool.current()
+    ai_tool = tool.current_for()
     project = Project.detect()
     entries = roster.load(project, fast=True)
     if not entries:
@@ -254,7 +254,7 @@ def layout(tool_command: str | None, prompt: Prompt, *, k9s: bool, sandbox: bool
         raise DotError("layout: run it inside tmux")
     if window.runs_agent(pane):
         raise DotError("layout: an agent runs in this pane; laying it out would end it")
-    command = tool_command or tool.current()[0]
+    command = tool_command or tool.current_for()[0]
     folder = Path.cwd()
     _choose_sandbox(git.toplevel(folder) or folder, sandbox)
     text = prompt.read()

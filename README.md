@@ -39,6 +39,7 @@ dot self profile use <name>    # Switch active profile and run reconciliation
 dot self doctor                # Read-only report: uv, dot link, profile, 1Password, sandbox policy
 dot self aliases [query]       # Browse aliases and functions with fzf; Enter copies the name
 dot ai tool [TOOL]             # Pick the AI CLI that tav, wtc and wta launch
+dot project harness [TOOL]     # Set this project's harness; the machine default stays
 dot ai mcp                     # Rewrite every enabled AI harness's MCP servers from the profile
 dot ai env link <name>         # Symlink per-environment AGENTS.md into each AI harness
 dot ai env unlink|list|status

@@ -188,7 +188,7 @@ def stubs(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Scripts named like the harnesses (and sbx) that only wait, so ``ps`` sees a
     process with that name and its command line."""
     folder = tmp_path_factory.mktemp("stubs")
-    for name in ("claude", "grok", "opencode", "agy", "sbx"):
+    for name in ("claude", "grok", "opencode", "agy", "topsoil", "sbx"):
         stub = folder / name
         stub.write_text("#!/bin/sh\nsleep 600\n")
         stub.chmod(0o755)

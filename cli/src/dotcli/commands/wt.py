@@ -144,7 +144,8 @@ def new(
     BRANCH is checked out (fast-forwarded to origin's), tracked from origin, or created
     from BASE or the latest default branch; without it the folder starts detached there.
     A BRANCH checked out elsewhere opens that worktree instead. The harness comes from
-    AI_TOOL (dot ai tool); it, the model and the effort are saved for later launches.
+    the project's harness (dot project harness), else AI_TOOL (dot ai tool); it, the
+    model and the effort are saved for later launches.
     DOT_NO_FETCH skips the fetch; DOT_WT_CODENAME_ADJ / _NOUN replace the name lists.
     """
     from dotcli.wt.start import Prompt
@@ -246,7 +247,9 @@ def close(
 @group.command(context_settings=_ARGS)
 @click.argument("words", nargs=-1)
 @click.option("--k9s", is_flag=True, help="Add k9s below the editor.")
-@click.option("-t", "--tool", help="The agent command (default: AI_TOOL).")
+@click.option(
+    "-t", "--tool", help="The agent command (default: the project's harness, else AI_TOOL)."
+)
 @_PROMPT
 @_PROMPT_FILE
 @_SANDBOX

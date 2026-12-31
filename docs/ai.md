@@ -35,6 +35,8 @@ Harnesses are manifest items (`claude`, `grok`, `opencode`, `antigravity`, `tops
 
 `ai.default` is written to `~/.localrc` as `AI_TOOL` / `AI_TOOL_RESUME` (used by `tav`, `wtc` and `wta`) only when `~/.localrc` has no `AI_TOOL` yet. `dot ai tool [TOOL]` overrides it; its picker lists only enabled harnesses.
 
+A project can set its own default with `dot project harness [TOOL]`. That lives in `agent-files/projects/<project>/harness` and is what `tav`, `wtc` and `wta` launch when the worktree has no saved harness. `-t` still overrides one call. A worktree that already saved a harness keeps it. A harness the machine profile leaves out is refused when set, and ignored at launch with a warning. `dot project harness --clear` drops the project default.
+
 ## Per harness
 
 ### Claude Code
@@ -144,7 +146,7 @@ Topsoil does not load user-level agents yet, so `ai/agents/` is left alone. Inte
 `ai/models.yaml` names a model and effort for each job (`plan`, `implement`, `review`, `small`, `monitor`), once per harness. Nothing else in `ai/` names a model:
 
 - An agent sets `job: <name>` in its frontmatter. The Claude and Grok installers render it into a real file with that job's `model` and `effort` instead of a symlink; the OpenCode generator sets `model` and `variant` (the effort, which must be a variant the provider declares). Antigravity agents take only a model tier (`pro`, `flash`), so its agent rendering drops `effort`. A job with no entry for a harness leaves the agent on the session's model.
-- `dot wt new -j <job>` starts a session on the job's model and effort for the harness in `$AI_TOOL`; `-m` / `-e` override it. OpenCode takes no per-session model; Antigravity's `model` field is an agent tier (`pro`, `flash`), so `-j` passes `--effort` and an optional `cli_model` (an id from `agy models`) as `--model` (`-m` overrides).
+- `dot wt new -j <job>` starts a session on the job's model and effort for the harness that launch uses (the project's, else `$AI_TOOL`); `-m` / `-e` override it. OpenCode takes no per-session model; Antigravity's `model` field is an agent tier (`pro`, `flash`), so `-j` passes `--effort` and an optional `cli_model` (an id from `agy models`) as `--model` (`-m` overrides).
 - Skills name jobs (`wtc` picks one per task).
 
 A profile's `models:` block replaces single job + harness entries for that machine (`wsl-work` puts every job on GovCloud Grok 4.7). The installer writes the merged table to `~/.local/state/dotfiles/ai-models.json`, which `dot wt new` reads. After editing either file, run `dot self update`: rendered agents do not follow edits to `ai/agents/` until then. A rendered agent is rewritten only when its content changes, and kept as it is when `ai/models.yaml` cannot be read.

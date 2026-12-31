@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 from dotcli.ai import harness
 from dotcli.ai.target import Target
 from dotcli.core import fs, localrc, paths, proc, ui
 from dotcli.core.errors import USAGE, DotError
+from dotcli.engine import profiles
 from dotcli.engine.model import HARNESSES
 
 _NAMES = "cca|gra|oca|aga|toa"
@@ -24,6 +26,28 @@ def current() -> tuple[str, str]:
     if not (found[0] and found[1]):
         raise DotError("AI_TOOL / AI_TOOL_RESUME unset; run dot ai tool")
     return found[0], found[1]
+
+
+def current_for(folder: Path | None = None) -> tuple[str, str]:
+    """``current()``, or the project's harness when that project has one this machine allows."""
+    pair = current()
+    from dotcli.projects import harness as project_harness
+    from dotcli.projects.project import Project
+
+    try:
+        project = Project.detect(folder)
+    except DotError:
+        return pair
+    name = project_harness.read(project)
+    if name is None:
+        return pair
+    profile = profiles.active(paths.dotfiles_dir())
+    if not harness.allowed(name, profile):
+        ui.warn(
+            f"{name} is this project's harness but is not enabled on this machine; using AI_TOOL"
+        )
+        return pair
+    return harness.cli(name)
 
 
 def set_tool(target: Target, name: str) -> None:

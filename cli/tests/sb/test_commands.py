@@ -751,6 +751,23 @@ def test_agent_defaults_to_the_saved_harness_then_ai_tool(
     assert argv[launcher + 1 : launcher + 3] == ["opencode", "opencode"]
 
 
+def test_agent_uses_the_project_harness_when_the_worktree_has_none(
+    running: Path,
+    proj: Path,
+    agent_files: Path,
+    execs: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AI_TOOL", "gra")
+    monkeypatch.setenv("AI_TOOL_RESUME", "gra -c")
+    home = agent_files / "projects/My.Proj"
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "harness").write_text("opencode\n")
+    argv = run_exec(["sb", "agent"])
+    launcher = argv.index(str(export.guest_launch(running)))
+    assert argv[launcher + 1 : launcher + 3] == ["opencode", "opencode"]
+
+
 def test_agent_refuses_an_unknown_harness(running: Path) -> None:
     assert run(cli, ["sb", "agent", "vim"]) == 64
 
