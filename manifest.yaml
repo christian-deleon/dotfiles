@@ -352,7 +352,7 @@ npm:
     brew: node
 
 ollama:
-  description: Local LLM server (AUR CUDA 13 build, x86-64 only), 64k context for OpenCode
+  description: Local LLM server (AUR CUDA 13 build, x86-64 only), tuned for OpenCode
   install:
     arch: ollama-cuda13-bin
   config:

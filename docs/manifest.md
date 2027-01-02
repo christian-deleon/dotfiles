@@ -126,7 +126,7 @@ The AI handlers are Python (`PYTHON_HANDLERS` in `engine/handlers.py`, code in `
 | `scripts/handlers/desktop.sh` | `install_hypr_config`, `install_omarchy_config` |
 | `scripts/handlers/gitea.sh` | `install_gitea_cli_login` (logs `gt` in from 1Password when it has no account for the host) |
 | `scripts/handlers/netbird.sh` | `install_netbird_service` (on Arch enables the package's `netbird@main.service`; elsewhere registers the daemon with `netbird service install` when it is missing) |
-| `scripts/handlers/ollama.sh` | `install_ollama_service` (copies the 64k-context env file and `ollama.service` drop-in into `/etc`, enables and starts the service) |
+| `scripts/handlers/ollama.sh` | `install_ollama_service` (copies the 64k-context env file and `ollama.service` drop-in into `/etc`, enables and starts the service, turns off the local model's draft predictor) |
 | `scripts/handlers/pods.sh` | `install_pods_config` (sets BlueZ `Experimental = true`, which Pods' auto connect needs; links `pods/wireplumber/` so the desk mic stays the default input while plugged in, though Pods makes the AirPods mic default on connect) |
 | `scripts/handlers/recall.sh` | `install_recall_timer` (links `recall/systemd/*` and enables `dot-recall.timer`) |
 | `scripts/handlers/superwhisper.sh` | `install_superwhisper_config` (applies `superwhisper/config.json` through the `superwhisper` CLI) |
