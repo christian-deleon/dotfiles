@@ -274,16 +274,17 @@ def install(target: Target) -> None:
     agents.install(target, "grok", home / "agents")
     links.link_entries(target, target.ai / "hooks", home / "hooks")
     links.link_rules_flat(target, target.ai / "rules", home / "rules")
-    pager = _source(target) / "pager.toml"
-    if pager.is_file():
-        fs.link_file(
-            pager,
-            home / "pager.toml",
-            root=target.root,
-            home=target.home,
-            backup_dir=target.backup_dir,
-            changes=target.changes,
-        )
+    for name in ("pager.toml", "keybindings.toml"):
+        src = _source(target) / name
+        if src.is_file():
+            fs.link_file(
+                src,
+                home / name,
+                root=target.root,
+                home=target.home,
+                backup_dir=target.backup_dir,
+                changes=target.changes,
+            )
     ensure_config(target)
     ensure_trusted_folders(target)
     ensure_completion(target)

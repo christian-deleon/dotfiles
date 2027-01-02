@@ -213,7 +213,7 @@ The code is `cli/src/dotcli/ai/`. Everything renders into a `Target` (checkout, 
 - Forces `[compat.claude]` off (the Claude installer fills `~/.claude`, so Grok would load everything twice) and `[folder_trust] enabled = false`; merges trusted folders
 - Always upserts `grok/.grok/base.toml` into the live file
 - If `grok/.grok/overlays/<active-profile>.toml` exists, upserts it after the base (e.g. work Bedrock). Overlays hold Grok-only settings; MCP tables in an overlay are ignored with a warning. Profile wins on conflict; `model.*` overlay tables replace wholesale.
-- Symlinks `pager.toml`
+- Symlinks `pager.toml` and `keybindings.toml`
 - When `~/.cursor` exists (the Grok Build desktop app, which runs Cursor's agent host), also syncs `~/.cursor/skills/`, renders `~/.cursor/agents/` (unquoted `model:`, `readonly: true` for read-only agents, foreign keys dropped), renders `alwaysApply: true` `.mdc` rules into `~/.cursor/rules/`, merges `sessionStart` / `preToolUse` / `stop` hooks into `~/.cursor/hooks.json`, and syncs any linked `dot ai env` into `~/.cursor/rules/dot-ai-env.mdc` and `~/.cursor/skills/`
 
 **What `install_ai_opencode` does** (`ai/opencode.py`; skips until `~/.config/opencode` is stowed; never creates it):

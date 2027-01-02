@@ -67,6 +67,7 @@ Do not add a project `CLAUDE.md`. Claude Code reads a repo `AGENTS.md` on its ow
 | `ai/hooks/*` | `~/.grok/hooks/` (`dotfiles.json` registers the scripts; Grok CLI reads only `*.json` there), plus `sessionStart`, `preToolUse`, and `stop` merged into `~/.cursor/hooks.json` when `~/.cursor` exists |
 | `ai/rules/**/*.md` | `~/.grok/rules/<basename>.md` (flattened), plus `alwaysApply: true` `.mdc` files in `~/.cursor/rules/<stem>.mdc` when `~/.cursor` exists |
 | `grok/.grok/pager.toml` | `~/.grok/pager.toml` (symlink) |
+| `grok/.grok/keybindings.toml` | `~/.grok/keybindings.toml` (symlink); needs `[features] keybindings = true` from `base.toml` |
 | `grok/.grok/config.toml` | seed `~/.grok/config.toml` **only if missing** (Grok mutates the live file) |
 | `grok/.grok/base.toml` | merged into the live config on every install |
 | `grok/.grok/overlays/<profile>.toml` | Grok-only settings merged after the base (e.g. `wsl-work` GovCloud Bedrock models); profile wins on conflict. MCP tables here are ignored — MCP comes from the profile. |

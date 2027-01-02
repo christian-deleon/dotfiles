@@ -1,5 +1,10 @@
-# Merged into live ~/.grok/config.toml on every grok install. The catalog
-# advertises a single 256k window for these models, so /context-window stays
+# Merged into live ~/.grok/config.toml on every grok install.
+
+# Off by default; without it Grok ignores keybindings.toml.
+[features]
+keybindings = true
+
+# The catalog advertises a single 256k window for these models, so /context-window stays
 # hidden until both sizes are listed. The first entry is the default.
 # Quote the model id: a bare [model.grok-4.7] is TOML nesting, not this model.
 

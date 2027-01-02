@@ -1,0 +1,6 @@
+# Needs [features] keybindings = true (set in base.toml). Grok reads this at
+# launch; one refused key drops the whole file, and `grok doctor` names it.
+
+[agent_screen]
+# Ctrl+M toggles multiline while the prompt has focus, and that can't be rebound.
+model_picker = ["Alt+M", "Ctrl+M"]
