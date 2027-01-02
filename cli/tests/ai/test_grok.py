@@ -27,6 +27,7 @@ def grok_src(root: Path) -> Path:
     write(src / "base.toml", BASE)
     write(src / "overlays/custom.toml", OVERLAY)
     write(src / "pager.toml", "pager = true\n")
+    write(src / "keybindings.toml", '[agent_screen]\nmodel_picker = "Alt+M"\n')
     write(src / "trusted_folders.toml", TRUSTED)
     return src
 
@@ -132,6 +133,7 @@ def test_install(
     assert (g / "skills/alpha").is_symlink()
     assert (g / "rules/one.md").is_symlink()
     assert str((g / "pager.toml").readlink()) == str(grok_src / "pager.toml")
+    assert str((g / "keybindings.toml").readlink()) == str(grok_src / "keybindings.toml")
     assert (g / "config.toml").is_file() and (g / "trusted_folders.toml").is_file()
     assert not (home / ".cursor").exists()
     before = list(target.changes.entries)
